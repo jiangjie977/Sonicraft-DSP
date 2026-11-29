@@ -24,6 +24,19 @@ import com.jiangjie.Sonicraft.core.common.SonicraftLog
  *     （AudioPlaybackCaptureConfiguration / PROJECT_MEDIA appop 校验零改动）。
  *
  * 任一环节失败返回 null，调用方降级走系统一次性弹窗。
+ *
+ * ## 2026-11-29 复盘：**不是死代码**（原审查报告称其为死代码，不成立）
+ *
+ * 调用链仍在产品路径上：
+ * `MainViewModel:3730 → PrivilegeBroker → PrivilegedClient / ShizukuPrivilegedClient
+ *  → createMediaProjectionSilently → SilentProjectionFactory.create(...)`，
+ * 每次进 MP 模式都会走一次，失败才降级到系统授权弹窗。删除会波及两个后端与接口。
+ *
+ * 但**这条路线本身已判死**（DEX 字节码级别已验证：MANAGE_MEDIA_PROJECTION 的
+ * signature|privileged 校验挡住了跨 uid 创建），所以本实现运行时恒失败。
+ * 下面的 hidden API 豁免调用还有三处签名错误（类名应为 `dalvik.system.VMRuntime`、
+ * 参数应为 `Array<String>`、入参应为 `arrayOf("L")`），**故意不修**——修好也救不回该路线，
+ * 只会让人误以为它可用。真正要动时应该整体删除这条路径，而不是修补它。
  */
 object SilentProjectionFactory {
 

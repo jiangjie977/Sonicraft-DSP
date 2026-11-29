@@ -1442,6 +1442,11 @@ class TakeoverController @Inject constructor(
         dpSilenceStreak.clear()
         dpSawAudio.clear()
         dpLevelBefore = -1f
+        // 注意：**不要在这里复位 loopbackRerouted**。
+        // 本函数在建链/轮询路径也会被调用；一旦把 rerouted 清回 false，
+        // 下一轮 detectReroute 会再次判「已重路由」并重复执行「释放静音」，
+        // 形成「压原声 → 释放 → 再压」的每秒抖动（2026-11-29 实测：inputLevel 周期性归零 + 声音断续）。
+        // 复位只保留在 stopAndRollback() 里显式做。
     }
 
     private fun tryDpAttach(uid: Int, eq: Boolean): Boolean {

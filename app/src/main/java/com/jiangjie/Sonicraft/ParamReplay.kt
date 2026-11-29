@@ -174,7 +174,7 @@ object ParamReplay {
     /**
      * 输入增益 / 平衡 / 输出增益 / 立体声宽度。
      *
-     * 旁路语义与前台一致：**中性值旁路**（1× / 0 / 1×）。输出级烘焙了 +3 dB 基准，
+     * 旁路语义与前台一致：**中性值旁路**（1× / 0 / 1×）。输出级烘焙了 +1 dB 基准，
      * 旁路时基准仍生效，所以「值不动就不必开节点」。
      */
     fun applyGainBalanceWidth(engine: AudioEngine, prefs: SharedPreferences) {
@@ -203,12 +203,12 @@ object ParamReplay {
     // ================= 第二批：压限器（单段压缩） =================
 
     private val COMPRESSOR_PARAMS = listOf(
-        P(AudioEngine.COMPRESSOR_PARAM_THRESHOLD_DB, "compressor_threshold", -20f, AudioEngine.COMPRESSOR_NODE_INDEX),
-        P(AudioEngine.COMPRESSOR_PARAM_RATIO, "compressor_ratio", 4f, AudioEngine.COMPRESSOR_NODE_INDEX),
-        P(AudioEngine.COMPRESSOR_PARAM_ATTACK_MS, "compressor_attack_ms", 10f, AudioEngine.COMPRESSOR_NODE_INDEX),
-        P(AudioEngine.COMPRESSOR_PARAM_RELEASE_MS, "compressor_release_ms", 150f, AudioEngine.COMPRESSOR_NODE_INDEX),
-        P(AudioEngine.COMPRESSOR_PARAM_KNEE_DB, "compressor_knee_db", 6f, AudioEngine.COMPRESSOR_NODE_INDEX),
-        P(AudioEngine.COMPRESSOR_PARAM_MAKEUP_DB, "compressor_makeup_db", 0f, AudioEngine.COMPRESSOR_NODE_INDEX),
+        P(AudioEngine.COMPRESSOR_PARAM_THRESHOLD_DB, "compressor_threshold", -3f, AudioEngine.COMPRESSOR_NODE_INDEX),
+        P(AudioEngine.COMPRESSOR_PARAM_RATIO, "compressor_ratio", 1.4f, AudioEngine.COMPRESSOR_NODE_INDEX),
+        P(AudioEngine.COMPRESSOR_PARAM_ATTACK_MS, "compressor_attack_ms", 15f, AudioEngine.COMPRESSOR_NODE_INDEX),
+        P(AudioEngine.COMPRESSOR_PARAM_RELEASE_MS, "compressor_release_ms", 220f, AudioEngine.COMPRESSOR_NODE_INDEX),
+        P(AudioEngine.COMPRESSOR_PARAM_KNEE_DB, "compressor_knee_db", 3f, AudioEngine.COMPRESSOR_NODE_INDEX),
+        P(AudioEngine.COMPRESSOR_PARAM_MAKEUP_DB, "compressor_makeup_db", 2f, AudioEngine.COMPRESSOR_NODE_INDEX),
         P(
             AudioEngine.COMPRESSOR_PARAM_SIDECHAIN_HP_HZ, "compressor_sidechain_hp", 120f,
             AudioEngine.COMPRESSOR_NODE_INDEX,
@@ -358,28 +358,51 @@ object ParamReplay {
 
     // ================= 第二批：S71 =================
 
-    private val S71_PARAMS = listOf(
-        P(AudioEngine.S71_PARAM_UPMIX, "s71_upmix", 0.85f, AudioEngine.S71_NODE_INDEX),
-        P(AudioEngine.S71_PARAM_EXTERNALIZE, "s71_externalize", 0.35f, AudioEngine.S71_NODE_INDEX),
-        P(AudioEngine.S71_PARAM_BASS_BOOST_DB, "s71_bass_boost", 2.0f, AudioEngine.S71_NODE_INDEX),
-        P(AudioEngine.S71_PARAM_BASS_MANAGEMENT, "s71_bass_mgmt", 0.25f, AudioEngine.S71_NODE_INDEX),
-    )
-
     /**
-     * Surround71：旁路 + `enabled` 参数 + 四参。
+     * Surround71 全量参数（8 路扬声器增益 + 4 路后方延迟 + 与 VS 共用的一组）。
      *
-     * **必须同时下发 `S71_PARAM_ENABLED`**：节点内该参数默认 0，仅解除 bypass 仍会直通，
-     * 表现为「开关显示开启却没有效果」（开机初始化缺陷）。
+     * 报告 P1-3：前台原来只发 `ENABLED / HRTF_MODEL / ROOM_SIZE / ROOM_WET` 四个，
+     * `UPMIX / EXTERNALIZE / LFE / 低音管理 / CENTER_MODE / DIALOG / 8 路 Trim / 后方延迟`
+     * 全部在引擎重建后丢失。这里按 setter 面（`setS71*`）逐项补齐。
      */
     fun applyS71(engine: AudioEngine, prefs: SharedPreferences) {
+        val node = AudioEngine.S71_NODE_INDEX
         val on = prefs.getBoolean("s71_enabled", false)
+
         engine.setBypass(AudioEngine.S71_NODE_INDEX, !on)
+        engine.setParam(node, AudioEngine.S71_PARAM_ENABLED, if (on) 1f else 0f)
+        engine.setParam(node, AudioEngine.S71_PARAM_UPMIX, prefs.getFloat("s71_upmix", 0.85f))
+        engine.setParam(node, AudioEngine.S71_PARAM_EXTERNALIZE, prefs.getFloat("s71_externalize", 0.35f))
+        engine.setParam(node, AudioEngine.S71_PARAM_BASS_BOOST_DB, prefs.getFloat("s71_bass_boost", 2.0f))
+        engine.setParam(node, AudioEngine.S71_PARAM_BASS_MANAGEMENT, prefs.getFloat("s71_bass_mgmt", 0.25f))
+
+        // 与虚拟环绕共用同一批用户设置（UI 上是同一组控件）
+        engine.setParam(node, AudioEngine.S71_PARAM_HRTF_MODEL, prefs.getInt("vs_hrtf_model", 0).toFloat())
+        engine.setParam(node, AudioEngine.S71_PARAM_ROOM_SIZE, prefs.getInt("vs_room_size", 0).toFloat())
+        engine.setParam(node, AudioEngine.S71_PARAM_ROOM_WET, prefs.getFloat("vs_room_wet", 0.35f))
+        engine.setParam(node, AudioEngine.S71_PARAM_CENTER_MODE, prefs.getInt("vs_center_mode", 1).toFloat())
+        engine.setParam(node, AudioEngine.S71_PARAM_DIALOG, prefs.getFloat("vs_dialog", 0f))
+        // 低音增强与 VS 共用同一组设置（setVsBassEnh 会同时下发两个节点）
+        engine.setParam(node, AudioEngine.S71_PARAM_BASS_ENHANCER, prefs.getFloat("vs_bass_enh", 0f))
         engine.setParam(
-            AudioEngine.S71_NODE_INDEX,
-            AudioEngine.S71_PARAM_ENABLED,
-            if (on) 1f else 0f,
+            node,
+            AudioEngine.S71_PARAM_BASS_ENHANCER_MODE,
+            prefs.getInt("vs_bass_enh_mode", 0).toFloat(),
         )
-        for (p in S71_PARAMS) engine.setParam(p.node, p.id, prefs.getFloat(p.key, p.def))
+
+        // 8 路扬声器增益：mute 用 -60 dB 表达（节点内 < -59 即置 0），与 setS71Mute 一致
+        val trims = loadFloats(prefs, "s71_trims", 8, 0f, -12f, 12f)
+        val mutes = loadFloats(prefs, "s71_mutes", 8, 0f, 0f, 1f)
+        for (i in 0..7) {
+            val g = if (mutes[i] > 0.5f) -60f else trims[i]
+            engine.setParam(node, AudioEngine.S71_PARAM_SPEAKER_GAIN0 + i, g)
+        }
+
+        // 后方延迟：同时写入 BL / BR / SL / SR（索引 4..7），与 setS71RearDelay 一致
+        val rearDelay = prefs.getFloat("s71_rear_delay", 0f).coerceIn(0f, 20f)
+        for (ch in intArrayOf(4, 5, 6, 7)) {
+            engine.setParam(node, AudioEngine.S71_PARAM_SPEAKER_DELAY0 + ch, rearDelay)
+        }
     }
 
     // ================= 第三批：多段 EQ（PEQ / AutoEQ） =================

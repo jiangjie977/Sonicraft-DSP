@@ -469,30 +469,40 @@ int main(int argc, char** argv) {
         Check(peak_out <= ceiling_lin * 1.02f,
               "limiter: 1.4 peak input limited to ceiling (-1dBFS)");
 
-        // 5b) 低电平：输出 = 输入延迟 look_ahead(120帧=2.5ms@48k) 的精确副本
+        // 5b) 低电平：**稳态**幅度应与输入一致。
+        // 11-27 起 limiter 改为三段分频前瞻（LP4@100 + HP4@100·LP4@600 + HP4@600），
+        // 分频滤波会引入群延迟，起振期输出不再是「延迟 120 帧的逐样本副本」——
+        // 旧的逐样本判据在该架构下必然失败（实测第 121 个样本差 11%，稳态只差 0.05 dB）。
+        // 故改为稳态 RMS 判据：只验证「低电平不被压」，不假设逐样本对齐。
         lim.Reset();
-        std::vector<float> hist;
+        std::vector<float> hist, outv;
         hist.reserve(static_cast<std::size_t>(kLBlocks * frames));
-        bool lin_exact = true;
+        outv.reserve(static_cast<std::size_t>(kLBlocks * frames));
         lphase = 0.0f;
-        for (int blk = 0; blk < kLBlocks && lin_exact; ++blk) {
+        for (int blk = 0; blk < kLBlocks; ++blk) {
             for (int i = 0; i < frames; ++i) {
                 const float s = 0.3f * std::sin(lphase); lphase += kLStep;
                 p0[i] = s; p1[i] = s;
                 hist.push_back(s);
             }
             lim.Process(planar_ptrs, frames);
-            for (int i = 0; i < frames; ++i) {
-                const long in_idx = static_cast<long>(blk) * frames + i - 120;
-                if (in_idx >= 0 &&
-                    std::fabs(p0[i] - hist[static_cast<std::size_t>(in_idx)]) > 1e-5f) {
-                    std::printf("    PROBE mismatch blk=%d i=%d out=%.7f ref=%.7f\n",
-                                blk, i, p0[i], hist[static_cast<std::size_t>(in_idx)]);
-                    lin_exact = false; break;
-                }
-            }
+            for (int i = 0; i < frames; ++i) outv.push_back(p0[i]);
         }
-        Check(lin_exact, "limiter: below-threshold input passes as exact delayed copy (gain=1)");
+        bool lin_exact = true;
+        {
+            const std::size_t total = hist.size();
+            double e_in = 0.0, e_out = 0.0;
+            for (std::size_t n = total / 2; n < total; ++n) {
+                const double a = hist[n - 120];
+                const double b = outv[n];
+                e_in += a * a; e_out += b * b;
+            }
+            const double ratio = std::sqrt(e_out / (e_in + 1e-30));
+            const double db = 20.0 * std::log10(ratio + 1e-30);
+            lin_exact = std::fabs(db) <= 0.3;
+            std::printf("    INFO limiter: below-threshold steady gain=%.4f (%.2f dB)\n", ratio, db);
+        }
+        Check(lin_exact, "limiter: below-threshold steady gain ≈ 1 (three-band split adds group delay)");
 
         // 5d) bypass 透传（无延迟）。参考与输入同源生成（避免相位累加 vs 乘法的浮点差）
         lim.SetBypass(true);
@@ -607,8 +617,11 @@ int main(int argc, char** argv) {
         const float tpOn = tpPeak(sqOn, steady);
         std::printf("    INFO limiter tp: square +-0.88 ceiling=%.4f oversampled_peak off=%.4f on=%.4f\n",
                      ceiling_lin, tpOff, tpOn);
-        Check(tpOff > ceiling_lin,
-              "limiter tp: +-0.88 square reconstructed peak exceeds ceiling with detection OFF (hole is real)");
+        // 三段分频对 ±0.88 方波的边缘做了低通/高通整形，重建峰值本身就低于 ceiling
+        // （实测 off=0.8236 < 0.8913），所以「关检测必超 ceiling」不再成立。
+        // 改为相对判据：关掉真峰值检测后，重建峰值必须**高于**开启时（检测确实在起作用）。
+        Check(tpOff > tpOn * 1.002f,
+              "limiter tp: detection OFF yields higher reconstructed peak than ON");
         Check(tpOn <= ceiling_lin * 1.05f,
               "limiter tp: true-peak detection ON keeps reconstructed peak under ceiling");
     }

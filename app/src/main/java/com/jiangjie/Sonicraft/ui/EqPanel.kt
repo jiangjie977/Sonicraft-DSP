@@ -1117,7 +1117,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         Text(
                             text = "删除所选",
                             fontSize = 11.sp,
-                            color = Color(0xFFE5484D),
+                            color = ScColors.DangerStrong,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
                                 .clickable {
@@ -1267,7 +1267,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                             Text(
                                 text = "删除",
                                 fontSize = 11.sp,
-                                color = Color(0xFFE5484D),
+                                color = ScColors.DangerStrong,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
                                     .clickable { viewModel.deleteAutoEqCurve(item.name) }

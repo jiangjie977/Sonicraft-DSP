@@ -479,7 +479,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                                 Text("应用", fontSize = 12.sp)
                             }
                             TextButton(onClick = { viewModel.deleteAutoEqCurve(curve.name) }) {
-                                Text("删除", fontSize = 12.sp, color = Color(0xFFE5484D))
+                                Text("删除", fontSize = 12.sp, color = ScColors.DangerStrong)
                             }
                         }
                     }

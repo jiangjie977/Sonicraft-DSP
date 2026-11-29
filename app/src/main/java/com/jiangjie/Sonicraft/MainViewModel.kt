@@ -917,7 +917,6 @@ class MainViewModel @Inject constructor(
         val arr = runCatching { JSONArray(prefs.getString(KEY_RECENT_LOADED_IRS, "[]").orEmpty()) }.getOrNull()
         (0 until (arr?.length() ?: 0)).mapNotNull { arr?.optString(it)?.takeIf(String::isNotBlank) }
     })
-    val recentLoadedNames: StateFlow<List<String>> = _recentLoadedNames.asStateFlow()
 
     /** 装载成功后记录到「最近使用」队首（去重、截断 8 条） */
     private fun recordRecentLoaded(name: String) {
@@ -1499,10 +1498,8 @@ class MainViewModel @Inject constructor(
     val vsMode: StateFlow<Int> = _vsMode.asStateFlow()
 
     private val _vsSurroundGain = MutableStateFlow(prefs.getFloat(KEY_VS_SURROUND_GAIN, 0f))
-    val vsSurroundGain: StateFlow<Float> = _vsSurroundGain.asStateFlow()
 
     private val _vsCenterGain = MutableStateFlow(prefs.getFloat(KEY_VS_CENTER_GAIN, 0f))
-    val vsCenterGain: StateFlow<Float> = _vsCenterGain.asStateFlow()
 
     /**
      * 空间环绕声像定位自检：跑一次测量 + 自动校正，返回可展示的多行文本。
@@ -1719,27 +1716,7 @@ class MainViewModel @Inject constructor(
         )
     }
 
-    fun setVsSurroundGain(db: Float) {
-        val v = db.coerceIn(-12f, 12f)
-        _vsSurroundGain.value = v
-        prefs.edit().putFloat(KEY_VS_SURROUND_GAIN, v).apply()
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_SURROUND_GAIN,
-            v,
-        )
-    }
 
-    fun setVsCenterGain(db: Float) {
-        val v = db.coerceIn(-12f, 12f)
-        _vsCenterGain.value = v
-        prefs.edit().putFloat(KEY_VS_CENTER_GAIN, v).apply()
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_CENTER_GAIN,
-            v,
-        )
-    }
 
     // 后处理参数（算法已实现，这里补状态与下发）
     // 参数合理性：读到 NaN/越界一律回落到默认（防止误触滑条把坏值写进 prefs）
@@ -2560,7 +2537,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun setOutputGain(gain: Float) {
-        // 旋钮 0~2×，叠加输出级的 +12 dB 内建基准（见 AudioEngine.OUTPUT_MAKEUP_DB）
+        // 旋钮 0~2×，叠加输出级的 +1 dB 内建基准（见 AudioEngine.OUTPUT_MAKEUP_DB）
         val clamped = gain.coerceIn(0f, AudioEngine.OUTPUT_GAIN_MAX)
         _outputGain.value = clamped
         prefs.edit().putFloat(KEY_OUTPUT_GAIN, clamped).apply()
@@ -2995,11 +2972,9 @@ class MainViewModel @Inject constructor(
 
     /** 已绑定预设的设备键（UI 用） */
     private val _boundDeviceKeys = MutableStateFlow<Set<String>>(emptySet())
-    val boundDeviceKeys: StateFlow<Set<String>> = _boundDeviceKeys.asStateFlow()
 
     /** 设备键 → 展示名（绑定列表用；缺失时回落键名） */
     private val _boundDeviceLabels = MutableStateFlow<Map<String, String>>(emptyMap())
-    val boundDeviceLabels: StateFlow<Map<String, String>> = _boundDeviceLabels.asStateFlow()
 
     /** 切换互斥 + pending 重放：蓝牙会连发多个设备名，直接丢弃请求会让状态永久不同步 */
     private val deviceSwitchMutex = Mutex()
@@ -3019,16 +2994,7 @@ class MainViewModel @Inject constructor(
         writeDiag("设备自适应模式: ${if (enabled) "开启（每设备一套）" else "关闭（聚合，共用当前配置）"}")
     }
 
-    /** 把当前配置绑定到指定输出设备（默认当前设备） */
-    fun bindCurrentToDevice(key: String = outputDeviceMonitor.current.value.key) {
-        bindTo(key, outputDeviceMonitor.current.value.label)
-    }
 
-    /** 绑定到当前设备所属**类别**（所有耳机 / 所有扬声器）——新设备首次接入即生效，免去逐个绑 */
-    fun bindCurrentDeviceCategory() {
-        val cat = deviceCategoryOf(outputDeviceMonitor.current.value.key)
-        bindTo("cat_$cat", if (cat == "speaker") "所有扬声器" else "所有耳机")
-    }
 
     private fun bindTo(key: String, label: String) {
         val snap = snapshotParams()
@@ -3042,14 +3008,6 @@ class MainViewModel @Inject constructor(
         writeDiag("设备绑定: $key ← 当前配置（${snap.size} 项，显示名=$label）")
     }
 
-    fun clearDeviceBinding(key: String) {
-        prefs.edit()
-            .remove(devicePresetPrefix + key)
-            .remove(deviceLabelPrefix + key)
-            .apply()
-        refreshBoundDeviceKeys()
-        writeDiag("设备绑定解除: $key")
-    }
 
     private fun refreshBoundDeviceKeys() {
         val keys = prefs.all.keys
@@ -3783,49 +3741,6 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    /**
-     * MP 路径的重路由校验。
-     *
-     * 规律与 Loopback 相同：mix 的 Remote Submix Out 端口就绪**之前**创建的 AudioTrack
-     * 不会被重路由，原声留在扬声器 → 与 DSP 输出叠加成双声。
-     * 校验方式：把「所有 Remote Submix Out 端口」与「活跃 MEDIA player 的 deviceIds」
-     * 比对；未命中则用 shell 发 pause/play 逼 track 重建（app 侧无 MEDIA_CONTENT_CONTROL）。
-     */
-    private suspend fun ensureReroutedMp(): String = withContext(Dispatchers.IO) {
-        suspend fun sh(vararg c: String): String = runCatching {
-            privileged.runCommand(*c).stdout
-        }.getOrDefault("")
-
-        val ports = Regex("Port ID: (\\d+); \"Remote Submix Out\"")
-            .findAll(sh("dumpsys", "media.audio_policy"))
-            .map { it.groupValues[1] }
-            .toSet()
-        if (ports.isEmpty()) return@withContext "fail 无 Remote Submix Out 端口（mix 未就绪）"
-
-        suspend fun stillNotRerouted(): Boolean {
-            val self = android.os.Process.myUid()
-            val players = sh("dumpsys", "audio").lineSequence()
-                .filter { it.contains("state:started") && it.contains("usage=USAGE_MEDIA") }
-                .filterNot { it.contains("u/pid:$self/") }
-                .toList()
-            if (players.isEmpty()) return false
-            return players.any { l ->
-                val ids = Regex("""deviceIds:\[([^\]]*)\]""").find(l)?.groupValues?.get(1)
-                    ?.split(",")?.map { it.trim() } ?: emptyList()
-                ids.none { it in ports }
-            }
-        }
-
-        if (!stillNotRerouted()) return@withContext "ok 已重路由 ports=$ports"
-        for (i in 1..2) {
-            sh("input", "keyevent", "127")
-            delay(600)
-            sh("input", "keyevent", "126")
-            delay(1_200)
-            if (!stillNotRerouted()) return@withContext "ok 第 $i 次重建后已重路由"
-        }
-        "fail 重建后仍未重路由（保持双声，不静音）"
-    }
 
     private fun writeDiag(msg: String) {
         runCatching {
@@ -3976,13 +3891,6 @@ class MainViewModel @Inject constructor(
     private val _eqPreGainDb = MutableStateFlow(prefs.getFloat(KEY_EQ_PREGAIN, 0f))
     val eqPreGainDb: StateFlow<Float> = _eqPreGainDb.asStateFlow()
 
-    fun setEqPreGainDb(db: Float) {
-        // ±18dB 对齐 早期定制版 Preamp（native 同步放宽）
-        val clamped = db.coerceIn(-18f, 18f)
-        _eqPreGainDb.value = clamped
-        prefs.edit().putFloat(KEY_EQ_PREGAIN, clamped).apply()
-        engine.setParam(AudioEngine.EQ_NODE_INDEX, AudioEngine.EQ_PARAM_PREGAIN_DB, clamped)
-    }
 
     // ---- AutoEq 独立校正----
     // 与 PEQ 完全独立：自带段数/增益/Q/频率/类型/预增益与开关，下发到 AUTO_EQ_NODE_INDEX。
@@ -4409,10 +4317,6 @@ class MainViewModel @Inject constructor(
     )
     val systemKilledUnacked: StateFlow<Boolean> = _systemKilledUnacked.asStateFlow()
 
-    fun clearSystemKilledUnacked() {
-        prefs.edit().putBoolean(ForegroundDspService.KEY_SYSTEM_KILLED_UNACKED, false).apply()
-        _systemKilledUnacked.value = false
-    }
 
     // 电池优化豁免状态（未豁免时 UI 引导一键申请；NX733J 实测已 user 级豁免则不显示）
     private val _batteryIgnored = MutableStateFlow(true)
@@ -4524,7 +4428,9 @@ class MainViewModel @Inject constructor(
         _autoTakeoverEnabled.value = next
         prefs.edit().putBoolean(KEY_AUTO_TAKEOVER, next).commit()
         if (next && isRunning) {
-            takeover.start(true)
+            // 报告 P1-4：原来没传 loopback，Loopback 模式下「关→开自动接管」会把
+            // loopbackMode 重置为 false，走 appops mute 轨（连坐 LOOP_BACK 副本）→ 静音/双声。
+            takeover.start(true, loopback = isLoopbackMode())
         } else if (!next) {
             viewModelScope.launch(Dispatchers.Default) { takeover.stopAndRollback() }
         }
@@ -4605,14 +4511,6 @@ class MainViewModel @Inject constructor(
         }.getOrDefault(-1f)
     }
 
-    private suspend fun sampleInputLevels(n: Int): String {
-        val sb = StringBuilder()
-        repeat(n) {
-            sb.append("%.4f ".format(lastInputLevel()))
-            delay(1000)
-        }
-        return sb.toString().trim()
-    }
 
     // ---- Loopback 探针：验证 AudioPolicy/AudioMix(LOOP_BACK) 路线
     // 能否抓到 BY_SYSTEM + FLAG_NO_MEDIA_PROJECTION 的流（酷狗）。app 进程零改动，
@@ -4622,7 +4520,6 @@ class MainViewModel @Inject constructor(
     private val _loopbackProbeLevel = MutableStateFlow(0f)
     val loopbackProbeLevel: StateFlow<Float> = _loopbackProbeLevel.asStateFlow()
     private val _loopbackProbeTrail = MutableStateFlow<String?>(null)
-    val loopbackProbeTrail: StateFlow<String?> = _loopbackProbeTrail.asStateFlow()
     // 句柄一律走进程级持有者：ViewModel 重建后仍能拿到活着的链
     private var loopbackProbe: ILoopbackProbe?
         get() = loopbackChain.probe
@@ -4742,7 +4639,6 @@ class MainViewModel @Inject constructor(
      * 「建链中 → 校验路由 → 收数据」，让用户知道现在卡在哪一步。
      */
     private val _chainStage = MutableStateFlow<String?>(null)
-    val chainStage: StateFlow<String?> = _chainStage.asStateFlow()
 
     /** 上次「令牌不匹配」自愈时间（60s 内只自愈一次，避免失败循环） */
     private var lastTokenRecoveryAt = 0L
@@ -4838,26 +4734,6 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private fun fallbackToMediaProjection(reason: String) {
-        writeDiag("编排回退 → Stellar+MP（原因：$reason）")
-        mpFallbackInProgress = true
-        viewModelScope.launch {
-            // **不要 engine.stop**：引擎会被随后的 startCapture
-            // 复用（prepare + startCapture），先 stop 会造成「引擎已停、capture 已开读」
-            // 的错位 —— 表现正是 ok=true 但 inputLevel=0（有声无音效）。
-            // 这里只撤 loopback 侧的 policy/录音与静音，让 MP 链路接管同一条引擎。
-            runCatching { loopbackProbe?.stop() }
-            runCatching { takeover.stopAndRollback() }
-            delay(400)
-            val req = projectionRequester
-            if (req != null) {
-                runCatching { req() }
-                    .onFailure { writeDiag("回退 MP 发起授权失败: ${it.javaClass.simpleName}: ${it.message}") }
-            } else {
-                writeDiag("回退 MP 失败：UI 未注册授权入口（projectionRequester=null）")
-            }
-        }
-    }
 
     fun startLoopbackCapture() {
         // ★ 复用既有链路：
@@ -5573,7 +5449,6 @@ class MainViewModel @Inject constructor(
 
     // ---- 脚本机架 RMS 探针：不进 UI，每秒写一行到 files/crash/script_rms.txt ----
     private val _scriptRms = MutableStateFlow(FloatArray(12))
-    val scriptRms: StateFlow<FloatArray> = _scriptRms.asStateFlow()
     private var rmsProbeStarted = false
     // 引擎建图完成前的 setter 是空操作 -> 用探针回读守卫，必要时重放
     private var lanesReplayed = false
@@ -5732,11 +5607,6 @@ class MainViewModel @Inject constructor(
         return engine.checkScript(src)
     }
 
-    /** 某槽位当前脚本是否就是这段源码（脚本库列表高亮用）。 */
-    fun laneScriptEquals(lane: Int, code: String): Boolean {
-        val key = if (lane == 0) "script_effect_source" else "script_effect_source_$lane"
-        return (prefs.getString(key, "") ?: "").trim() == code.trim()
-    }
 
     /** 手工重命名槽位显示名（空 = 恢复自动摘要：首行注释 / desc）。 */
     fun renameScriptLane(lane: Int, name: String) {
@@ -6229,7 +6099,6 @@ class MainViewModel @Inject constructor(
 
     /** bit0 = A 已存，bit1 = B 已存（UI 据此灰化未存过的槽） */
     private val _multibandSnapshotMask = MutableStateFlow(0)
-    val multibandSnapshotMask: StateFlow<Int> = _multibandSnapshotMask.asStateFlow()
 
     fun saveMultibandSnapshot(slot: Char) {
         val snap = _multibandParams.value
@@ -6322,16 +6191,9 @@ class MainViewModel @Inject constructor(
             AudioEngine.COMPRESSOR_NODE_INDEX,
             !_compressorEnabled.value || _multibandEnabled.value,
         )
-        engine.setParam(
-            AudioEngine.COMPRESSOR_NODE_INDEX,
-            AudioEngine.COMPRESSOR_PARAM_THRESHOLD_DB,
-            _compressorThreshold.value,
-        )
-        engine.setParam(
-            AudioEngine.COMPRESSOR_NODE_INDEX,
-            AudioEngine.COMPRESSOR_PARAM_RATIO,
-            _compressorRatio.value,
-        )
+        // 十一参全量重放（threshold/ratio/attack/release/knee/makeup/侧链/混合/检测/前瞻/过采样）。
+        // 报告 P1-1：这里原来只发 threshold+ratio，engine.prepare 后其余全回落 C++ 默认值。
+        ParamReplay.applyCompressor(engine, prefs)
         engine.setBypass(AudioEngine.LIMITER_NODE_INDEX, !_limiterEnabled.value)
         // 分段限幅的门限与去直流必须重放：engine.prepare 会把节点参数复位
         engine.setParam(AudioEngine.LIMITER_NODE_INDEX, AudioEngine.LIMITER_PARAM_GATE_LOW_DB,
@@ -6350,7 +6212,10 @@ class MainViewModel @Inject constructor(
         engine.setBypass(AudioEngine.SCRIPT_EFFECT_NODE_INDEX, !_scriptEffectEnabled.value)
         // Surround71 也是「引擎重建后会被重置为旁路」的节点：
         // 前台建链只补了 VS（syncVsNodeEnabled）却漏了它，导致「开关全开、7.1 环绕没声」。
-        engine.setBypass(AudioEngine.S71_NODE_INDEX, !_s71Enabled.value)
+        // S71 全量重放（旁路 + enabled + 8 路增益 + 4 路后方延迟 + 共享参数）。
+        // 注意：pushAllVsParams 里那处调用只服务「引擎 Running 后推一次」，
+        // 建链补发（本函数）必须自己发，否则切模式/重启后 7.1 参数静默丢失。
+        ParamReplay.applyS71(engine, prefs)
         // 三条 lane 全部恢复（脚本 + 启用状态 + 各自参数），保证重启后不丢
         replayScriptLanes()
         refreshScriptSliderMask()
@@ -6475,118 +6340,10 @@ class MainViewModel @Inject constructor(
                 }
             }
         }
-        // 虚拟环绕：旁路 + 已保存参数（开关关时也下发，便于下次打开立即生效）
-        // 节点是否工作看「矩阵环绕 或 Ambisonic 任一开启」——只认 _vsEnabled 会把
-        // 「只开 Ambisonic」的场景整节点旁路（实测踩过：UI 显示开启、自检仍报 7 方位）。
-        val surroundOn = _vsEnabled.value || _vsAmbisonic.value
-        engine.setBypass(AudioEngine.VIRTUAL_SURROUND_NODE_INDEX, !surroundOn)
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_ENABLED,
-            if (surroundOn) 1f else 0f,
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_MODE,
-            _vsMode.value.toFloat(),
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_SURROUND_GAIN,
-            _vsSurroundGain.value,
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_CENTER_GAIN,
-            _vsCenterGain.value,
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_DEBUG_RAW,
-            if (_vsDebugRaw.value) 1f else 0f,
-        )
-        for (i in 0..6) {
-            engine.setParam(
-                AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-                vsTrimIds[i],
-                _vsTrims.value[i],
-            )
-            engine.setParam(
-                AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-                vsMuteIds[i],
-                _vsMutes.value[i],
-            )
-        }
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_STEREO_EXPAND,
-            _vsRearSpace.value,
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_ROOM_SIZE,
-            _vsRoomSize.value.toFloat(),
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_ROOM_WET_DRY,
-            _vsRoomWet.value,
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_ENCODE_STRENGTH,
-            _vsEncodeStrength.value,
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_CENTER_MODE,
-            _vsCenterMode.value.toFloat(),
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_DIALOG,
-            _vsDialog.value,
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_BASS_ENHANCER,
-            _vsBassEnh.value,
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_BASS_ENHANCER_MODE,
-            _vsBassEnhMode.value.toFloat(),
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_AMBISONIC,
-            if (_vsAmbisonic.value) _vsAmbiDecoder.value.toFloat() else 0f,
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_VBAP_SPREAD,
-            _vsVbapSpread.value,
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_AMBI_FOCUS,
-            _vsAmbiFocus.value,
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_HRTF_MODEL,
-            _vsHrtfModel.value.toFloat(),
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_REAR_CENTER_ENABLED,
-            if (_vsRearCenter.value) 1f else 0f,
-        )
-        engine.setParam(
-            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
-            AudioEngine.VS_PARAM_REAR_CENTER_DELAY_MS,
-            _vsRearDelay.value,
-        )
+        // 虚拟环绕：全量重放（旁路 + enabled + mode + 8 路 trim/mute + 解码路径 + 共享参数）。
+        // 报告 P1-3 同型问题：这里原本是手写清单，缺 BS775 / DISTANCE / HEIGHT_STRENGTH，
+        // 而 headless 走表——两条路径参数集不一致。统一改调表，避免再分叉。
+        ParamReplay.applyVs(engine, prefs)
         engine.setBypass(AudioEngine.STEREO_WIDTH_NODE_INDEX, !_stereoWidthEnabled.value)
         engine.setParam(
             AudioEngine.STEREO_WIDTH_NODE_INDEX,
@@ -6610,7 +6367,11 @@ class MainViewModel @Inject constructor(
         // 唯独低频管家的 3 个新节点没写 —— 于是「总闸开着、槽开关也开着，
         // 但引擎里三个节点全是旁路」，手动拨一下开关才触发本函数恢复。
         // headless restore 走 AudioChainManager.replaySettings（表驱动）所以那条正常。
-        // 走统一入口而不是在这里再写一遍三行 setBypass，避免又一处状态副本。
+        // **必须先补参数，再定旁路**：applyLowfreqBypass 只发三个 setBypass，
+        // 参数全在 setter 里 —— 引擎重建（电源键/切模式/MP 建链）后
+        // 动态低音 5 参、低音增强 7 参、虚拟低音 5 参全部回落节点默认值，
+        // UI 却仍显示用户值（2026-11-29 用户实测「参数下发不正常」即此）。
+        ParamReplay.applyLowfreq(engine, prefs)
         applyLowfreqBypass()
     }
 
@@ -6730,27 +6491,9 @@ class MainViewModel @Inject constructor(
                         )
                         // Surround71 是独立节点：挂载状态与它自己的参数在引擎重建后同样回默认值，
                         // 必须和 VS 一样在这里补一遍（否则「切到 7.1 环绕」重启后不生效）。
-                        engine.setBypass(AudioEngine.S71_NODE_INDEX, !_s71Enabled.value)
-                        engine.setParam(
-                            AudioEngine.S71_NODE_INDEX,
-                            AudioEngine.S71_PARAM_ENABLED,
-                            if (_s71Enabled.value) 1f else 0f,
-                        )
-                        engine.setParam(
-                            AudioEngine.S71_NODE_INDEX,
-                            AudioEngine.S71_PARAM_HRTF_MODEL,
-                            _vsHrtfModel.value.toFloat(),
-                        )
-                        engine.setParam(
-                            AudioEngine.S71_NODE_INDEX,
-                            AudioEngine.S71_PARAM_ROOM_SIZE,
-                            _vsRoomSize.value.toFloat(),
-                        )
-                        engine.setParam(
-                            AudioEngine.S71_NODE_INDEX,
-                            AudioEngine.S71_PARAM_ROOM_WET,
-                            _vsRoomWet.value,
-                        )
+                        // 全量重放（旁路 + enabled + 8 路增益 + 后方延迟 + 共享参数）。
+                        // 报告 P1-3：这里原来只发 4 个标量，7.1 的 Trim/UPMIX/外部化等重建后全丢。
+                        ParamReplay.applyS71(engine, prefs)
                         writeDiag(
                             "RUNNING push ambi=" + _vsAmbisonic.value +
                                 " decoder=" + _vsAmbiDecoder.value +

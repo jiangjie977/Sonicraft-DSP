@@ -394,8 +394,13 @@ class CompressorNode : public DspNode {
     switch (param_id) {
       case kParamThresholdDb: threshold_db_ = value; break;
       case kParamRatio: ratio_ = value; break;
-      case kParamAttackMs: attack_ms_ = value; break;
-      case kParamReleaseMs: release_ms_ = value; break;
+      case kParamAttackMs:
+        attack_ms_ = value < 0.1f ? 0.1f : (value > 500.0f ? 500.0f : value);
+        break;
+      case kParamReleaseMs:
+        // native 兜底：<=0 会让 release_coef 越界（见 limiter 同处注释）
+        release_ms_ = value < 1.0f ? 1.0f : (value > 5000.0f ? 5000.0f : value);
+        break;
       case kParamMakeupDb: makeup_db_ = value; break;
       case kParamKneeDb: knee_db_ = value < 0.0f ? 0.0f : value; break;
       case kParamSidechainHpHz: sidechain_hp_hz_ = value < 0.0f ? 0.0f : value; break;

@@ -853,7 +853,7 @@ private fun P1LibrarySection(
                     label = "输出增益",
                     value = outputGain,
                     min = 0f,
-                    // 0~2×：叠加输出级内建的 +3 dB 基准（AudioEngine.OUTPUT_MAKEUP_DB）
+                    // 0~2×：叠加输出级内建的 +1 dB 基准（AudioEngine.OUTPUT_MAKEUP_DB）
                     max = AudioEngine.OUTPUT_GAIN_MAX,
                     sizeDp = knobSize,
                     textScale = 0.6f,

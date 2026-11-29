@@ -176,7 +176,19 @@ class DefaultAudioEngine @Inject constructor() : AudioEngine {
             push = { buffer, frames -> engine.pushInput(buffer, frames) },
         )
 
-        if (!source.start()) {
+        // 报告 P1-5：CaptureRelaySource.start() 在 catch 里自清理后会 rethrow，
+        // 而这里只处理 false 分支 → 抛异常时 engine.close()/projection.stop() 都不执行，
+        // NativeAudioEngine（含常驻 rebuild worker）与 MediaProjection token 全部泄漏。
+        // 统一用 runCatching 收口：false 与异常走同一条回滚路径。
+        val sourceStarted = runCatching { source.start() }.getOrElse { e ->
+            SonicraftLog.e(
+                TAG,
+                "内录源启动异常（${e.javaClass.simpleName}），回滚引擎与投影",
+            )
+            false
+        }
+        if (!sourceStarted) {
+            runCatching { source.stop() }
             engine.close()
             projection.stop()
             _state.value = EngineState.Failed("内录源启动失败（请确认已授权 RECORD_AUDIO / PROJECT_MEDIA / MediaProjection）")
@@ -318,6 +330,8 @@ class DefaultAudioEngine @Inject constructor() : AudioEngine {
                     lastProcessNanos = s.lastProcessNanos,
                     maxProcessNanos = s.maxProcessNanos,
                     totalProcessNanos = s.totalProcessNanos,
+                    // 报告 P2-9：此前漏传，导致 UI/诊断的 xRun 恒为 0（真机上其实有计数）
+                    xrunCount = s.xRunBlocks,
                     waterMarkFrames = s.waterMarkFrames,
                     inputLevel = s.inputLevel,
                     framesProcessed = s.processCount,
@@ -390,7 +404,9 @@ class DefaultAudioEngine @Inject constructor() : AudioEngine {
     }
 
     override fun setBufferFrames(frames: Int) {
-        runCatching { nativeEngine?.setBufferFrames(frames) }
+        // 报告 P2-3：此前唯一不走 nativeLock 的 native 调用，且 runCatching 静默吞异常——
+        // 与 close() 并发时可能踩到已释放的 native 句柄。统一走 withNative。
+        withNative { it.setBufferFrames(frames) }
     }
 
     override fun vsSelfTest(): String =

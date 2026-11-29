@@ -86,7 +86,7 @@ class GainNode : public DspNode {
   float target_gain_ = 1.0f;
   float current_gain_ = 1.0f;
   float max_gain_ = 2.0f;   // 旋钮上限（默认 +6 dB）；输入实例必须保持
-  float makeup_ = 1.0f;     // 固定基准增益；仅输出实例设 +12 dB
+  float makeup_ = 1.0f;     // 固定基准增益；仅输出实例设 +1 dB
 };
 
 }  // namespace sonicraft::dsp

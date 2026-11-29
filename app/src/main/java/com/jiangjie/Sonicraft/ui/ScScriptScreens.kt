@@ -417,7 +417,7 @@ internal fun ScScriptRackSection(
                                 if (scriptError.isNotEmpty()) {
                         Text(
                             text = "编译错误：$scriptError",
-                            color = Color(0xFFE5484D),
+                            color = ScColors.DangerStrong,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(top = 6.dp),
                         )
@@ -832,7 +832,7 @@ internal fun ScRackBody(
                                                 )
                                                 .border(
                                                     1.dp,
-                                                    Color(0xFFE5484D)
+                                                    ScColors.DangerStrong
                                                         .copy(alpha = 0.35f + 0.65f * slotGlow),
                                                     RoundedCornerShape(6.dp),
                                                 )
@@ -1086,7 +1086,7 @@ internal fun ScRackBody(
                     Text(
                         text = "删除所选",
                         fontSize = 11.sp,
-                        color = Color(0xFFE5484D),
+                        color = ScColors.DangerStrong,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .clickable {
@@ -1376,7 +1376,7 @@ internal fun ScRackBody(
                         Text(
                             text = "删除此脚本",
                             fontSize = 12.sp,
-                            color = Color(0xFFE5484D),
+                            color = ScColors.DangerStrong,
                             modifier = Modifier
                                 .padding(top = 6.dp)
                                 .clip(RoundedCornerShape(6.dp))
@@ -1453,7 +1453,7 @@ private fun highlightMatch(text: String, query: String): AnnotatedString {
     if (idx < 0) return AnnotatedString(text)
     return buildAnnotatedString {
         append(text)
-        addStyle(SpanStyle(color = Color(0xFFE5484D)), idx, idx + query.length)
+        addStyle(SpanStyle(color = ScColors.DangerStrong), idx, idx + query.length)
     }
 }
 

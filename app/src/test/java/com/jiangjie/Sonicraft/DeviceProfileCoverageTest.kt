@@ -34,6 +34,11 @@ class DeviceProfileCoverageTest {
     private val notDeviceFollowed = setOf(
         "auto_takeover_enabled",       // 接管策略是全局行为
         "virtual_bass_headphone_ack",  // 耳机风险确认标记，不是音效参数
+        // 三个空间环绕引擎是**互斥组**：进快照会导致切设备时把另一方的开关冲掉
+        // （2026-11-26 实锤：设备快照回放把 Ambisonic 开关冲掉）。
+        // applyParam 里对这两个键的分支就是 Unit（明确不跟随）。
+        "vs_enabled",
+        "s71_enabled",
         // 机架脚本文本已随字符串段跟随设备（script_src_N），总闸也已登记，
         // 所以这里不再需要 script_effect_enabled 的例外。
     )

@@ -310,7 +310,7 @@ internal fun ScVfdMeterColumn(
             text = label,
             fontSize = 9.sp,
             fontWeight = FontWeight.Medium,
-            color = Color(0xFF8FA3B2),
+            color = ScColors.TextMuted,
             maxLines = 1,
         )
         Canvas(modifier = Modifier.fillMaxWidth().height(barHeight)) {
@@ -335,7 +335,7 @@ internal fun ScVfdMeterColumn(
                     val c = when {
                         isGr && i >= 15 -> Color(0xFFFF5A4D)  // 18~24dB 红
                         isGr && i >= 10 -> Color(0xFFFFC94D)  // 12~18dB 琥珀
-                        else -> Color(0xFF4DFFC8)             // 正常 青绿
+                        else -> ScColors.GlowGreen             // 正常 青绿
                     }
                     drawRect(
                         color = c,
@@ -375,7 +375,7 @@ internal fun ScVfdMeterColumn(
             softWrap = false,
             // 旁路时数值也压暗：否则会出现「柱子全灭但红字 -14.9dB」，
             // 看起来像在报警，与熄灭的柱自相矛盾。
-            color = if (!dim && norm > 0.002f) Color(0xFF4DFFC8) else Color(0xFF6B7C8A),
+            color = if (!dim && norm > 0.002f) ScColors.GlowGreen else Color(0xFF6B7C8A),
         )
     }
 }

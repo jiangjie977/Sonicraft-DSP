@@ -228,7 +228,9 @@ class LimiterNode : public DspNode {
       ceiling_db_ = value;   // 单位 dBFS
       recomputeRates();
     } else if (param_id == kParamReleaseMs) {
-      release_ms_ = value;   // 单位 ms
+      // 钳到 [1, 5000] ms：release<=0 会让 release_coef = 1-exp(-1/(ms*sr)) 越界
+      // （负值 => exp 正指数 => coef<0 => 增益外推发散）。UI 侧也有 clamp，这里是 native 兜底。
+      release_ms_ = value < 1.0f ? 1.0f : (value > 5000.0f ? 5000.0f : value);
       recomputeRates();
     } else if (param_id == kParamTruePeak) {
       tp_enabled_ = value > 0.5f;

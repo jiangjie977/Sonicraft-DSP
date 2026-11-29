@@ -86,6 +86,74 @@ class TakeoverParsingTest {
         assertFalse(TakeoverController.needsCallProtection(setOf("USAGE_MEDIA")))
         assertFalse(TakeoverController.needsCallProtection(setOf("USAGE_MEDIA", "USAGE_GAME")))
     }
+
+    // ---- 2026-11-29 补充：边界与契约（防止后续改解析或白名单时静默放宽） ----
+
+    @Test
+    fun `同一 uid 重复同 usage 去重`() {
+        val dump = """
+            u/pid:10099/1 state:started usage=USAGE_MEDIA
+            u/pid:10099/1 state:started usage=USAGE_MEDIA
+        """.trimIndent()
+
+        val result = TakeoverController.Companion.parseActiveUsages(dump, selfUid)
+
+        assertEquals(setOf("USAGE_MEDIA"), result[10099])
+        assertEquals(1, result.size)
+    }
+
+    @Test
+    fun `超大 uid 与负 uid 被跳过且不抛异常`() {
+        val dump = """
+            u/pid:99999999999/1 state:started usage=USAGE_MEDIA
+            u/pid:-5/1 state:started usage=USAGE_MEDIA
+            u/pid:10099/1 state:started usage=USAGE_MEDIA
+        """.trimIndent()
+
+        val result = TakeoverController.Companion.parseActiveUsages(dump, selfUid)
+
+        assertEquals(setOf(10099), result.keys)
+    }
+
+    @Test
+    fun `字段顺序颠倒不匹配（文档化行为）`() {
+        // 正则要求 u/pid -> state:started -> usage 的顺序；dumpsys 实测如此。
+        // 若将来格式变化导致顺序不同，这条测试会提醒需要更新正则。
+        val dump = "usage=USAGE_MEDIA state:started u/pid:10099/1"
+
+        assertTrue(TakeoverController.Companion.parseActiveUsages(dump, selfUid).isEmpty())
+    }
+
+    @Test
+    fun `usage 后带附加字段仍可解析`() {
+        val dump = "u/pid:10099/1 state:started usage=USAGE_MEDIA flags=0x0"
+
+        val result = TakeoverController.Companion.parseActiveUsages(dump, selfUid)
+
+        assertEquals(setOf("USAGE_MEDIA"), result[10099])
+    }
+
+    @Test
+    fun `白名单内每个 usage 单独出现都不触发通话保护`() {
+        // 防止往 ALLOWED_USAGE_NAMES 里加错项（例如误加 USAGE_ASSISTANT）
+        listOf("USAGE_MEDIA", "USAGE_GAME").forEach { u ->
+            assertFalse("白名单项 $u 不应触发通话保护", TakeoverController.needsCallProtection(setOf(u)))
+        }
+    }
+
+    @Test
+    fun `空集合不触发通话保护`() {
+        assertFalse(TakeoverController.needsCallProtection(emptySet()))
+    }
+
+    @Test
+    fun `混合白名单内外只要有一个外部 usage 就触发`() {
+        assertTrue(
+            TakeoverController.needsCallProtection(
+                setOf("USAGE_MEDIA", "USAGE_GAME", "USAGE_NOTIFICATION"),
+            ),
+        )
+    }
 }
 
 /**

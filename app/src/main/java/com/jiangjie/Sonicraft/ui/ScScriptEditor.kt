@@ -378,7 +378,7 @@ internal fun ScScriptEditorPage(
                     .background(Color(0xFFFDECEA).copy(alpha = 0.30f + 0.45f * glow))
                     .border(
                         1.dp,
-                        Color(0xFFE5484D).copy(alpha = 0.35f + 0.65f * glow),
+                        ScColors.DangerStrong.copy(alpha = 0.35f + 0.65f * glow),
                         RoundedCornerShape(8.dp),
                     )
                     .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
@@ -394,7 +394,7 @@ internal fun ScScriptEditorPage(
                 Text(
                     text = "关闭",
                     fontSize = 12.sp,
-                    color = Color(0xFFE5484D),
+                    color = ScColors.DangerStrong,
                     modifier = Modifier
                         .clickable {
                             errMsg = null

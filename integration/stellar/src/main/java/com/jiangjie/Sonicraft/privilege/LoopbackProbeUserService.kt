@@ -882,7 +882,9 @@ class LoopbackProbeUserService(
         if (reg.isEmpty()) return "fail 无 registration（policy 未注册）"
 
         fun sh(cmd: String): String = runCatching {
-            ProcessBuilder("sh", "-c", cmd).start().inputStream.bufferedReader()
+            ProcessBuilder("sh", "-c", cmd)
+                .redirectErrorStream(true)   // stderr 并进 stdout：否则子进程写满 64KB 管道会互相阻塞
+                .start().inputStream.bufferedReader()
                 .use { it.readText() }
         }.getOrDefault("")
 

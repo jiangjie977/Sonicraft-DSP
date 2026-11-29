@@ -90,9 +90,9 @@ class ParametricEqNode : public DspNode {
     {
       float& pc = pre_gain_cur_;
       if (std::fabs(pre_gain_tgt_ - pc) > 1e-4f) pc += (pre_gain_tgt_ - pc) * alpha;
-      if ((++dbg_blk_ & 15) == 0)
-        __android_log_print(ANDROID_LOG_INFO, "M9EQ",
-            "pc blk=%d cur=%.4f tgt=%.4f", dbg_blk_, pc, pre_gain_tgt_);
+      // 实时线程禁止日志：原每 16 块一次 __android_log_print（≈170ms）已移除。
+      // 本机 logcat 恒空，日志零诊断价值，只剩回调线程开销。
+      ++dbg_blk_;
     }
     for (int i = 0; i < active_bands_; ++i) {
       float& cur = current_gain_db_[i];
@@ -128,9 +128,7 @@ class ParametricEqNode : public DspNode {
           z2 = b2 * x - a2 * y;
           if (!std::isfinite(y) || !std::isfinite(z1) || !std::isfinite(z2)) {
             // 系数异常污染防护：清滤波器状态、该样本输出 0，保输出链不死
-            ++dbg_nan_samples_;  // 样本级 NaN 计数（文件 IO 已移除：fopen 风暴拖慢 30s 实锤）
-            __android_log_print(ANDROID_LOG_ERROR, "M9EQ",
-                "NaN sample! band=%d frame=%d -> state reset", i, n);
+            ++dbg_nan_samples_;  // 样本级 NaN 计数（实时线程只计数，不打日志、不做文件 IO）
             z1 = 0.0f; z2 = 0.0f; y = 0.0f;
           }
           ch[n] = y;
@@ -359,20 +357,12 @@ class ParametricEqNode : public DspNode {
     if (std::isnan(tgt_coeff_[i][0]) || std::isnan(tgt_coeff_[i][3]) ||
         std::isnan(tgt_coeff_[i][1]) || std::isnan(tgt_coeff_[i][2]) ||
         std::isnan(tgt_coeff_[i][4])) {
-      {
-        FILE* f = fopen("/data/data/com.jiangjie.Sonicraft/files/crash/eq_nan.log", "a");
-        if (f) {
-          fprintf(f, "ts=%lld NaN coeff band=%d freq=%.4f q=%.4f gain=%.4f sr=%d\n",
-                  (long long)time(nullptr), i, band_freq_[i], band_q_[i],
-                  target_gain_db_[i], sample_rate_);
-          fclose(f);
-        }
-      }
-      __android_log_print(ANDROID_LOG_ERROR, "M9EQ",
-          "NaN coeff! band=%d freq=%.4f q=%.4f gain=%.4f sr=%d",
-          i, band_freq_[i], band_q_[i], target_gain_db_[i], sample_rate_);
+      // 实时线程禁止文件 IO：原此处 fopen/append/fclose eq_nan.log（注释曾自称已移除，
+      // 实为残留），现仅计数。诊断改由主线程读 dbg 计数或新增专门诊断接口。
+      ++dbg_nan_coeff_;
     }
   }
+  int dbg_nan_coeff_ = 0;
   int sample_rate_ = 48000;
   int channels_ = 2;
   int active_bands_ = 10;

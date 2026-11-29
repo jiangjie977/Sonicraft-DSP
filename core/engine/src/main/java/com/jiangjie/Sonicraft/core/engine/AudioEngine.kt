@@ -372,8 +372,8 @@ interface AudioEngine {
      */
     const val OUTPUT_GAIN_MAX = 2.0f
 
-    /** 输出级内建基准（+3 dB = ×1.4125），在 native 侧烘焙，不经过旋钮 */
-    const val OUTPUT_MAKEUP_DB = 3.0f
+    /** 输出级内建基准（+1 dB = ×1.1220），在 native 侧烘焙，不经过旋钮 */
+    const val OUTPUT_MAKEUP_DB = 1.0f
 
     /** 输入增益上限（+6 dB），不要放宽 */
     const val INPUT_GAIN_MAX = 2.0f

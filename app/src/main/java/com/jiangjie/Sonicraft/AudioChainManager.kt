@@ -238,33 +238,41 @@ class AudioChainManager @Inject constructor(
         runCatching {
             // 增益 / 平衡 / 宽度
             // 增益 / 平衡 / 宽度（含中性值旁路判断，与前台同一套语义）
-            ParamReplay.applyGainBalanceWidth(engine, prefs)
+            runCatching { ParamReplay.applyGainBalanceWidth(engine, prefs) }
+                .onFailure { diag("重放失败 applyGainBalanceWidth: ${it.javaClass.simpleName}: ${it.message}") }
             // Surround71：旁路 + enabled 参数 + 四参统一走表
-            ParamReplay.applyS71(engine, prefs)
+            runCatching { ParamReplay.applyS71(engine, prefs) }
+                .onFailure { diag("重放失败 applyS71: ${it.javaClass.simpleName}: ${it.message}") }
             // 虚拟环绕：旁路 + 全量参数统一走表（含 Ambisonic/HRTF/Trim/Mute，headless 此前全缺）
-            ParamReplay.applyVs(engine, prefs)
+            runCatching { ParamReplay.applyVs(engine, prefs) }
+                .onFailure { diag("重放失败 applyVs: ${it.javaClass.simpleName}: ${it.message}") }
             engine.setBypass(AudioEngine.STEREO_WIDTH_NODE_INDEX, !b("stereo_width_enabled", true))
             // 三个 Gain/Balance 节点的旁路：
             // 前台 applyEqSettings 有 setBypass，headless 此前只发 setParam ——
             // engine.prepare 后它们保持默认 bypass=true，用户调过的输入/输出增益
             // 与平衡会在「系统杀进程自愈」后静默失效。中性值时不启用，与前台语义一致。
             // 低频管家三节点（动态低音 / 低音增强 / 虚拟低音）
-            ParamReplay.applyLowfreq(engine, prefs)
+            runCatching { ParamReplay.applyLowfreq(engine, prefs) }
+                .onFailure { diag("重放失败 applyLowfreq: ${it.javaClass.simpleName}: ${it.message}") }
 
             // EQ：段数（eq_mode 即段数）+ 增益/Q/频率/类型/预增益，含 AutoEQ 旁路
-            ParamReplay.applyEq(engine, prefs)
+            runCatching { ParamReplay.applyEq(engine, prefs) }
+                .onFailure { diag("重放失败 applyEq: ${it.javaClass.simpleName}: ${it.message}") }
 
             // 卷积混响 + 算法混响（FDN）
-            ParamReplay.applyReverb(engine, prefs)
+            runCatching { ParamReplay.applyReverb(engine, prefs) }
+                .onFailure { diag("重放失败 applyReverb: ${it.javaClass.simpleName}: ${it.message}") }
 
             // 限幅 / 压限 / 多段（限幅器自带 true-peak 安全常量，一并走表）
-            ParamReplay.applyLimiter(engine, prefs)
+            runCatching { ParamReplay.applyLimiter(engine, prefs) }
+                .onFailure { diag("重放失败 applyLimiter: ${it.javaClass.simpleName}: ${it.message}") }
             // 自定义脚本效果器：恢复用户脚本（新节点默认旁路可重载）+ 旁路
             val scriptSrc = prefs.getString("script_effect_source", "") ?: ""
             if (scriptSrc.isNotEmpty()) engine.setScriptSource(scriptSrc)
             engine.setBypass(AudioEngine.SCRIPT_EFFECT_NODE_INDEX, !b("script_effect_enabled", false))
             // 单段压缩器（六参 + 侧链/混合/检测/前瞻/过采样）
-            ParamReplay.applyCompressor(engine, prefs)
+            runCatching { ParamReplay.applyCompressor(engine, prefs) }
+                .onFailure { diag("重放失败 applyCompressor: ${it.javaClass.simpleName}: ${it.message}") }
             // 效果组的旁通重放：遍历 [EffectGroups.all]，
             // 每组每槽都按「总闸 && 该槽记忆」下发。
             // 这样新增一个效果组只需在 EffectGroups 里加一条 spec ——
@@ -274,7 +282,8 @@ class AudioChainManager @Inject constructor(
                     engine.setBypass(slot.nodeIndex, !group.shouldPlay(prefs, slot.key))
                 }
             }
-            ParamReplay.applyMultiband(engine, prefs)
+            runCatching { ParamReplay.applyMultiband(engine, prefs) }
+                .onFailure { diag("重放失败 applyMultiband: ${it.javaClass.simpleName}: ${it.message}") }
         }.onFailure { diag("参数重放部分失败: ${it.javaClass.simpleName}: ${it.message}") }
     }
 }

@@ -42,6 +42,16 @@ object ScColors {
     /** U4 收藏星（设计稿色板警示金 #E0A63A——星标/高亮警示共用） */
     val Star = Color(0xFFE0A63A)
 
+    // ---- 2026-11-29 收敛：原先散落在 6 个文件里的 4 个硬编码色（值不变，只统一命名）----
+    /** 过载/删除/脚本错误（比 [Danger] 更亮的红） */
+    val DangerStrong = Color(0xFFE5484D)
+    /** 次级标签灰蓝（比 [TextSub] 更偏蓝，用于刻度/说明文字） */
+    val TextMuted = Color(0xFF8FA3B2)
+    /** 旋钮主青（ScKnob 的弧与高亮） */
+    val KnobTeal = Color(0xFF2AA0A0)
+    /** 正常/健康指示青绿（电平与增益表） */
+    val GlowGreen = Color(0xFF4DFFC8)
+
     // ---- 星云 AIOS 贴合：AI/系统层专用（徽标/播放键/媒体封面/头像/AI 场景卡）----
     // 双强调分工（设计稿规范 ⑥）：星云=AI 层，青绿=音频功能层，杜绝两色打架。
     // 真机采样校准（NX733J 实拍取色）：紫蓝端=「星云AI+」图标 #736FFA/#7F7CFA，

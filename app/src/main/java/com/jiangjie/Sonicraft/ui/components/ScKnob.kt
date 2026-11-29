@@ -5,6 +5,8 @@
 
 package com.jiangjie.Sonicraft.ui.components
 
+import com.jiangjie.Sonicraft.ui.theme.ScColors
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -155,9 +157,9 @@ fun ScKnob(
     // 在组合阶段读取：赋值给普通 Float，重绘由重组驱动（过载旋钮数量极少，代价可忽略）
     val glowPulse = glowBreath?.value ?: 1f
     val ledColor = if (overloadAmt > 0.01f) {
-        androidx.compose.ui.graphics.lerp(Color(0xFF2AA0A0), hotColor, overloadVis)
+        androidx.compose.ui.graphics.lerp(ScColors.KnobTeal, hotColor, overloadVis)
     } else {
-        Color(0xFF2AA0A0)
+        ScColors.KnobTeal
     }
     val currentValue by rememberUpdatedState(value)
     val doubleTapCallback by rememberUpdatedState(onDoubleTap)
@@ -275,14 +277,14 @@ fun ScKnob(
                 // 中点基准弧（U8d）：以 12 点钟（norm=0.5）为锚，向调谐方向延伸
                 if (norm > 0.501) {
                     drawArc(
-                        Color(0xFF2AA0A0), -90f, (270.0 * (norm - 0.5)).toFloat(), false,
+                        ScColors.KnobTeal, -90f, (270.0 * (norm - 0.5)).toFloat(), false,
                         topLeft = Offset(cx - trackR, cy - trackR),
                         size = Size(trackR * 2, trackR * 2),
                         style = Stroke(ringW, cap = StrokeCap.Round),
                     )
                 } else if (norm < 0.499) {
                     drawArc(
-                        Color(0xFF2AA0A0),
+                        ScColors.KnobTeal,
                         (-225.0 + 270.0 * norm).toFloat(),
                         (270.0 * (0.5 - norm)).toFloat(), false,
                         topLeft = Offset(cx - trackR, cy - trackR),
@@ -295,7 +297,7 @@ fun ScKnob(
                 // 弧条本身不变色——用户反馈整条弧变红过于喧宾夺主，且与弧的「数值指示」
                 // 语义冲突（弧长已经表达了数值大小，颜色不必重复强调）。
                 drawArc(
-                    Color(0xFF2AA0A0), -225f, (270f * norm).toFloat(), false,
+                    ScColors.KnobTeal, -225f, (270f * norm).toFloat(), false,
                     topLeft = Offset(cx - trackR, cy - trackR),
                     size = Size(trackR * 2, trackR * 2),
                     style = Stroke(ringW, cap = StrokeCap.Round),
@@ -434,7 +436,7 @@ fun ScKnob(
                         }
                         drawCircle(
                             Brush.radialGradient(
-                                0f to Color(0xFF55CDCD), 0.7f to Color(0xFF2AA0A0), 1f to Color(0xFF249494),
+                                0f to Color(0xFF55CDCD), 0.7f to ScColors.KnobTeal, 1f to Color(0xFF249494),
                             ),
                             radius = dotR,
                             center = Offset(px, py),

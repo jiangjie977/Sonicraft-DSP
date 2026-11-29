@@ -1703,11 +1703,16 @@ class Vm {
     std::vector<float> hist;  // 上一步输入（P）
     std::vector<float> acc;   // 当前 hop 累积（P）
     int fill = 0;
-    std::vector<float> out;   // 输出 FIFO
+    std::vector<float> out;   // 输出 FIFO：固定 kPcP 长 + outPos 游标（不再 push_back）
     std::size_t outPos = 0;
     std::vector<float> fdlR;  // 频域延迟线 parts*N
     std::vector<float> fdlI;
     int fdlPos = 0;
+    // FFT 工作区：每个 hop 都要用，改为预分配（原来每 hop 在回调线程 new 4 个 vector）
+    std::vector<float> wXr;
+    std::vector<float> wXi;
+    std::vector<float> wYr;
+    std::vector<float> wYi;
   };
 
   int pcTaps_ = 0;
@@ -1761,8 +1766,12 @@ class Vm {
       c.hist.assign(static_cast<std::size_t>(kPcP), 0.0f);
       c.acc.assign(static_cast<std::size_t>(kPcP), 0.0f);
       c.fill = 0;
-      c.out.clear();
+      c.out.assign(static_cast<std::size_t>(kPcP), 0.0f);
       c.outPos = 0;
+      c.wXr.assign(static_cast<std::size_t>(n), 0.0f);
+      c.wXi.assign(static_cast<std::size_t>(n), 0.0f);
+      c.wYr.assign(static_cast<std::size_t>(n), 0.0f);
+      c.wYi.assign(static_cast<std::size_t>(n), 0.0f);
       c.fdlR.assign(static_cast<std::size_t>(pcParts_) * n, 0.0f);
       c.fdlI.assign(static_cast<std::size_t>(pcParts_) * n, 0.0f);
       c.fdlPos = 0;
@@ -1773,43 +1782,43 @@ class Vm {
   // 处理一个 hop：把 P 个新样本推进频域延迟线并产出 P 个输出
   void ProcessPcHop(int ch) {
     PConvCh& c = pcCh_[(ch == 1) ? 1 : 0];
-    const int n = kPcN;
-    std::vector<float> xr(static_cast<std::size_t>(n), 0.0f);
-    std::vector<float> xi(static_cast<std::size_t>(n), 0.0f);
+    // 工作区是预分配成员（BuildPcPartitions 里 assign），这里只清零，回调线程零分配
+    std::fill(c.wXr.begin(), c.wXr.end(), 0.0f);
+    std::fill(c.wXi.begin(), c.wXi.end(), 0.0f);
     for (int i = 0; i < kPcP; ++i) {
-      xr[static_cast<std::size_t>(i)] = c.hist[static_cast<std::size_t>(i)];
-      xr[static_cast<std::size_t>(kPcP + i)] = c.acc[static_cast<std::size_t>(i)];
+      c.wXr[static_cast<std::size_t>(i)] = c.hist[static_cast<std::size_t>(i)];
+      c.wXr[static_cast<std::size_t>(kPcP + i)] = c.acc[static_cast<std::size_t>(i)];
     }
-    Fft(xr, xi, false);
+    Fft(c.wXr, c.wXi, false);
     // 写入频域延迟线
-    const int slot = c.fdlPos * n;
-    for (int i = 0; i < n; ++i) {
-      c.fdlR[static_cast<std::size_t>(slot + i)] = xr[static_cast<std::size_t>(i)];
-      c.fdlI[static_cast<std::size_t>(slot + i)] = xi[static_cast<std::size_t>(i)];
+    const int slot = c.fdlPos * kPcN;
+    for (int i = 0; i < kPcN; ++i) {
+      c.fdlR[static_cast<std::size_t>(slot + i)] = c.wXr[static_cast<std::size_t>(i)];
+      c.fdlI[static_cast<std::size_t>(slot + i)] = c.wXi[static_cast<std::size_t>(i)];
     }
     // 累加各分区乘积
-    std::vector<float> yr(static_cast<std::size_t>(n), 0.0f);
-    std::vector<float> yi(static_cast<std::size_t>(n), 0.0f);
+    std::fill(c.wYr.begin(), c.wYr.end(), 0.0f);
+    std::fill(c.wYi.begin(), c.wYi.end(), 0.0f);
     for (int p = 0; p < pcParts_; ++p) {
       const int idx = (c.fdlPos - p + pcParts_) % pcParts_;
-      const int a = idx * n;
-      const int b = p * n;
-      for (int i = 0; i < n; ++i) {
+      const int a = idx * kPcN;
+      const int b = p * kPcN;
+      for (int i = 0; i < kPcN; ++i) {
         const float ar = c.fdlR[static_cast<std::size_t>(a + i)];
         const float ai = c.fdlI[static_cast<std::size_t>(a + i)];
         const float br = pcIrR_[static_cast<std::size_t>(b + i)];
         const float bi = pcIrI_[static_cast<std::size_t>(b + i)];
-        yr[static_cast<std::size_t>(i)] += ar * br - ai * bi;
-        yi[static_cast<std::size_t>(i)] += ar * bi + ai * br;
+        c.wYr[static_cast<std::size_t>(i)] += ar * br - ai * bi;
+        c.wYi[static_cast<std::size_t>(i)] += ar * bi + ai * br;
       }
     }
-    Fft(yr, yi, true);
-    // 叠接相加：后 P 点为有效输出
+    Fft(c.wYr, c.wYi, true);
+    // 叠接相加：后 P 点为有效输出（写入固定长度缓冲，不再 push_back 扩容）
     for (int i = 0; i < kPcP; ++i) {
-      c.out.push_back(yr[static_cast<std::size_t>(kPcP + i)]);
+      c.out[static_cast<std::size_t>(i)] = c.wYr[static_cast<std::size_t>(kPcP + i)];
     }
-    // 滚动状态
-    c.hist = c.acc;
+    // 滚动状态（copy 到已分配的 hist，避免整块 vector 赋值）
+    std::copy(c.acc.begin(), c.acc.end(), c.hist.begin());
     std::fill(c.acc.begin(), c.acc.end(), 0.0f);
     c.fill = 0;
     c.fdlPos = (c.fdlPos + 1) % pcParts_;
@@ -1821,11 +1830,10 @@ class Vm {
     PConvCh& c = pcCh_[(ch == 1) ? 1 : 0];
     for (int i = 0; i < blk_frames_; ++i) {
       const float x = BlockGet(ch, i);  // 先取输入（随后会被输出覆盖）
-      const float y = (c.outPos < c.out.size()) ? c.out[c.outPos++] : 0.0f;
+      const float y = (c.outPos < static_cast<std::size_t>(kPcP)) ? c.out[c.outPos++] : 0.0f;
       BlockSet(ch, i, y);
-      if (c.outPos == c.out.size()) {
-        c.out.clear();
-        c.outPos = 0;
+      if (c.outPos == static_cast<std::size_t>(kPcP)) {
+        c.outPos = 0;   // 固定长度缓冲：只归零游标，不清空
       }
       c.acc[static_cast<std::size_t>(c.fill++)] = x;
       if (c.fill == kPcP) ProcessPcHop((ch == 1) ? 1 : 0);
@@ -2185,6 +2193,9 @@ class Vm {
     const int n = static_cast<int>(code.size());
     while (pc < n) {
       if (--budget < 0) return;  // 脚本死循环保护：丢弃当前样本
+      // 栈越界保护：CVM 没有编译期栈深校验（kMaxStack=512，st_ 是定长数组），
+      // 深度嵌套表达式会让 st_[sp++] 越界写栈上内存。每步一次比较，可忽略。
+      if (sp < 0 || sp >= kMaxStack - 1) return;
       const Instr& in = code[static_cast<std::size_t>(pc++)];
       switch (in.op) {
         case Op::Const: st_[sp++] = in.b; break;
