@@ -35,7 +35,9 @@
 #include "sonicraft/dsp/convolver.hpp"
 #include "sonicraft/dsp/hrir_bank.hpp"
 #include "sonicraft/dsp/s71/s71_hrir.hpp"   // MIT KEMAR HRIR（8 路方位）    // 复用 ConvolverNode（内置 5 档 RIR）
-#include "sonicraft/dsp/vs_decoder.hpp"   // 复用 LowPass2 / Biquad
+#include "sonicraft/dsp/vs_decoder.hpp"
+#include "sonicraft/dsp/vs_selftest.hpp"
+#include "sonicraft/dsp/vs_hrtf_engine.hpp"   // 复用 LowPass2 / Biquad
 
 namespace sonicraft::dsp::s71 {
 
@@ -82,7 +84,7 @@ enum Param : int {
   kParamRoomWet = 29,     // 0~1 混响量
   kParamCenterMode = 30,  // 0=关闭 1=直通 2=混入前置
   kParamDialog = 31,      // -6~+6 dB 对话清晰度
-  kParamHrtfModel = 32,   // 0=内置 139-tap KEMAR；1..5=实测 HRIR 数据集（557 tap）
+  kParamHrtfModel = 32,   // 0=内置 139-tap KEMAR；1..5=实测 HRIR 数据集（557 tap）；6=参数化V2（本节点无参数化路径，回退内置 KEMAR）
 
   kParamCount = 33,
 };
@@ -158,7 +160,10 @@ class Surround71Node : public DspNode {
     harm_lp_ = 0.0f;
     room_.Reset();
     for (int i = 0; i < kChannelCount; ++i) hrir_conv_[i].Reset();
-    for (auto& c : hrir_conv_x_) c.Reset();
+    for (auto& ch : hrir_conv_x_) {
+      ch[0].Reset();
+      ch[1].Reset();
+    }
     fix_low_l_.Reset();
     fix_low_r_.Reset();
     fix_peak_l_.Reset();
@@ -167,6 +172,20 @@ class Surround71Node : public DspNode {
     for (int i = 0; i < kErSize; ++i) { er_l_[i] = 0.0f; er_r_[i] = 0.0f; }
     er_pos_ = 0;
     er_lp_l_ = er_lp_r_ = 0.0f;
+  }
+
+  /**
+   * 声像定位自检（8 声道布局：FL/FR/FC/LFE/BL/BR/SL/SR）。
+   * 与 VS 的 RunLocalizationSelfTest 同口径，但用本节点的方位表与 8 路布局。
+   */
+  vs::LocalizationSelfTest::Report RunLocalizationSelfTest(bool apply_correction = true) {
+    vs::HrtfEngine eng;
+    eng.Prepare(static_cast<float>(sr_));
+    eng.SetModel(hrtf_model_ > 0 ? hrtf_model_ : 1);
+    static const float zero_el[kChannelCount] = {0, 0, 0, 0, 0, 0, 0, 0};
+    static const char* labels[kChannelCount] = {"FL", "FR", "FC", "LFE", "BL", "BR", "SL", "SR"};
+    return vs::LocalizationSelfTest::RunLayout(
+        eng, static_cast<float>(sr_), kAzimuthDeg, zero_el, labels, kChannelCount, apply_correction);
   }
 
   void Process(float* const* channels, int frames) override {
@@ -277,10 +296,19 @@ class Surround71Node : public DspNode {
       float ro = 0.0f;
       for (int c = 0; c < kChannelCount; ++c) {
         if (ext_taps_ > 0 && ext_l_[c] != nullptr) {
-          // 实测数据集（557 tap）：与矩阵环绕/Ambisonic 用同一套 HRIR
+          // 实测数据集（预算内 tap 数）：与矩阵环绕/Ambisonic 用同一套 HRIR。
+          // 左右耳必须用**独立**卷积器：原实现共用一个，pos 每次前进两次，
+          // 右耳实际读到的是错位历史（这是 7.1 定位不准的原因之一）。
           const float g = ext_scale_[c];
-          lo += hrir_conv_x_[c].Process(ch8[c], ext_l_[c], ext_taps_) * g;
-          ro += hrir_conv_x_[c].Process(ch8[c], ext_r_[c], ext_taps_) * g;
+          const float x = ch8[c];
+          if (std::fabs(x) < 1e-7f) {
+            // 静音声道仍要推进历史，但不做乘加（省一半循环）
+            hrir_conv_x_[c][0].PushSilent();
+            hrir_conv_x_[c][1].PushSilent();
+            continue;
+          }
+          lo += hrir_conv_x_[c][0].Process(x, ext_l_[c], ext_taps_) * g;
+          ro += hrir_conv_x_[c][1].Process(x, ext_r_[c], ext_taps_) * g;
           continue;
         }
         const HrirPair* hp = HrirForChannel(c);
@@ -563,6 +591,12 @@ class Surround71Node : public DspNode {
       for (int i = 0; i < 2 * kN; ++i) hist[i] = 0.0f;
       pos = 0;
     }
+    /** 静音输入：只推进历史（保持卷积状态连续），不做乘加 */
+    inline void PushSilent() {
+      hist[pos] = 0.0f;
+      hist[pos + kN] = 0.0f;
+      if (++pos >= kN) pos = 0;
+    }
     inline float Process(float x, const float* h, int taps) {
       hist[pos] = x;
       hist[pos + kN] = x;
@@ -573,7 +607,7 @@ class Surround71Node : public DspNode {
       return acc;
     }
   };
-  HrirConvX hrir_conv_x_[kChannelCount];
+  HrirConvX hrir_conv_x_[kChannelCount][2];   // [声道][左/右耳]
 
   // 实测 IR 表（模型 >0 时生效）
   const float* ext_l_[kChannelCount]{};
@@ -582,7 +616,10 @@ class Surround71Node : public DspNode {
   int ext_taps_ = 0;
   int hrtf_model_ = -1;
 
-  /** 按模型装载 8 路实测 IR；model=0 时卸载（回到内置 139-tap KEMAR） */
+  /**
+   * 按模型装载 8 路实测 IR；model 不在 1..5（0 或 6=参数化V2）时卸载，
+   * 回到内置 139-tap KEMAR（本节点只有卷积路径，无参数化模型）。
+   */
   void ApplyHrtfModel(int model) {
     ext_taps_ = 0;
     for (int c = 0; c < kChannelCount; ++c) {
@@ -590,12 +627,14 @@ class Surround71Node : public DspNode {
       ext_r_[c] = nullptr;
       ext_scale_[c] = 1.0f;
     }
-    if (model <= 0) return;
+    if (model < 1 || model >= vs::HrirBank::kModelCount) return;
     int taps = 0;
     for (int c = 0; c < kChannelCount; ++c) {
       const vs::HrirPair ir = vs::HrirBank::Lookup(model, kAzimuthDeg[c]);
       if (!ir.valid()) continue;
-      taps = ir.taps;
+      // 时域卷积预算：8 声道 × 2 耳 × taps。557 tap 实测每 10s 60~80 次 xRun，
+      // 降到 256（≈5.3ms，覆盖主要耳廓特征）后再配合静音跳过。
+      taps = std::min(ir.taps, kHrtfTapsBudget);
       float peak = 0.0f;
       for (int i = 0; i < ir.taps; ++i) {
         peak = std::fmax(peak, std::fabs(ir.l[i]));
@@ -618,6 +657,8 @@ class Surround71Node : public DspNode {
   Rbj fix_low_l_, fix_low_r_, fix_peak_l_, fix_peak_r_;
   bool freq_fix_on_ = true;
   static constexpr float kFoldGain = 0.70f;   // 折叠系数（S1 标定，探针确认）
+  /** S71 的 HRIR 卷积预算（tap 数）：8 路 × 2 耳 × N，手机 CPU 撑不住 557 */
+  static constexpr int kHrtfTapsBudget = 256;
 };
 
 }  // namespace sonicraft::dsp::s71

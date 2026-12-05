@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CHECKS = [
     ("节点重放双路径一致", "scripts/check_node_replay.py"),
     ("参数接线（id/默认值/死参数/启动必推）", "scripts/check_param_wiring.py"),
+    ("设备快照覆盖率（音效参数/开关是否跟随设备）", "scripts/check_snapshot_coverage.py"),
 ]
 
 

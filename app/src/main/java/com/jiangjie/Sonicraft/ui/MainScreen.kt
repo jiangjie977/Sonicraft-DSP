@@ -987,7 +987,8 @@ private fun P1LibrarySection(
         val s71Enabled = viewModel.s71Enabled.collectAsStateWithLifecycle().value
         // 第三个引擎：Ambisonic（与上面两个互斥，也在同一个 VS 节点里）
         val vsAmbisonic = viewModel.vsAmbisonic.collectAsStateWithLifecycle().value
-        val vsAnyOn = vsEnabled || s71Enabled || vsAmbisonic
+        val spatial3DOn = viewModel.spatial3DEnabled.collectAsStateWithLifecycle().value
+        val vsAnyOn = vsEnabled || s71Enabled || vsAmbisonic || spatial3DOn
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // 空间环绕：与机架同行（两者都是"整条总线级"的处理，语义相近）
             // 副标题压到 8 字以内：半宽卡放不下原来那句「7 声道虚拟布局 · 双耳 HRTF 渲染」

@@ -144,6 +144,11 @@ class VirtualSurroundNode final : public DspNode {
         hrtf_model_applied_ = model;
       }
     }
+    if (param_id == vs::kParamHrtfDensity) {
+      // 高密度方位表切换（仅实测模型生效；参数化模型忽略）。
+      // 与模型切换同理：不能等 Process，空闲时也要立即换表。
+      hrtf_model_.SetDensity(value >= 0.5f);
+    }
   }
 
   /**

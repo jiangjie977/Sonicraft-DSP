@@ -16,9 +16,11 @@
  */
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 
 #include "sonicraft/dsp/hrir_bank.hpp"
+#include "sonicraft/dsp/hrir/hrir_sadie3d.hpp"
 
 namespace sonicraft::dsp::vs {
 
@@ -30,6 +32,8 @@ class MeasuredHrtf {
 
   void Prepare(float sample_rate) {
     sample_rate_ = sample_rate > 0.0f ? sample_rate : 48000.0f;
+    ConfigureTargetEq();
+    sample_rate_ = sample_rate > 0.0f ? sample_rate : 48000.0f;
     Reset();
   }
 
@@ -39,26 +43,72 @@ class MeasuredHrtf {
     lp_l_ = lp_r_ = 0.0f;
     shadow_l_.Reset();
     shadow_r_.Reset();
+    for (int i = 0; i < 4; ++i) {
+      tgt_eq_l_[i].Reset();
+      tgt_eq_r_[i].Reset();
+    }
     notch_z1_l_ = notch_z1_r_ = notch_z2_l_ = notch_z2_r_ = 0.0f;
   }
 
   /** 0 = 无实测数据；1..5 = 数据集编号（见 HrirBank::ModelName） */
   void SetModel(int model) {
     if (model == model_) return;
-    model_ = HrirBank::IsValidModel(model) ? model : 0;
+    // 7 = SADIE II D1（全 3D，最小相位 64-tap + 独立 ITD）：不走 HrirBank 表，
+    // 由 Configure 直接查 hrir_sadie3d.hpp。
+    sadie_mode_ = (model == 7);
+    model_ = sadie_mode_ ? 7 : (HrirBank::IsValidModel(model) ? model : 0);
     Configure(az_deg_, el_deg_);   // 模型变了要重新装载 IR
   }
 
+  /** 0=8 方位最近邻（现状） 1=高密度表（KEMAR 72 / CIPIC 25 方位，5° 步进最近邻） */
+  void SetDensity(bool high) {
+    const int d = high ? 1 : 0;
+    if (d == density_) return;
+    density_ = d;
+    Configure(az_deg_, el_deg_);   // 换表要重新装载 IR
+  }
+  bool HighDensity() const { return density_ != 0; }
+
   int Model() const { return model_; }
+  int Taps() const { return taps_; }
 
   void Configure(float azimuth_deg, float elevation_deg) {
     az_deg_ = azimuth_deg;
     el_deg_ = elevation_deg;
+    // SADIE II D1（model 7）：全 3D 最小相位 64-tap + 独立 ITD。
+    // 在查 HrirBank 之前返回，避免无谓查表；仰角已在 IR 里，不再叠加假线索。
+    if (sadie_mode_) {
+      int level = static_cast<int>(std::lround((elevation_deg + 90.0f) / 10.0f));
+      level = std::clamp(level, 0, SADIE3D_LEVELS - 1);
+      const int n = SADIE3D_AZ_COUNT[level];
+      float azn = std::fmod(azimuth_deg, 360.0f);
+      if (azn < 0.0f) azn += 360.0f;
+      const int ai = static_cast<int>(std::lround(azn / (360.0f / n))) % n;
+      sadie_idx_ = SADIE3D_LEVEL_OFFSET[level] + ai;
+      ir_l_ = SADIE3D_L[sadie_idx_];
+      ir_r_ = SADIE3D_R[sadie_idx_];
+      taps_ = SADIE3D_TAPS;
+      sadie_delay_l_ = SADIE3D_ITD_L[sadie_idx_];
+      sadie_delay_r_ = SADIE3D_ITD_R[sadie_idx_];
+      ir_scale_ = 1.0f;
+      itd_samples_ = 0.0f;
+      ConfigureElevationCues(0.0f);
+      shadow_active_ = false;
+      ild_trim_ = 1.0f;
+      return;
+    }
     // 仰角优先用 CIPIC 的真实仰角 IR；取不到才回到水平面数据 + 陷波模拟
     HrirPair ir = HrirBank::LookupElevation(azimuth_deg, elevation_deg);
     const bool measured_elev = ir.valid();
     if (!measured_elev) {
-      ir = HrirBank::Lookup(model_, azimuth_deg);
+      if (density_) {
+        // 高密度表：KEMAR 72 方位（5° 步进）/ CIPIC 25 方位。无高密度数据的模型
+        // （KEMAR-Hannover / ARI / LISTEN）LookupHd 返回空，自动回退 8 方位。
+        ir = HrirBank::LookupHd(model_, azimuth_deg);
+        if (!ir.valid()) ir = HrirBank::Lookup(model_, azimuth_deg);
+      } else {
+        ir = HrirBank::Lookup(model_, azimuth_deg);
+      }
     }
     ir_l_ = ir.l;
     ir_r_ = ir.r;
@@ -99,15 +149,25 @@ class MeasuredHrtf {
     if (taps_ > 0) {
       const float* hl = ir_l_;
       const float* hr = ir_r_;
-      int idx = pos_;
-      for (int k = 0; k < taps_; ++k) {
-        const float s = hist_[idx];
-        l += hl[k] * s;
-        r += hr[k] * s;
-        idx = (idx - 1) & kRingMask;
+      if (sadie_mode_) {
+        // SADIE：左右耳各自按 ITD 延迟读取历史，再做 64-tap 最小相位卷积
+        int idx_l = (pos_ - static_cast<int>(std::lround(sadie_delay_l_))) & kRingMask;
+        int idx_r = (pos_ - static_cast<int>(std::lround(sadie_delay_r_))) & kRingMask;
+        for (int k = 0; k < taps_; ++k) {
+          l += hl[k] * hist_[(idx_l - k) & kRingMask];
+          r += hr[k] * hist_[(idx_r - k) & kRingMask];
+        }
+      } else {
+        int idx = pos_;
+        for (int k = 0; k < taps_; ++k) {
+          const float s = hist_[idx];
+          l += hl[k] * s;
+          r += hr[k] * s;
+          idx = (idx - 1) & kRingMask;
+        }
+        l *= ir_scale_;
+        r *= ir_scale_;
       }
-      l *= ir_scale_;
-      r *= ir_scale_;
     }
     pos_ = (pos_ + 1) & kRingMask;
 
@@ -122,6 +182,13 @@ class MeasuredHrtf {
     if (shadow_active_) {
       l = ApplyShelf(l, shadow_l_);
       r = ApplyShelf(r, shadow_r_);
+    }
+
+    // 目标曲线（diffuse-field 补偿）：真实 HRTF 直接戴耳机偏亮，
+    // 4 kHz 耳道共振 +13.9 dB 相对偏多 -> 这里压 4 dB（听感去刺）。
+    for (int i = 0; i < 4; ++i) {
+      l = tgt_eq_l_[i].Process(l);
+      r = tgt_eq_r_[i].Process(r);
     }
 
     *out_l = l * ild_trim_;
@@ -256,6 +323,26 @@ class MeasuredHrtf {
   float az_deg_ = 0.0f;
   float el_deg_ = 0.0f;
   int model_ = 0;
+  int density_ = 0;   // 0=8 方位 1=高密度表
+
+  bool sadie_mode_ = false;   // 7 = SADIE II D1 全 3D 路径
+  int sadie_idx_ = 0;
+  float sadie_delay_l_ = 0.0f;
+  float sadie_delay_r_ = 0.0f;
+
+  // 目标曲线（diffuse-field 补偿）：低频 +2 / 2k -1 / 4k -4 / 8k -2 dB
+  Biquad tgt_eq_l_[4];
+  Biquad tgt_eq_r_[4];
+
+  void ConfigureTargetEq() {
+    const float fc[4] = {100.0f, 2000.0f, 4000.0f, 8000.0f};
+    const float q[4] = {0.70f, 1.0f, 1.0f, 0.80f};
+    const float g[4] = {2.0f, -1.0f, -4.0f, -2.0f};
+    for (int i = 0; i < 4; ++i) {
+      tgt_eq_l_[i].SetPeaking(fc[i], q[i], g[i], sample_rate_);
+      tgt_eq_r_[i].SetPeaking(fc[i], q[i], g[i], sample_rate_);
+    }
+  }
 
   const float* ir_l_ = nullptr;
   const float* ir_r_ = nullptr;

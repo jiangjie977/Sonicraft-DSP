@@ -1507,6 +1507,9 @@ class MainViewModel @Inject constructor(
      */
     fun runVirtualSurroundSelfTest(): String = engine.vsSelfTest()
 
+    /** UI 层诊断（写 autostart_diag.txt，供真机排查） */
+    fun uiDiag(msg: String) = writeDiag("UI: $msg")
+
     /**
      * 把矩阵环绕节点的**全部**参数从 VM 状态重推一遍。
      *
@@ -1541,6 +1544,7 @@ class MainViewModel @Inject constructor(
             if (_vsAmbisonic.value) _vsAmbiDecoder.value.toFloat() else 0f,
         )
         engine.setParam(node, AudioEngine.VS_PARAM_HRTF_MODEL, _vsHrtfModel.value.toFloat())
+        engine.setParam(node, AudioEngine.VS_PARAM_HRTF_DENSITY, _vsHrtfDensity.value.toFloat())
         engine.setParam(node, AudioEngine.VS_PARAM_VBAP_SPREAD, _vsVbapSpread.value)
         engine.setParam(node, AudioEngine.VS_PARAM_ENCODE_STRENGTH, _vsEncodeStrength.value)
     }
@@ -1552,18 +1556,24 @@ class MainViewModel @Inject constructor(
      * 参数、听感全变，很容易被当成"总闸没记忆/坏了"。
      */
     fun openLastSurroundEngine() {
-        when (prefs.getInt(KEY_LAST_SURROUND_ENGINE, 0)) {
+        val last = prefs.getInt(KEY_LAST_SURROUND_ENGINE, 0)
+        writeDiag("总闸开: last_surround_engine=$last")
+        when (last) {
             1 -> setS71Enabled(true)
             2 -> setAmbisonicEnabled(true)
+            3 -> setSpatial3DEnabled(true)
             else -> setVsEnabled(true)
         }
     }
 
     /** 首页总闸关闭：两个引擎都关（互斥保证只会有一个是开的）。 */
     fun closeAllSurroundEngines() {
+        writeDiag("总闸关: last_surround_engine=${prefs.getInt(KEY_LAST_SURROUND_ENGINE, 0)}" +
+            " vs=${_vsEnabled.value} s71=${_s71Enabled.value} ambi=${_vsAmbisonic.value} 3d=${_spatial3DEnabled.value}")
         if (_vsEnabled.value) setVsEnabled(false)
         if (_s71Enabled.value) setS71Enabled(false)
         if (_vsAmbisonic.value) setAmbisonicEnabled(false)
+        if (_spatial3DEnabled.value) setSpatial3DEnabled(false)
     }
 
     fun setVsEnabled(enabled: Boolean) {
@@ -1572,6 +1582,7 @@ class MainViewModel @Inject constructor(
         if (enabled) applyAmbisonicState(false)
         // 互斥：打开矩阵环绕则关闭 Surround71（反之在 setS71Enabled 内处理）
         if (enabled && _s71Enabled.value) setS71Enabled(false)
+        if (enabled && _spatial3DEnabled.value) setSpatial3DEnabled(false)
         prefs.edit().putBoolean(KEY_VS_ENABLED, enabled).apply()
         // 记录「最后使用的环绕引擎」，供首页总闸恢复（0=矩阵环绕 1=Surround71）
         if (enabled) prefs.edit().putInt(KEY_LAST_SURROUND_ENGINE, 0).apply()
@@ -1594,6 +1605,7 @@ class MainViewModel @Inject constructor(
         // 互斥：三个空间化器同时开启会叠加成乱声
         if (enabled) applyAmbisonicState(false)
         if (enabled && _vsEnabled.value) setVsEnabled(false)
+        if (enabled && _spatial3DEnabled.value) setSpatial3DEnabled(false)
         if (enabled) syncVsNodeEnabled()
         engine.setBypass(AudioEngine.S71_NODE_INDEX, !enabled)
         engine.setParam(AudioEngine.S71_NODE_INDEX, AudioEngine.S71_PARAM_ENABLED, if (enabled) 1f else 0f)
@@ -1948,6 +1960,8 @@ class MainViewModel @Inject constructor(
     // HRTF 模型：0 = 参数化（低算力）；1..5 = 实测 HRIR 数据集（557 tap 卷积）
     private val _vsHrtfModel = MutableStateFlow(prefs.getInt(KEY_VS_HRTF_MODEL, 0))
     val vsHrtfModel: StateFlow<Int> = _vsHrtfModel.asStateFlow()
+    private val _vsHrtfDensity = MutableStateFlow(prefs.getInt(KEY_VS_HRTF_DENSITY, 0))
+    val vsHrtfDensity: StateFlow<Int> = _vsHrtfDensity.asStateFlow()
 
     /** 解码方式：1 = HOA（球谐，声场连续）/ 2 = VBAP（摆位，定位准） */
     private val _vsAmbiDecoder = MutableStateFlow(prefs.getInt(KEY_VS_AMBI_DECODER, 1))
@@ -1964,6 +1978,24 @@ class MainViewModel @Inject constructor(
     val vsBassEnh: StateFlow<Float> = _vsBassEnh.asStateFlow()
 
     // Surround71 环绕（与矩阵环绕互斥）
+    private val _spatial3DEnabled = MutableStateFlow(prefs.getBoolean(KEY_SPATIAL3D_ENABLED, false))
+    val spatial3DEnabled: StateFlow<Boolean> = _spatial3DEnabled.asStateFlow()
+    private val _spatial3DAzimuth = MutableStateFlow(prefs.getFloat(KEY_SPATIAL3D_AZIMUTH, 0f))
+    val spatial3DAzimuth: StateFlow<Float> = _spatial3DAzimuth.asStateFlow()
+    /** 0=固定 1=顺时针 2=逆时针 3=无序随机 */
+    private val _spatial3DMode = MutableStateFlow(prefs.getInt(KEY_SPATIAL3D_MODE, 0))
+    val spatial3DMode: StateFlow<Int> = _spatial3DMode.asStateFlow()
+    /** 旋转速度（度/秒），仅旋转/随机模式使用 */
+    private val _spatial3DSpeed = MutableStateFlow(prefs.getFloat(KEY_SPATIAL3D_SPEED, 90f))
+    val spatial3DSpeed: StateFlow<Float> = _spatial3DSpeed.asStateFlow()
+    /** 仰角（-90~90，0 = 耳水平面） */
+    private val _spatial3DElevation = MutableStateFlow(prefs.getFloat(KEY_SPATIAL3D_ELEVATION, 0f))
+    val spatial3DElevation: StateFlow<Float> = _spatial3DElevation.asStateFlow()
+    /** 前后方位增强（默认关；开启后对后方 IR 加深 8k 陷波） */
+    private val _spatial3DFrontBack = MutableStateFlow(prefs.getBoolean(KEY_SPATIAL3D_FRONTBACK, false))
+    val spatial3DFrontBack: StateFlow<Boolean> = _spatial3DFrontBack.asStateFlow()
+    private var spatial3DMotionJob: kotlinx.coroutines.Job? = null
+
     private val _s71Enabled = MutableStateFlow(prefs.getBoolean(KEY_S71_ENABLED, false))
     val s71Enabled: StateFlow<Boolean> = _s71Enabled.asStateFlow()
     private val _s71Upmix = MutableStateFlow(prefs.getFloat(KEY_S71_UPMIX, 0.85f))
@@ -2043,10 +2075,144 @@ class MainViewModel @Inject constructor(
      * 互斥：三个空间化器（矩阵环绕 / Ambisonic / Surround71）同时开会叠加成乱声，
      * 因此开启本项会先关掉另外两个。
      */
+    /**
+     * 3D 空间音频开关（独立效果器，SADIE II 真人 HRTF）。
+     *
+     * 与三种解码器**四选一互斥**：开启时关 VS / Ambisonic / 7.1。
+     * 与它们的参数、prefs、节点状态完全独立。
+     */
+    fun setSpatial3DEnabled(enabled: Boolean) {
+        _spatial3DEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_SPATIAL3D_ENABLED, enabled).apply()
+        if (enabled) {
+            if (_vsEnabled.value) setVsEnabled(false)
+            if (_s71Enabled.value) setS71Enabled(false)
+            applyAmbisonicState(false)
+            prefs.edit().putInt(KEY_LAST_SURROUND_ENGINE, 3).apply()
+        }
+        engine.setBypass(AudioEngine.SPATIAL3D_NODE_INDEX, !enabled)
+        engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_ENABLED,
+            if (enabled) 1f else 0f)
+        engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_AZIMUTH,
+            _spatial3DAzimuth.value)
+        engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_ELEVATION,
+            _spatial3DElevation.value)
+        engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_FRONTBACK,
+            if (_spatial3DFrontBack.value) 1f else 0f)
+        restartSpatial3DMotion()
+    }
+
+    /** 3D 空间音频的方位（-180~180，0=正前，正=右）。手绘/拖锚点时用。 */
+    fun setSpatial3DAzimuth(deg: Float) {
+        val v = deg.coerceIn(-180f, 180f)
+        _spatial3DAzimuth.value = v
+        prefs.edit().putFloat(KEY_SPATIAL3D_AZIMUTH, v).apply()
+        engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_AZIMUTH, v)
+    }
+
+    /** 运行模式：0 固定 / 1 顺时针 / 2 逆时针 / 3 无序随机 */
+    fun setSpatial3DMode(mode: Int) {
+        _spatial3DMode.value = mode.coerceIn(0, 3)
+        prefs.edit().putInt(KEY_SPATIAL3D_MODE, _spatial3DMode.value).apply()
+        restartSpatial3DMotion()
+    }
+
+    /** 旋转速度（度/秒，10~360） */
+    /** 仰角（-90~90，0 = 耳水平面） */
+    fun setSpatial3DElevation(deg: Float) {
+        val v = deg.coerceIn(-90f, 90f)
+        _spatial3DElevation.value = v
+        prefs.edit().putFloat(KEY_SPATIAL3D_ELEVATION, v).apply()
+        engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_ELEVATION, v)
+    }
+
+    /** 前后方位增强开关 */
+    fun setSpatial3DFrontBack(on: Boolean) {
+        _spatial3DFrontBack.value = on
+        prefs.edit().putBoolean(KEY_SPATIAL3D_FRONTBACK, on).apply()
+        engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_FRONTBACK,
+            if (on) 1f else 0f)
+    }
+
+    fun setSpatial3DSpeed(degPerSec: Float) {
+        _spatial3DSpeed.value = degPerSec.coerceIn(10f, 360f)
+        prefs.edit().putFloat(KEY_SPATIAL3D_SPEED, _spatial3DSpeed.value).apply()
+    }
+
+    /**
+     * 启动/重启方位运动（协程每 33ms 推进一次，直接下发引擎，不写盘）。
+     * 固定模式或节点关闭时停止。
+     */
+    private fun restartSpatial3DMotion() {
+        spatial3DMotionJob?.cancel()
+        spatial3DMotionJob = null
+        if (!_spatial3DEnabled.value || _spatial3DMode.value == 0) return
+        spatial3DMotionJob = viewModelScope.launch {
+            var az = _spatial3DAzimuth.value
+            var el = _spatial3DElevation.value
+            var randHold = 0
+            // 3D 球面随机游走：单位向量（x=右, y=上, z=前）
+            var ux = 0.0; var uy = 0.0; var uz = 1.0
+            var tx = 0.0; var ty = 0.0; var tz = 1.0
+            // 平滑漂流的正弦参数（频率 0.04~0.10 Hz → 周期 10~25s，慢速环绕）
+            var tPhase = 0.0
+            val f1 = 0.04 + kotlin.random.Random.nextDouble() * 0.06
+            val f2 = 0.04 + kotlin.random.Random.nextDouble() * 0.06
+            val f3 = 0.04 + kotlin.random.Random.nextDouble() * 0.06
+            val p1 = kotlin.random.Random.nextDouble() * 2 * Math.PI
+            val p2 = kotlin.random.Random.nextDouble() * 2 * Math.PI
+            val p3 = kotlin.random.Random.nextDouble() * 2 * Math.PI
+            // 初始向量由当前 az/el 换算
+            run {
+                val a = Math.toRadians(az.toDouble()); val e = Math.toRadians(el.toDouble())
+                ux = Math.cos(e) * Math.sin(a); uy = Math.sin(e); uz = Math.cos(e) * Math.cos(a)
+                tx = ux; ty = uy; tz = uz
+            }
+            while (isActive) {
+                delay(33L)
+                if (!_spatial3DEnabled.value || _spatial3DMode.value == 0) break
+                val step = _spatial3DSpeed.value * 0.033f
+                when (_spatial3DMode.value) {
+                    1 -> az = wrapHalf(az + step)
+                    2 -> az = wrapHalf(az - step)
+                    3 -> {
+                        // 平滑球面漂流：三个轴各自低频正弦叠加（频率/相位随机初始化）。
+                        // 旧实现「每 700ms 换目标 + 指数逼近」会在目标切换处产生方向突变，
+                        // 听感是持续的「抖动/颤音」；正弦叠加的轨迹无限平滑、方向连续。
+                        // 速度滑条缩放正弦频率（90°/s 为基准，限 0.3~4 倍）
+                        val speedScale = (_spatial3DSpeed.value / 90.0).coerceIn(0.3, 4.0)
+                        tPhase += 0.033 * speedScale
+                        val sx = Math.sin(f1 * tPhase + p1)
+                        val sy = Math.sin(f2 * tPhase + p2) * 0.7
+                        val sz = Math.sin(f3 * tPhase + p3)
+                        val nrm = Math.sqrt(sx * sx + sy * sy + sz * sz).coerceAtLeast(1e-6)
+                        ux = sx / nrm; uy = sy / nrm; uz = sz / nrm
+                        az = wrapHalf((Math.toDegrees(Math.atan2(ux, uz))).toFloat())
+                        el = Math.toDegrees(Math.asin(uy.coerceIn(-1.0, 1.0))).toFloat()
+                        _spatial3DElevation.value = el
+                        engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX,
+                            AudioEngine.SPATIAL3D_PARAM_ELEVATION, el)
+                    }
+                    else -> {}
+                }
+                _spatial3DAzimuth.value = az
+                engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_AZIMUTH, az)
+            }
+        }
+    }
+
+    private fun wrapHalf(v: Float): Float {
+        var a = v
+        while (a > 180f) a -= 360f
+        while (a < -180f) a += 360f
+        return a
+    }
+
     fun setAmbisonicEnabled(enabled: Boolean) {
         if (enabled) {
             if (_vsEnabled.value) setVsEnabled(false)
             if (_s71Enabled.value) setS71Enabled(false)
+            if (_spatial3DEnabled.value) setSpatial3DEnabled(false)
         }
         applyAmbisonicState(enabled)
         syncVsNodeEnabled()
@@ -2089,13 +2255,14 @@ class MainViewModel @Inject constructor(
     }
 
     /**
-     * HRTF 模型：0 = 参数化；1..5 = 实测 HRIR（KEMAR / KEMAR-Hannover / CIPIC / ARI / LISTEN）。
+     * HRTF 模型：0 = 参数化；1..5 = 实测 HRIR（KEMAR / KEMAR-Hannover / CIPIC / ARI / LISTEN）；
+     * 6 = 参数化V2（数据拟合：ILD 锚点拟合 + 同侧耳廓陷波，算力与 0 同级）。
      *
      * 实测模型用 557 tap 时域卷积，算力约为参数化模型的 10 倍以上；
      * 切换在音频线程内完成（SetModel 只换指针 + 重新归一化），无爆音。
      */
     fun setVsHrtfModel(model: Int) {
-        val v = model.coerceIn(0, 5)
+        val v = model.coerceIn(0, 7)
         _vsHrtfModel.value = v
         prefs.edit().putInt(KEY_VS_HRTF_MODEL, v).apply()
         engine.setParam(
@@ -2110,6 +2277,23 @@ class MainViewModel @Inject constructor(
             v.toFloat(),
         )
         // 模型属于逐设备渲染偏好，立刻存进设备快照，否则下次回放旧值会把它改回去
+        runCatching { saveLiveConfig(outputDeviceMonitor.current.value.key) }
+    }
+
+    /**
+     * HRTF 方位密度：false=8 方位最近邻（现状） true=高密度表（KEMAR 72 / CIPIC 25）。
+     * 仅实测模型（vs_hrtf_model 1..5）生效；参数化模型（0/6）忽略。
+     * 注意：S71 独立节点暂未接 density（保持 8 方位），后续如需再补。
+     */
+    fun setVsHrtfDensity(high: Boolean) {
+        val v = if (high) 1 else 0
+        _vsHrtfDensity.value = v
+        prefs.edit().putInt(KEY_VS_HRTF_DENSITY, v).apply()
+        engine.setParam(
+            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
+            AudioEngine.VS_PARAM_HRTF_DENSITY,
+            v.toFloat(),
+        )
         runCatching { saveLiveConfig(outputDeviceMonitor.current.value.key) }
     }
 
@@ -2291,6 +2475,7 @@ class MainViewModel @Inject constructor(
      * 加第三层状态后若继续各写各的，必然出现某个入口漏了判断。
      */
     private fun applyLowfreqBypass() {
+        if (suppressLowfreqBypass) return
         val sec = _lowfreqSectionEnabled.value
         val dyn = sec && _dynamicBassEnabled.value
         val enh = sec && _bassEnhanceEnabled.value
@@ -2641,6 +2826,7 @@ class MainViewModel @Inject constructor(
             "balance" -> setBalance(v)
             "eq_enabled" -> setEqEnabled(v > 0.5f)
             "eq_section_enabled" -> setEqSectionEnabled(v > 0.5f)
+            "eq_mode" -> setEqMode(v.toInt())
             "auto_eq_enabled" -> setAutoEqEnabled(v > 0.5f)
             "script_effect_enabled" -> setScriptEffectEnabled(v > 0.5f)
             "bass_gain" -> setBassGain(v)
@@ -2648,6 +2834,15 @@ class MainViewModel @Inject constructor(
             "compressor_enabled" -> setCompressorEnabled(v > 0.5f)
             "compressor_threshold" -> setCompressorThreshold(v)
             "compressor_ratio" -> setCompressorRatio(v)
+            "compressor_attack_ms" -> setCompressorAttack(v)
+            "compressor_release_ms" -> setCompressorRelease(v)
+            "compressor_knee_db" -> setCompressorKnee(v)
+            "compressor_makeup_db" -> setCompressorMakeup(v)
+            "compressor_mix" -> setCompressorMix(v)
+            "compressor_detect_mode" -> setCompressorDetect(v)
+            "compressor_lookahead_ms" -> setCompressorLookahead(v)
+            "compressor_oversample" -> setCompressorOversample(v)
+            "compressor_sidechain_hp" -> setCompressorSidechainHp(v)
             "multiband_enabled" -> setMultibandEnabled(v > 0.5f)
             "limiter_enabled" -> setLimiterEnabled(v > 0.5f)
             "limiter_ceiling" -> setLimiterCeiling(v)
@@ -2680,6 +2875,9 @@ class MainViewModel @Inject constructor(
             "vs_ambi_focus" -> setAmbiFocus(v)
             "vs_ambi_decoder" -> setVsAmbiDecoder(v.toInt())
             "vs_vbap_spread" -> setVsVbapSpread(v)
+            "vs_bs775" -> setVsBs775(v > 0.5f)
+            "vs_debug_raw" -> setVsDebugRaw(v > 0.5f)
+            "vs_hrtf_density" -> setVsHrtfDensity(v > 0.5f)
             "vs_hrtf_model" -> setVsHrtfModel(v.toInt())
             "s71_enabled" -> Unit
             "last_surround_engine" -> Unit
@@ -2764,10 +2962,37 @@ class MainViewModel @Inject constructor(
             val src = prefs.getString(scriptSourceKey(lane), "").orEmpty()
             if (src.isNotBlank()) put("script_src_$lane", src)
         }
+        // 逐路 Trim/Mute（FloatArray，不适合塞进 Map<String,Float>）
+        put("vs_trims", _vsTrims.value.joinToString(","))
+        put("vs_mutes", _vsMutes.value.joinToString(","))
+        put("s71_trims", _s71Trims.value.joinToString(","))
+        put("s71_mutes", _s71Mutes.value.joinToString(","))
     }
 
     /** 回放字符串键：目前只有机架脚本 */
     private fun applyStringParam(key: String, value: String) {
+        when (key) {
+            "vs_trims" -> {
+                value.split(',').mapNotNull { it.toFloatOrNull() }.take(7)
+                    .forEachIndexed { i, v -> setVsTrim(i, v) }
+                return
+            }
+            "vs_mutes" -> {
+                value.split(',').mapNotNull { it.toFloatOrNull() }.take(7)
+                    .forEachIndexed { i, v -> setVsMute(i, v > 0.5f) }
+                return
+            }
+            "s71_trims" -> {
+                value.split(',').mapNotNull { it.toFloatOrNull() }.take(8)
+                    .forEachIndexed { i, v -> setS71Trim(i, v) }
+                return
+            }
+            "s71_mutes" -> {
+                value.split(',').mapNotNull { it.toFloatOrNull() }.take(8)
+                    .forEachIndexed { i, v -> setS71Mute(i, v > 0.5f) }
+                return
+            }
+        }
         if (!key.startsWith("script_src_")) return
         val lane = key.removePrefix("script_src_").toIntOrNull() ?: return
         if (lane !in 0..2) return
@@ -2787,6 +3012,7 @@ class MainViewModel @Inject constructor(
         "balance" to _balance.value,
         "eq_enabled" to if (_eqEnabled.value) 1f else 0f,
         "eq_section_enabled" to if (_eqSectionEnabled.value) 1f else 0f,
+        "eq_mode" to _eqMode.value.toFloat(),
         "auto_eq_enabled" to if (_autoEqEnabled.value) 1f else 0f,
         // 机架总闸（脚本文本走字符串表，见 snapshotStringParams）
         "script_effect_enabled" to if (_scriptEffectEnabled.value) 1f else 0f,
@@ -2812,6 +3038,16 @@ class MainViewModel @Inject constructor(
         "compressor_enabled" to if (_compressorEnabled.value) 1f else 0f,
         "compressor_threshold" to _compressorThreshold.value,
         "compressor_ratio" to _compressorRatio.value,
+        // 压缩器其余 9 参（旧快照只有 threshold/ratio，切设备后动态手感全回默认）
+        "compressor_attack_ms" to _compressorAttack.value,
+        "compressor_release_ms" to _compressorRelease.value,
+        "compressor_knee_db" to _compressorKnee.value,
+        "compressor_makeup_db" to _compressorMakeup.value,
+        "compressor_mix" to _compressorMix.value,
+        "compressor_detect_mode" to _compressorDetect.value,
+        "compressor_lookahead_ms" to _compressorLookahead.value,
+        "compressor_oversample" to _compressorOversample.value,
+        "compressor_sidechain_hp" to _compressorSidechainHp.value,
         "multiband_enabled" to if (_multibandEnabled.value) 1f else 0f,
         *List(MULTIBAND_PARAM_COUNT) { pid ->
             KEY_MULTIBAND_PARAM_PREFIX + pid to _multibandParams.value[pid]
@@ -2849,6 +3085,9 @@ class MainViewModel @Inject constructor(
         "vs_ambi_focus" to _vsAmbiFocus.value,
         "vs_ambi_decoder" to _vsAmbiDecoder.value.toFloat(),
         "vs_vbap_spread" to _vsVbapSpread.value,
+        "vs_bs775" to if (_vsBs775.value) 1f else 0f,
+        "vs_debug_raw" to if (_vsDebugRaw.value) 1f else 0f,
+        "vs_hrtf_density" to _vsHrtfDensity.value.toFloat(),
         "vs_hrtf_model" to _vsHrtfModel.value.toFloat(),
 
 
@@ -2988,6 +3227,11 @@ class MainViewModel @Inject constructor(
     /** 首帧只记录不应用——避免一开 App 就把用户当前配置换成该设备的绑定预设 */
     private var deviceKeySeen = false
 
+    /** 批量下发期间抑制逐项 applyLowfreqBypass：180 项逐个 setter 会触发多次，
+     *  中间态可能短暂打开虚拟低音（切设备瞬间的瞬态输出）。 */
+    @Volatile
+    private var suppressLowfreqBypass = false
+
     fun setDeviceAdaptive(enabled: Boolean) {
         _deviceAdaptive.value = enabled
         prefs.edit().putBoolean(keyDeviceAdaptive, enabled).apply()
@@ -3030,7 +3274,11 @@ class MainViewModel @Inject constructor(
      * 。
      */
     private fun enforceVirtualBassOnHeadphone(key: String) {
-        if (outputDeviceMonitor.isSpeakerOutput()) return
+        // 用设备 key 的类别判断，**不要**用 outputDeviceMonitor 的实时播放状态：
+        // 设备回调到达时音频路由可能还没切完（蓝牙断开有几百毫秒的窗口），
+        // 实时状态仍报耳机 → 会把刚应用好的扬声器快照（虚拟低音=开）又关掉。
+        // 实测：切回扬声器后 virtual_bass_enabled 被写回 false 就是这个原因。
+        if (deviceCategoryOf(key) == "speaker") return
         if (!_virtualBassEnabled.value) return
         setVirtualBassEnabled(false)
         writeDiag("设备=$key 为耳机类：虚拟低音自动关闭（耳机下默认关）")
@@ -3252,6 +3500,18 @@ class MainViewModel @Inject constructor(
             val ordered = params.entries.sortedBy { if (it.key.contains("section")) 0 else 1 }
             for ((k, v) in ordered) applyParam(k, v)
         }
+        // 批量下发：抑制逐项旁路刷新，结束后统一刷一次，避免中间态瞬态输出
+        fun pushAllBatch() {
+            suppressLowfreqBypass = true
+            try {
+                pushAll()
+            } finally {
+                suppressLowfreqBypass = false
+                applyLowfreqBypass()
+                // 诊断：批量下发后虚拟低音的实际状态（排查「切设备后开关没跟上」）
+                writeDiag("batch完成: vb=${_virtualBassEnabled.value} sec=${_lowfreqSectionEnabled.value}")
+            }
+        }
 
         // ★ 修「引擎空闲时切设备不生效」：旧实现无论引擎什么状态都先
         // waitEngineUsable（最长 8s），Idle/Stopped 时必然超时 → 直接 return 放弃，
@@ -3260,7 +3520,7 @@ class MainViewModel @Inject constructor(
         // 建链成功后 applyEqSettings 会全量下发 → 延迟生效，而不是丢弃。
         val st0 = engineState.value
         if (st0 is EngineState.Idle || st0 is EngineState.Stopped || st0 is EngineState.Failed) {
-            pushAll()
+            pushAllBatch()
             writeDiag("设备切换: $key 引擎未运行（$st0），参数已写入、待建链后生效")
             return
         }
@@ -3273,7 +3533,7 @@ class MainViewModel @Inject constructor(
                 writeDiag("设备切换: $key 等引擎 ready 超时（${engineState.value}），重试一次")
                 continue
             }
-            pushAll()
+            pushAllBatch()
             if (engineUsableNow()) {
                 writeDiag("设备切换: 已应用 $key 的预设（${params.size} 项，第 $attempt 次）")
                 applied = true
@@ -4166,6 +4426,81 @@ class MainViewModel @Inject constructor(
         _eqBandFreqs.value = list
         engine.setParam(AudioEngine.EQ_NODE_INDEX, AudioEngine.EQ_FREQ_BASE + band, clamped)
         prefs.edit().putString("eq_freq_${_eqMode.value}", list.joinToString(",") { "%.1f".format(it) }).apply()
+    }
+
+    /**
+     * 交换两段（整段：频率/增益/Q/类型一起）。
+     *
+     * 用于「曲线节点拖拽越界」：节点 x 越过邻段后调用，保持 freq 数组始终升序，
+     * 按钮列/曲线/旋钮的索引语义才不会错位。
+     */
+    fun swapEqBands(a: Int, b: Int) {
+        val m = _eqMode.value
+        if (a == b || a !in 0 until m || b !in 0 until m) return
+        fun <T> sw(l: MutableList<T>, i: Int, j: Int) {
+            val t = l[i]
+            l[i] = l[j]
+            l[j] = t
+        }
+        val freqs = _eqBandFreqs.value.toMutableList()
+        val gains = _eqBandGains.value.toMutableList()
+        val qs = _eqBandQs.value.toMutableList()
+        val types = _eqBandTypes.value.toMutableList()
+        sw(freqs, a, b)
+        sw(gains, a, b)
+        sw(qs, a, b)
+        sw(types, a, b)
+        applyBandCount(m, freqs, gains, qs, types)
+    }
+
+    /**
+     * 频点无序时按频率稳定排序（打开编辑面板时调用一次）。
+     *
+     * 限幅设计的前提是 freqs[i-1] < freqs[i] < freqs[i+1]；
+     * AutoEq 导入/老数据可能无序，不排序则「左邻 > 右邻」导致限幅区间为空。
+     */
+    fun sortEqBandsIfNeeded() {
+        val m = _eqMode.value
+        if (m <= 1) return
+        val freqs = _eqBandFreqs.value
+        if (freqs.size != m) return
+        var ordered = true
+        for (i in 1 until m) {
+            if (freqs[i] < freqs[i - 1]) {
+                ordered = false
+                break
+            }
+        }
+        if (ordered) return
+        val order = freqs.indices.sortedBy { freqs[it] }
+        applyBandCount(
+            m,
+            order.map { freqs[it] },
+            order.map { _eqBandGains.value.getOrElse(it) { 0f } },
+            order.map { _eqBandQs.value.getOrElse(it) { 1f } },
+            order.map { _eqBandTypes.value.getOrElse(it) { 0 } },
+        )
+    }
+
+    /**
+     * 带邻频限幅的频率设置（F 旋钮用）：可调范围 = (左邻频, 右邻频)。
+     *
+     * 与曲线拖拽（越界即交换）分工：旋钮走限幅（精细、稳定），
+     * 拖拽走交换（大范围搬家）。两者最终都保持数组升序。
+     */
+    fun setEqBandFreqClamped(band: Int, hz: Float) {
+        val m = _eqMode.value
+        if (band !in 0 until m) return
+        val freqs = _eqBandFreqs.value
+        val lo = if (band > 0) (freqs.getOrElse(band - 1) { 20f } * 1.001f).coerceAtLeast(20f) else 20f
+        val hi = if (band < m - 1) {
+            (freqs.getOrElse(band + 1) { 20000f } / 1.001f).coerceAtMost(20000f)
+        } else {
+            20000f
+        }
+        val l = lo.coerceAtMost(hi)
+        val h = hi.coerceAtLeast(lo)
+        setEqBandFreq(band, hz.coerceIn(l, h))
     }
 
     private val _eqUserPresets = MutableStateFlow(readEqUserPresets())
@@ -6216,6 +6551,9 @@ class MainViewModel @Inject constructor(
         // 注意：pushAllVsParams 里那处调用只服务「引擎 Running 后推一次」，
         // 建链补发（本函数）必须自己发，否则切模式/重启后 7.1 参数静默丢失。
         ParamReplay.applyS71(engine, prefs)
+        // 3D 空间音频：独立节点，引擎重建后同样会被重置为旁路；
+        // 与 VS/S71 无依赖，单独重放（开关 + 方位）。
+        ParamReplay.applySpatial3D(engine, prefs)
         // 三条 lane 全部恢复（脚本 + 启用状态 + 各自参数），保证重启后不丢
         replayScriptLanes()
         refreshScriptSliderMask()
@@ -6481,6 +6819,11 @@ class MainViewModel @Inject constructor(
                         )
                         engine.setParam(
                             AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
+                            AudioEngine.VS_PARAM_HRTF_DENSITY,
+                            _vsHrtfDensity.value.toFloat(),
+                        )
+                        engine.setParam(
+                            AudioEngine.VIRTUAL_SURROUND_NODE_INDEX,
                             AudioEngine.VS_PARAM_VBAP_SPREAD,
                             _vsVbapSpread.value,
                         )
@@ -6674,9 +7017,17 @@ class MainViewModel @Inject constructor(
     const val KEY_VS_AMBI_DECODER = "vs_ambi_decoder"
     const val KEY_VS_VBAP_SPREAD = "vs_vbap_spread"
     const val KEY_VS_HRTF_MODEL = "vs_hrtf_model"
+    const val KEY_VS_HRTF_DENSITY = "vs_hrtf_density"
     const val KEY_VS_BASS_ENH = "vs_bass_enh"
     const val KEY_VS_BASS_ENH_MODE = "vs_bass_enh_mode"
     const val KEY_S71_ENABLED = "s71_enabled"
+    /** 3D 空间音频（独立效果器，SADIE II 真人 HRTF） */
+    const val KEY_SPATIAL3D_ENABLED = "spatial3d_enabled"
+    const val KEY_SPATIAL3D_AZIMUTH = "spatial3d_azimuth"
+    const val KEY_SPATIAL3D_MODE = "spatial3d_mode"
+    const val KEY_SPATIAL3D_SPEED = "spatial3d_speed"
+    const val KEY_SPATIAL3D_ELEVATION = "spatial3d_elevation"
+    const val KEY_SPATIAL3D_FRONTBACK = "spatial3d_frontback"
     const val KEY_LAST_SURROUND_ENGINE = "last_surround_engine"
     const val KEY_S71_UPMIX = "s71_upmix"
     const val KEY_S71_EXTERNALIZE = "s71_externalize"

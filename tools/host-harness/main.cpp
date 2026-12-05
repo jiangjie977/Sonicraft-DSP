@@ -13,8 +13,11 @@
  */
 #include <chrono>
 #include <cmath>
+#include <memory>
+#include <utility>
 #include <cstdint>
 #include <cstdio>
+#include <complex>
 #include <cstdlib>
 #include <cstring>
 #include <algorithm>
@@ -66,6 +69,581 @@ void Check(bool ok, const char* what) {
 
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);  // 无缓冲：崩溃时输出不丢（定位用）
+
+    // ---- 声源定位表（诊断模式，不参与回归）----
+    // 用法：build_host.bat --loc-table
+    // 三套解码器各测一遍：经典 5.1（7 方位）/ HOA 12 扬声器 / VBAP 12 扬声器
+    // ---- 盲测素材渲染：--render-wav <az> <out>（宽带粉噪 + 1kHz 短促标记）----
+    if (argc >= 5 && std::string(argv[1]) == "--render-wav") {
+        using namespace sonicraft::dsp;
+        const float az = static_cast<float>(std::atof(argv[2]));
+        const float el = static_cast<float>(std::atof(argv[3]));
+        const char* out_path = argv[4];
+        // HrtfEngine 体积大（HRIR 表 + 滤波器状态），放栈上会 STACK_OVERFLOW（0xC00000FD）
+        auto eng_ptr = std::make_unique<vs::HrtfEngine>();
+        vs::HrtfEngine& eng = *eng_ptr;
+        eng.Prepare(48000.0f);
+        eng.Configure(az, el);
+        const int sr = 48000;
+        const int total = sr * 2;   // 2.0s
+        std::vector<float> l(static_cast<std::size_t>(total), 0.0f);
+        std::vector<float> r(static_cast<std::size_t>(total), 0.0f);
+        // 棕噪（白噪一阶积分）+ 前 250ms 的 1kHz 正弦（给一个明确的"起始音"）
+        std::uint32_t seed = 0x51ED270Bu + static_cast<std::uint32_t>(static_cast<int>(az) * 7919 + 104729);
+        float brown = 0.0f;
+        for (int i = 0; i < total; ++i) {
+            seed = seed * 1664525u + 1013904223u;
+            const float w = (static_cast<float>(seed >> 8) / 8388608.0f) - 1.0f;
+            brown = 0.995f * brown + 0.05f * w;
+            float x = brown * 2.2f;
+            if (i < sr / 4) {
+                const float env = 0.5f * (1.0f - std::cos(3.14159265f * static_cast<float>(i) / (sr / 4)));
+                x += 0.35f * env * std::sin(2.0f * 3.14159265f * 1000.0f * static_cast<float>(i) / sr);
+            }
+            eng.ProcessSample(x, &l[static_cast<std::size_t>(i)], &r[static_cast<std::size_t>(i)]);
+        }
+        // 归一化到 -6 dBFS
+        float peak = 0.0f;
+        for (int i = 0; i < total; ++i) peak = std::max(peak, std::max(std::fabs(l[static_cast<std::size_t>(i)]), std::fabs(r[static_cast<std::size_t>(i)])));
+        const float g = (peak > 1e-6f) ? (0.5f / peak) : 1.0f;
+        std::FILE* f = std::fopen(out_path, "wb");
+        if (f == nullptr) { std::printf("open failed: %s\n", out_path); return 1; }
+        const int data_bytes = total * 2 * 2;   // 16-bit stereo
+        auto w32 = [&](std::uint32_t v) { std::fwrite(&v, 4, 1, f); };
+        auto w16 = [&](std::uint16_t v) { std::fwrite(&v, 2, 1, f); };
+        std::fwrite("RIFF", 1, 4, f); w32(static_cast<std::uint32_t>(36 + data_bytes));
+        std::fwrite("WAVEfmt ", 1, 8, f); w32(16); w16(1); w16(2);
+        w32(static_cast<std::uint32_t>(sr)); w32(static_cast<std::uint32_t>(sr * 4));
+        w16(4); w16(16);
+        std::fwrite("data", 1, 4, f); w32(static_cast<std::uint32_t>(data_bytes));
+        for (int i = 0; i < total; ++i) {
+            auto q = [&](float v) { return static_cast<std::uint16_t>(std::lround(std::max(-1.0f, std::min(1.0f, v * g)) * 32767.0f)); };
+            w16(q(l[static_cast<std::size_t>(i)]));
+            w16(q(r[static_cast<std::size_t>(i)]));
+        }
+        std::fclose(f);
+        std::printf("rendered az=%+.0f° el=%+.0f° -> %s\n", az, el, out_path);
+        return 0;
+    }
+
+    // ---- 参数化模型魔改原型：--render-sweep-notch <out> <variant>
+    //      variant 0=保守 1=激进
+    //      在"公式 ITD + 头影低通 + 方位相关耳廓 notch + 早期反射"上重建水平面扫频
+    if (argc >= 4 && std::string(argv[1]) == "--render-sweep-notch") {
+        const char* out_path = argv[2];
+        const int variant = std::atoi(argv[3]);
+        const int wave = (argc >= 5) ? std::atoi(argv[4]) : 0;   // 0=棕噪 1=正弦(1kHz+标记)
+        const int sr = 48000;
+        const int total = sr * 6;
+        const float pi = 3.14159265358979f;
+
+        // 方位相关耳廓 notch（|az| 0/45/90/135/180 → fc Hz, 深度 dB）
+        static const float kNotchFc[5] = {7500.0f, 6800.0f, 5900.0f, 8200.0f, 9500.0f};
+        static const float kNotchDb[5] = {5.0f, 7.0f, 9.0f, 6.0f, 4.5f};
+        const float depth_scale = (variant == 0) ? 0.7f : 1.25f;
+        const float shadow_min = (variant == 0) ? 6000.0f : 3000.0f;
+        const bool use_er = (variant != 0);
+
+        struct Notch {
+            float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+            void Set(float fc, float q, float sr_) {
+                const float w = 2.0f * 3.14159265358979f * fc / sr_;
+                const float cw = std::cos(w);
+                const float alpha = std::sin(w) / (2.0f * q);
+                const float a0 = 1.0f + alpha;
+                b0 = 1.0f / a0; b1 = -2.0f * cw / a0; b2 = 1.0f / a0;
+                a1 = -2.0f * cw / a0; a2 = (1.0f - alpha) / a0;
+            }
+            float Process(float x) {
+                const float y = b0 * x + z1;
+                z1 = b1 * x - a1 * y + z2;
+                z2 = b2 * x - a2 * y;
+                return y;
+            }
+        };
+        auto lerp = [](float a, float b, float t) { return a + (b - a) * t; };
+        auto notch_at = [&](float abs_az) {
+            const float u = abs_az / 45.0f;
+            const int i = std::min(3, static_cast<int>(u));
+            const float f = u - static_cast<float>(i);
+            return std::pair<float, float>(lerp(kNotchFc[i], kNotchFc[i + 1], f),
+                                           lerp(kNotchDb[i], kNotchDb[i + 1], f) * depth_scale);
+        };
+
+        Notch nL, nR;
+        // ITD 延迟线（左右各一条，最大 64 样本）
+        std::vector<float> dL(128, 0.0f), dR(128, 0.0f);
+        int dpos = 0;
+        // 早期反射（对侧）
+        std::vector<float> er(4096, 0.0f);
+        int erpos = 0;
+
+        std::vector<float> ol(static_cast<std::size_t>(total), 0.0f);
+        std::vector<float> orr(static_cast<std::size_t>(total), 0.0f);
+        std::uint32_t seed = 0x9E3779B9u;
+        float brown = 0.0f;
+        float lpL = 0.0f, lpR = 0.0f;
+        float az = 90.0f;
+        for (int i = 0; i < total; ++i) {
+            if ((i % 48) == 0) {
+                const float t = static_cast<float>(i) / sr;
+                if (t < 1.0f) az = 90.0f;
+                else if (t < 4.0f) az = 90.0f - (t - 1.0f) / 3.0f * 180.0f;
+                else az = -90.0f + (t - 4.0f) / 2.0f * 90.0f;
+                const float abs_az = std::fabs(az);
+                // 双耳指纹必须不同：同侧深、对侧浅且频率偏移（单侧 notch 只染色、不定位）
+                auto nf = notch_at(abs_az);
+                const bool right_side = az > 0.0f;
+                nL.Set(right_side ? nf.first + 1200.0f : nf.first, right_side ? 3.4f : 2.0f, static_cast<float>(sr));
+                nR.Set(right_side ? nf.first : nf.first + 1200.0f, right_side ? 2.0f : 3.4f, static_cast<float>(sr));
+            }
+            seed = seed * 1664525u + 1013904223u;
+            const float w = (static_cast<float>(seed >> 8) / 8388608.0f) - 1.0f;
+            brown = 0.995f * brown + 0.05f * w;
+            float x;
+            if (wave == 1) {
+                // 纯音版：1kHz 正弦（持续），叠加 3kHz 弱分量便于听耳廓染色
+                const float t = static_cast<float>(i) / static_cast<float>(sr);
+                x = 0.40f * std::sin(2.0f * pi * 1000.0f * t)
+                  + 0.18f * std::sin(2.0f * pi * 6500.0f * t);
+            } else {
+                x = brown * 2.2f;
+                const int ph = i % (sr / 4);
+                if (ph < sr / 40) {
+                    const float env = 0.5f * (1.0f - std::cos(2.0f * pi * static_cast<float>(ph) / (sr / 40)));
+                    x += 0.25f * env * std::sin(2.0f * pi * 1000.0f * static_cast<float>(i) / sr);
+                }
+            }
+
+            // ITD（Woodworth）：前向角
+            const float az_rad = std::fabs(az) * pi / 180.0f;
+            const float front = (az_rad > pi * 0.5f) ? (pi - az_rad) : az_rad;
+            const float itd_s = 0.0875f / 343.0f * (front + std::sin(front)) * sr;
+            const int itd_i = static_cast<int>(itd_s + 0.5f);
+            dL[static_cast<std::size_t>(dpos)] = x;
+            dR[static_cast<std::size_t>(dpos)] = x;
+            int readL = dpos - itd_i; if (readL < 0) readL += 128;
+            int readR = dpos - itd_i; if (readR < 0) readR += 128;
+            // az>0（右）：左耳延迟 -> 左耳读更早（减去 itd），右耳读当前
+            const float lRaw = (az > 0.0f) ? dL[static_cast<std::size_t>(readL)] : dL[static_cast<std::size_t>(dpos)];
+            const float rRaw = (az < 0.0f) ? dR[static_cast<std::size_t>(readR + 0)] : dR[static_cast<std::size_t>(dpos)];
+            dpos = (dpos + 1) % 128;
+
+            // 全带 ILD（头影基础：cos 形状，90° 约 10.8 dB）——必须保留，否则低频无左右差
+            const float front_az = std::fabs(az) * pi / 180.0f;
+            const float ild_db = 10.8f * std::sin(std::min(front_az, pi * 0.5f));
+            const float ild_g = std::pow(10.0f, -ild_db / 20.0f);
+            // 头影低通：对侧耳高频额外衰减（下限 8k）
+            const float shadow_k = std::fabs(az) / 90.0f;
+            const float fc = 20000.0f - (20000.0f - std::max(8000.0f, shadow_min)) * std::min(1.0f, shadow_k);
+            const float a = 1.0f - std::exp(-2.0f * pi * fc / static_cast<float>(sr));
+            lpL += a * (lRaw - lpL);
+            lpR += a * (rRaw - lpR);
+            float yl = (az > 0.0f) ? (lpL * ild_g) : lRaw;    // 右向：左耳是对侧
+            float yr = (az < 0.0f) ? (lpR * ild_g) : rRaw;
+
+            // 耳廓 notch：同侧全深、对侧只混 35%（制造双耳频谱差）
+            const float notch_mix_l = (az < 0.0f) ? 1.0f : ((az > 0.0f) ? 0.35f : 0.6f);
+            const float notch_mix_r = (az > 0.0f) ? 1.0f : ((az < 0.0f) ? 0.35f : 0.6f);
+            {
+                const float nl = nL.Process(yl);
+                const float nr = nR.Process(yr);
+                yl = yl + notch_mix_l * (nl - yl);
+                yr = yr + notch_mix_r * (nr - yr);
+            }
+
+            // 早期反射
+            if (use_er) {
+                er[static_cast<std::size_t>(erpos)] = x;
+                const int d1 = erpos - 240; int i1 = d1 < 0 ? d1 + 4096 : d1;
+                const int d2 = erpos - 528; int i2 = d2 < 0 ? d2 + 4096 : d2;
+                const float ref = 0.18f * er[static_cast<std::size_t>(i1)] + 0.10f * er[static_cast<std::size_t>(i2)];
+                yl += ref * (az > 0.0f ? 0.4f : 1.0f);
+                yr += ref * (az < 0.0f ? 0.4f : 1.0f);
+                erpos = (erpos + 1) % 4096;
+            }
+            ol[static_cast<std::size_t>(i)] = yl;
+            orr[static_cast<std::size_t>(i)] = yr;
+        }
+        float peak = 0.0f;
+        for (int i = 0; i < total; ++i) peak = std::max(peak, std::max(std::fabs(ol[static_cast<std::size_t>(i)]), std::fabs(orr[static_cast<std::size_t>(i)])));
+        const float g = (peak > 1e-6f) ? (0.5f / peak) : 1.0f;
+        std::FILE* f = std::fopen(out_path, "wb");
+        if (f == nullptr) { std::printf("open failed: %s\n", out_path); return 1; }
+        const int data_bytes = total * 2 * 2;
+        auto w32 = [&](std::uint32_t v) { std::fwrite(&v, 4, 1, f); };
+        auto w16 = [&](std::uint16_t v) { std::fwrite(&v, 2, 1, f); };
+        std::fwrite("RIFF", 1, 4, f); w32(static_cast<std::uint32_t>(36 + data_bytes));
+        std::fwrite("WAVEfmt ", 1, 8, f); w32(16); w16(1); w16(2);
+        w32(static_cast<std::uint32_t>(sr)); w32(static_cast<std::uint32_t>(sr * 4));
+        w16(4); w16(16);
+        std::fwrite("data", 1, 4, f); w32(static_cast<std::uint32_t>(data_bytes));
+        for (int i = 0; i < total; ++i) {
+            auto q = [&](float v) { return static_cast<std::uint16_t>(std::lround(std::max(-1.0f, std::min(1.0f, v * g)) * 32767.0f)); };
+            w16(q(ol[static_cast<std::size_t>(i)]));
+            w16(q(orr[static_cast<std::size_t>(i)]));
+        }
+        std::fclose(f);
+        std::printf("notch sweep variant=%d -> %s\n", variant, out_path);
+        return 0;
+    }
+
+    // ---- 环绕锚点扫频：--render-sweep <out>
+    //      时间轴：0~1s 停在右(+90°) → 1~4s 右→左扫过正前(-90°) → 4~6s 回正前(0°)
+    //      每 48 样本（1ms）更新一次方位，避免 HRTF 切换的咔哒
+    if (argc >= 3 && std::string(argv[1]) == "--render-sweep") {
+        using namespace sonicraft::dsp;
+        const char* out_path = argv[2];
+        const int model = (argc >= 4) ? std::atoi(argv[3]) : 0;   // 0=参数化, 1~5=实测 HRIR
+        auto eng_ptr = std::make_unique<vs::HrtfEngine>();
+        vs::HrtfEngine& eng = *eng_ptr;
+        eng.Prepare(48000.0f);
+        if (model != 0) eng.SetModel(model);
+        eng.Configure(90.0f, 0.0f);
+
+        const int sr = 48000;
+        const int total = sr * 6;
+        std::vector<float> l(static_cast<std::size_t>(total), 0.0f);
+        std::vector<float> r(static_cast<std::size_t>(total), 0.0f);
+        std::uint32_t seed = 0x6D2B79F5u;
+        float brown = 0.0f;
+        float az = 90.0f;
+        for (int i = 0; i < total; ++i) {
+            if ((i % 48) == 0) {
+                const float t = static_cast<float>(i) / sr;
+                if (t < 1.0f) az = 90.0f;
+                else if (t < 4.0f) az = 90.0f - (t - 1.0f) / 3.0f * 180.0f;   // +90 → -90
+                else az = -90.0f + (t - 4.0f) / 2.0f * 90.0f;                  // -90 → 0
+                eng.Configure(az, 0.0f);
+            }
+            seed = seed * 1664525u + 1013904223u;
+            const float w = (static_cast<float>(seed >> 8) / 8388608.0f) - 1.0f;
+            brown = 0.995f * brown + 0.05f * w;
+            float x = brown * 2.2f;
+            // 1 kHz 脉冲标记：每 0.25s 一个短促音，便于跟随方位
+            const int ph = i % (sr / 4);
+            if (ph < sr / 40) {
+                const float env = 0.5f * (1.0f - std::cos(6.2831853f * static_cast<float>(ph) / (sr / 40)));
+                x += 0.25f * env * std::sin(6.2831853f * 1000.0f * static_cast<float>(i) / sr);
+            }
+            eng.ProcessSample(x, &l[static_cast<std::size_t>(i)], &r[static_cast<std::size_t>(i)]);
+        }
+        float peak = 0.0f;
+        for (int i = 0; i < total; ++i) peak = std::max(peak, std::max(std::fabs(l[static_cast<std::size_t>(i)]), std::fabs(r[static_cast<std::size_t>(i)])));
+        const float g = (peak > 1e-6f) ? (0.5f / peak) : 1.0f;
+        std::FILE* f = std::fopen(out_path, "wb");
+        if (f == nullptr) { std::printf("open failed: %s\n", out_path); return 1; }
+        const int data_bytes = total * 2 * 2;
+        auto w32 = [&](std::uint32_t v) { std::fwrite(&v, 4, 1, f); };
+        auto w16 = [&](std::uint16_t v) { std::fwrite(&v, 2, 1, f); };
+        std::fwrite("RIFF", 1, 4, f); w32(static_cast<std::uint32_t>(36 + data_bytes));
+        std::fwrite("WAVEfmt ", 1, 8, f); w32(16); w16(1); w16(2);
+        w32(static_cast<std::uint32_t>(sr)); w32(static_cast<std::uint32_t>(sr * 4));
+        w16(4); w16(16);
+        std::fwrite("data", 1, 4, f); w32(static_cast<std::uint32_t>(data_bytes));
+        for (int i = 0; i < total; ++i) {
+            auto q = [&](float v) { return static_cast<std::uint16_t>(std::lround(std::max(-1.0f, std::min(1.0f, v * g)) * 32767.0f)); };
+            w16(q(l[static_cast<std::size_t>(i)]));
+            w16(q(r[static_cast<std::size_t>(i)]));
+        }
+        std::fclose(f);
+        std::printf("sweep 6s model=%d: R+90 -> L-90 -> 0 -> %s\n", model, out_path);
+        return 0;
+    }
+
+    // ---- VS 干声渲染：--render-vs-wav <L|R|C> <mode 0/1/2> <out>
+    //      输入是立体声干声（L-only / R-only / 中置），离线过 vs_node 后写双耳 WAV，
+    //      用户直接播这个 WAV（App 必须停）——避免"双耳信号再进 App"的二次渲染。
+    if (argc >= 5 && std::string(argv[1]) == "--render-vs-wav") {
+        using VS = sonicraft::dsp::VirtualSurroundNode;
+        const std::string pan = argv[2];
+        const int mode = std::atoi(argv[3]);
+        const char* out_path = argv[4];
+        VS vs;
+        vs.Prepare(48000, 512);
+        vs.SetParam(sonicraft::dsp::vs::kParamAmbisonicMode, static_cast<float>(mode));
+        vs.SetParam(sonicraft::dsp::vs::kParamEnabled, 1.0f);
+        vs.SetBypass(false);
+
+        const int sr = 48000, frames = 512, blocks = (sr * 2) / frames;
+        const int total = blocks * frames;
+        std::vector<float> oL(static_cast<std::size_t>(total), 0.0f);
+        std::vector<float> oR(static_cast<std::size_t>(total), 0.0f);
+        std::uint32_t seed = 0x2545F491u;
+        float brown = 0.0f;
+        for (int b = 0; b < blocks; ++b) {
+            std::vector<float> l(frames), r(frames);
+            for (int i = 0; i < frames; ++i) {
+                const int n = b * frames + i;
+                seed = seed * 1664525u + 1013904223u;
+                const float w = (static_cast<float>(seed >> 8) / 8388608.0f) - 1.0f;
+                brown = 0.995f * brown + 0.05f * w;
+                float x = brown * 2.2f;
+                if (n < sr / 4) {
+                    const float env = 0.5f * (1.0f - std::cos(3.14159265f * static_cast<float>(n) / (sr / 4)));
+                    x += 0.35f * env * std::sin(2.0f * 3.14159265f * 1000.0f * static_cast<float>(n) / sr);
+                }
+                const float gl = (pan == "R") ? 0.0f : (pan == "C" ? 0.7f : 1.0f);
+                const float gr = (pan == "L") ? 0.0f : (pan == "C" ? 0.7f : 1.0f);
+                l[static_cast<std::size_t>(i)] = x * gl;
+                r[static_cast<std::size_t>(i)] = x * gr;
+            }
+            float* ch[2] = {l.data(), r.data()};
+            vs.Process(ch, frames);
+            for (int i = 0; i < frames; ++i) {
+                oL[static_cast<std::size_t>(b * frames + i)] = l[static_cast<std::size_t>(i)];
+                oR[static_cast<std::size_t>(b * frames + i)] = r[static_cast<std::size_t>(i)];
+            }
+        }
+        float peak = 0.0f;
+        for (int i = 0; i < total; ++i) {
+            peak = std::max(peak, std::max(std::fabs(oL[static_cast<std::size_t>(i)]), std::fabs(oR[static_cast<std::size_t>(i)])));
+        }
+        const float g = (peak > 1e-6f) ? (0.5f / peak) : 1.0f;
+        std::FILE* f = std::fopen(out_path, "wb");
+        if (f == nullptr) { std::printf("open failed: %s\n", out_path); return 1; }
+        const int data_bytes = total * 2 * 2;
+        auto w32 = [&](std::uint32_t v) { std::fwrite(&v, 4, 1, f); };
+        auto w16 = [&](std::uint16_t v) { std::fwrite(&v, 2, 1, f); };
+        std::fwrite("RIFF", 1, 4, f); w32(static_cast<std::uint32_t>(36 + data_bytes));
+        std::fwrite("WAVEfmt ", 1, 8, f); w32(16); w16(1); w16(2);
+        w32(static_cast<std::uint32_t>(sr)); w32(static_cast<std::uint32_t>(sr * 4));
+        w16(4); w16(16);
+        std::fwrite("data", 1, 4, f); w32(static_cast<std::uint32_t>(data_bytes));
+        for (int i = 0; i < total; ++i) {
+            auto q = [&](float v) { return static_cast<std::uint16_t>(std::lround(std::max(-1.0f, std::min(1.0f, v * g)) * 32767.0f)); };
+            w16(q(oL[static_cast<std::size_t>(i)]));
+            w16(q(oR[static_cast<std::size_t>(i)]));
+        }
+        std::fclose(f);
+        // 顺带打印左右 RMS（判断分离度）
+        double sl = 0.0, sr2 = 0.0;
+        for (int i = 0; i < total; ++i) {
+            sl += static_cast<double>(oL[static_cast<std::size_t>(i)]) * oL[static_cast<std::size_t>(i)];
+            sr2 += static_cast<double>(oR[static_cast<std::size_t>(i)]) * oR[static_cast<std::size_t>(i)];
+        }
+        std::printf("VS pan=%-2s mode=%d -> %s  L/R RMS=%.4f/%.4f  ILD=%+.1f dB\n",
+                    pan.c_str(), mode, out_path,
+                    std::sqrt(sl / total), std::sqrt(sr2 / total),
+                    10.0 * std::log10((sl + 1e-12) / (sr2 + 1e-12)));
+        return 0;
+    }
+
+    // ---- 高密度表自检：--hd-check（验证 density=1 数据能查到 + 左右手性）----
+    if (argc > 1 && std::string(argv[1]) == "--hd-check") {
+        using namespace sonicraft::dsp::vs;
+        const HdTable* k = HrirBank::HdTableFor(1);
+        const HdTable* c = HrirBank::HdTableFor(3);
+        if (k == nullptr || c == nullptr) { std::printf("HD 表缺失\n"); return 1; }
+        std::printf("KEMAR_HD: azCount=%d taps=%d\n", k->az_count, k->taps);
+        std::printf("CIPIC_HD: azCount=%d taps=%d\n", c->az_count, c->taps);
+        std::printf("\n=== KEMAR → 手性对比：旧8方位 Lookup vs 高密度 LookupHd ===\n");
+        for (float az : {0.0f, 45.0f, 90.0f, -45.0f, -90.0f}) {
+            auto oldp = HrirBank::Lookup(1, az);
+            auto hdp  = HrirBank::LookupHd(1, az);
+            std::printf("  az=%+5.0f  旧8方位 ILD=%+6.1f   高密度 ILD=%+6.1f\n",
+                        az, HrirBank::MeasuredIldDb(oldp), HrirBank::MeasuredIldDb(hdp));
+        }
+        std::printf("=== density 端到端（KEMAR：8 方位 vs 高密度表）===\n");
+        {
+            sonicraft::dsp::vs::HrtfEngine eng;
+            eng.Prepare(48000.0f);
+            eng.SetModel(1);   // KEMAR
+            eng.SetDensity(false);
+            eng.Configure(45.0f, 0.0f);
+            const int t0 = eng.TapsActual();
+            eng.SetDensity(true);
+            eng.Configure(45.0f, 0.0f);
+            const int t1 = eng.TapsActual();
+            std::printf("  density=0 taps=%d  density=1 taps=%d  (期望 557 -> 512)\n", t0, t1);
+            if (!(t0 == 557 && t1 == 512)) std::printf("  !!! taps 切换异常\n");
+        }
+
+        std::printf("=== CIPIC 手性（含越界钳位）===\n");
+        for (float az : {0.0f, 45.0f, 80.0f, -45.0f, -80.0f, 135.0f}) {
+            auto p = HrirBank::LookupHd(3, az);
+            std::printf("  az=%+5.0f  taps=%d  ILD=%+6.1f dB\n", az, p.taps, HrirBank::MeasuredIldDb(p));
+        }
+        return 0;
+    }
+
+    // ---- 空间审计（A2' 解码器增益分布 + A3' 前后频谱差）----
+    if (argc > 1 && std::string(argv[1]) == "--spatial-audit") {
+        using namespace sonicraft::dsp;
+        static const float kAz[12] = {0, 45, 90, 135, 180, 225, 270, 315, -45, 45, -135, 135};
+        static const float kEl[12] = {0, 0, 0, 0, 0, 0, 0, 0, 35, 35, 35, 35};
+
+        vs::HoaDecoder hoa;
+        hoa.Init(1.0f);
+        vs::VbapDecoder vbap;
+        vbap.Init(kAz, kEl, 12, kAz, kEl, 0.0f);
+
+        std::printf("=== A2' 解码器增益分布（点源 → 12 扬声器，spread=0）===\n");
+        std::printf("%-8s %-28s %-28s\n", "目标", "HOA: 最大只/占比", "VBAP: 最大只/占比");
+        for (int s = 0; s < 12; ++s) {
+            float cf[vs::HoaEncoder::kChannels];
+            vs::HoaEncoder::SourceCoeffs(kAz[s], kEl[s], cf);
+            float spkH[vs::HoaDecoder::kSpeakers];
+            hoa.Decode(cf, spkH);
+            float src[vs::VbapDecoder::kMaxSources] = {0};
+            src[s] = 1.0f;
+            float spkV[vs::VbapDecoder::kSpeakers];
+            vbap.Decode(src, spkV);
+
+            auto top = [](const float* g, int n, float& share) {
+                int best = 0;
+                float e = 0.0f;
+                for (int j = 0; j < n; ++j) e += g[j] * g[j];
+                for (int j = 1; j < n; ++j) if (g[j] * g[j] > g[best] * g[best]) best = j;
+                share = (e > 1e-9f) ? (g[best] * g[best] / e) : 0.0f;
+                return best;
+            };
+            float shH = 0.0f, shV = 0.0f;
+            const int bH = top(spkH, vs::HoaDecoder::kSpeakers, shH);
+            const int bV = top(spkV, vs::VbapDecoder::kSpeakers, shV);
+            std::printf("%+6.0f°  %2d@(%+4.0f°,%2.0f°) %4.0f%%      %2d@(%+4.0f°,%2.0f°) %4.0f%%\n",
+                        kAz[s],
+                        bH, kAz[bH], kEl[bH], shH * 100.0f,
+                        bV, kAz[bV], kEl[bV], shV * 100.0f);
+        }
+
+        // ---- A3'：正前 vs 正后 1/3 倍频程谱（FFT，不再用二阶差分代理）----
+        std::printf("\n=== A3' 前后频谱差（白噪 → HRTF，1/3 倍频程，dB）===\n");
+        auto fft_inplace = [](std::vector<std::complex<float>>& a) {
+            const std::size_t n = a.size();
+            for (std::size_t i = 1, j = 0; i < n; ++i) {
+                std::size_t bit = n >> 1;
+                for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+                j ^= bit;
+                if (i < j) std::swap(a[i], a[j]);
+            }
+            for (std::size_t len = 2; len <= n; len <<= 1) {
+                const float ang = -2.0f * 3.14159265358979f / static_cast<float>(len);
+                const std::complex<float> wl(std::cos(ang), std::sin(ang));
+                for (std::size_t i = 0; i < n; i += len) {
+                    std::complex<float> w(1.0f, 0.0f);
+                    for (std::size_t k = 0; k < len / 2; ++k) {
+                        const std::complex<float> u = a[i + k];
+                        const std::complex<float> v = a[i + k + len / 2] * w;
+                        a[i + k] = u + v;
+                        a[i + k + len / 2] = u - v;
+                        w *= wl;
+                    }
+                }
+            }
+        };
+        const int kN = 4096;
+        const float sr = 48000.0f;
+        auto band_db = [&](float az_deg, float center_hz) {
+            vs::HrtfEngine e;
+            e.Prepare(sr);
+            e.Configure(az_deg, 0.0f);
+            std::uint32_t seed = 0x9E3779B9u;
+            std::vector<float> buf(static_cast<std::size_t>(kN), 0.0f);
+            for (int i = 0; i < kN; ++i) {
+                seed = seed * 1664525u + 1013904223u;
+                const float x = (static_cast<float>(seed >> 8) / 8388608.0f) - 1.0f;
+                float l = 0.0f, r = 0.0f;
+                e.ProcessSample(x, &l, &r);
+                const float w = 0.5f - 0.5f * std::cos(2.0f * 3.14159265358979f * static_cast<float>(i) / (kN - 1));
+                buf[static_cast<std::size_t>(i)] = 0.5f * (l + r) * w;
+            }
+            std::vector<std::complex<float>> a(static_cast<std::size_t>(kN));
+            for (int i = 0; i < kN; ++i) a[static_cast<std::size_t>(i)] = std::complex<float>(buf[static_cast<std::size_t>(i)], 0.0f);
+            fft_inplace(a);
+            const float ratio = 1.1224620f;   // 2^(1/6)，1/3 倍频程半宽
+            const float lo = center_hz / ratio, hi = center_hz * ratio;
+            double e_sum = 0.0;
+            for (int k = 1; k < kN / 2; ++k) {
+                const float f = static_cast<float>(k) * sr / static_cast<float>(kN);
+                if (f >= lo && f <= hi) e_sum += static_cast<double>(std::abs(a[static_cast<std::size_t>(k)]));
+            }
+            return 20.0 * std::log10(e_sum + 1e-9);
+        };
+        static const float kCenters[] = {1000.0f, 1250.0f, 1600.0f, 2000.0f, 2500.0f,
+                                         3150.0f, 4000.0f, 5000.0f, 6300.0f, 8000.0f};
+        std::printf("%-8s %10s %10s %8s\n", "中心Hz", "0°(dB)", "180°(dB)", "差值");
+        double max_abs = 0.0;
+        for (float fc : kCenters) {
+            const double a0 = band_db(0.0f, fc);
+            const double a1 = band_db(180.0f, fc);
+            const double d = a0 - a1;
+            if (std::fabs(d) > max_abs) max_abs = std::fabs(d);
+            std::printf("%-8.0f %10.2f %10.2f %+8.2f\n", fc, a0, a1, d);
+        }
+        std::printf("→ 最大频带差 %.2f dB（>3 dB 视为前后可辨；<2 dB 则有前后混淆风险）\n", max_abs);
+
+        return 0;
+    }
+
+    // ---- 解码器差异检查（A2）：同一路 L-only 信号过三套引擎，看输出左右分布是否真的不同 ----
+    if (argc > 1 && std::string(argv[1]) == "--decoder-diff") {
+        using VS = sonicraft::dsp::VirtualSurroundNode;
+        const char* names[3] = {"经典(5.1)", "HOA(12)", "VBAP(12)"};
+        for (int mode = 0; mode < 3; ++mode) {
+            VS vs;
+            vs.Prepare(48000, 192);
+            vs.SetParam(sonicraft::dsp::vs::kParamAmbisonicMode, static_cast<float>(mode));
+            vs.SetParam(sonicraft::dsp::vs::kParamEnabled, 1.0f);
+            vs.SetBypass(false);   // DspNode 默认旁路：不关的话 Process 直接透传，测不到解码器
+            std::vector<float> L(192), R(192);
+            double sq_l = 0.0, sq_r = 0.0, sq_in = 0.0;
+            const int blocks = 260;   // ~1.04s：先让参数平滑收敛，后 200 块才统计
+            for (int b = 0; b < blocks; ++b) {
+                for (int i = 0; i < 192; ++i) {
+                    L[static_cast<std::size_t>(i)] = 0.5f * (((b * 192 + i) % 8) == 0 ? 1.0f : -1.0f);
+                    R[static_cast<std::size_t>(i)] = 0.0f;
+                }
+                float* ch[2] = {L.data(), R.data()};
+                vs.Process(ch, 192);
+                if (b >= 60) {
+                    for (int i = 0; i < 192; ++i) {
+                        sq_l += L[static_cast<std::size_t>(i)] * L[static_cast<std::size_t>(i)];
+                        sq_r += R[static_cast<std::size_t>(i)] * R[static_cast<std::size_t>(i)];
+                        sq_in += 0.25;
+                    }
+                }
+            }
+            const double ild = 10.0 * std::log10((sq_l + 1e-12) / (sq_r + 1e-12));
+            // 注：整链口径（上混+解码）。单边输入会被上混当中置 → 双耳等量，
+            // 所以这里看到 ILD≈0 属预期；要测解码器差异必须直接构造多声道输入。
+            std::printf("%-12s L-only → L=%.4f R=%.4f  ILD=%+6.2f dB  总增益=%+.2f dB\n",
+                        names[mode],
+                        std::sqrt(sq_l / sq_in), std::sqrt(sq_r / sq_in),
+                        ild, 10.0 * std::log10((sq_l + sq_r + 1e-12) / sq_in));
+        }
+        return 0;
+    }
+
+    if (argc > 1 && std::string(argv[1]) == "--loc-table") {
+        using VS = sonicraft::dsp::VirtualSurroundNode;
+        const char* modeName[3] = {"经典(5.1)", "HOA(12)", "VBAP(12)"};
+        std::printf("%-12s %-8s %8s %8s %8s %8s %8s %8s\n",
+                    "解码器", "声道", "ITD测", "ITD理", "ΔITD", "ILD测", "ILD理", "ΔILD");
+        for (int mode = 0; mode < 3; ++mode) {
+            VS vs;
+            vs.Prepare(48000, 512);
+            vs.SetParam(sonicraft::dsp::vs::kParamAmbisonicMode, static_cast<float>(mode));
+            const auto rep = vs.RunLocalizationSelfTest(false);  // false=不改模型，测当前渲染
+            for (int k = 0; k < rep.count; ++k) {
+                const auto& a = rep.angles[k];
+                std::printf("%-12s %-8s %8.3f %8.3f %+8.3f %+8.2f %+8.2f %+8.2f\n",
+                            mode == 0 ? modeName[0] : (mode == 1 ? modeName[1] : modeName[2]),
+                            rep.labels[k] ? rep.labels[k] : "-",
+                            a.itd_measured, a.itd_expected,
+                            a.itd_measured - a.itd_expected,
+                            a.ild_measured_db, a.ild_target_db,
+                            a.ild_measured_db - a.ild_target_db);
+            }
+            std::printf("  → %s: 手性=%s 对称=%s ITD误差=%.2f ILD误差=%.2f 判定=%s\n\n",
+                        modeName[mode],
+                        rep.handedness_ok ? "OK" : "错",
+                        rep.symmetric_ok ? "OK" : "错",
+                        rep.itd_rms_error_after, rep.ild_rms_error_after,
+                        rep.pass ? "PASS" : "FAIL");
+        }
+        return 0;
+    }
     // ---- 虚拟环绕：声像定位自检 + 自动校正 ----
     // 判据：左右手性不接反 / 镜像对称 / ITD 与 ILD 相对模型理论值的偏差收敛
     {
@@ -77,6 +655,63 @@ int main(int argc, char** argv) {
         Check(vs_rep.itd_rms_error_after <= 1.5f, "virtual surround: ITD 误差收敛（<=1.5 样本）");
         Check(vs_rep.ild_rms_error_after <= 1.5f, "virtual surround: ILD 误差收敛（<=1.5 dB）");
         Check(vs_rep.pass, "virtual surround: 声像定位自检总体通过");
+
+        // ---- HRTF 参数化 V2（模型 6，数据拟合）：原模型不变 + 声学对标 ----
+        {
+            using namespace sonicraft::dsp::vs;
+            std::printf("\n--- HRTF 参数化 V2（model 6）---\n");
+
+            // 原参数化模型保持逐位不变（V1 在 45° 的 ILD 仍为 5.45 dB）
+            {
+                HrtfEngine orig;
+                orig.Prepare(48000.0f);
+                orig.Configure(45.0f, 0.0f);
+                Check(std::fabs(std::fabs(orig.TheoreticalIldDb()) - 5.45f) < 0.1f,
+                      "vs: 原参数化模型 45° ILD 保持 5.45dB（未被改动）");
+            }
+
+            // V2 定位自检（目标自适应于模型自身理论：验手性/对称/一致性）
+            {
+                sonicraft::dsp::VirtualSurroundNode v2n;
+                v2n.Prepare(48000, 512);
+                v2n.SetParam(kParamHrtfModel, 6.0f);
+                const auto rep = v2n.RunLocalizationSelfTest(false);
+                Check(rep.handedness_ok, "vs-v2: 左右手性正确");
+                Check(rep.symmetric_ok, "vs-v2: 左右镜像对称");
+                Check(rep.itd_rms_error_after <= 1.5f, "vs-v2: ITD 误差收敛（<=1.5 样本）");
+                std::printf("      v2 自检 ITD 误差=%.2f 样本  ILD 误差=%.2f dB\n",
+                            rep.itd_rms_error_after, rep.ild_rms_error_after);
+                // V2 的 ILD 自检阈值放宽到 2.5dB：V2 前方陷波（深度 0.6，双耳共模）
+                // 与对侧耳 5kHz 头影低通的频谱相互作用，使"白噪单极"理论 ILD 出现
+                // 已知的 ~1dB 级近似误差；ILD 的权威判据是下面"对标实测"检查。
+                Check(rep.ild_rms_error_after <= 2.5f, "vs-v2: ILD 误差收敛（<=2.5 dB）");
+                Check(rep.handedness_ok && rep.symmetric_ok &&
+                          rep.itd_rms_error_after <= 1.5f && rep.ild_rms_error_after <= 2.5f,
+                      "vs-v2: 声像定位自检总体通过");
+            }
+
+            // V2 ILD 对标实测（只用带真实 ILD 的 KEMAR-Hannover / CIPIC；
+            // 其余三套在项目内被左右耳能量归一化，ILD 恒 0，无法对标）
+            {
+                HrtfEngine e;
+                e.Prepare(48000.0f);
+                e.SetModel(6);
+                float max_err = 0.0f;
+                for (int model : {2, 3}) {
+                    for (float az : {45.0f, 90.0f, 135.0f}) {
+                        e.Configure(az, 0.0f);
+                        const HrirPair ir = HrirBank::Lookup(model, az);
+                        const float meas = std::fabs(HrirBank::MeasuredIldDb(ir));
+                        const float v2 = std::fabs(e.TheoreticalIldDb());
+                        const float err = std::fabs(v2 - meas);
+                        if (err > max_err) max_err = err;
+                    }
+                }
+                Check(max_err <= 4.5f,
+                      "vs-v2: ILD 对标实测最大误差 <=4.5dB（45/90/135° vs KEMAR-Hannover/CIPIC）");
+                std::printf("      ILD 对标最大误差 = %.2f dB\n", max_err);
+            }
+        }
 
         // 旁路时必须逐样本透传（未实现 DSP 体前不允许改动声音）
         std::vector<float> l(256, 0.25f), r(256, -0.25f);

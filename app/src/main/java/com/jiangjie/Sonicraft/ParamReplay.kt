@@ -69,6 +69,7 @@ object ParamReplay {
         Pi(AudioEngine.VS_PARAM_BASS_ENHANCER_MODE, "vs_bass_enh_mode", 0, VS),
         Pi(AudioEngine.VS_PARAM_ROOM_SIZE, "vs_room_size", 0, VS),
         Pi(AudioEngine.VS_PARAM_HRTF_MODEL, "vs_hrtf_model", 0, VS),
+        Pi(AudioEngine.VS_PARAM_HRTF_DENSITY, "vs_hrtf_density", 0, VS),
     )
 
     // ---- 虚拟环绕：bool → 1f/0f ----
@@ -365,6 +366,21 @@ object ParamReplay {
      * `UPMIX / EXTERNALIZE / LFE / 低音管理 / CENTER_MODE / DIALOG / 8 路 Trim / 后方延迟`
      * 全部在引擎重建后丢失。这里按 setter 面（`setS71*`）逐项补齐。
      */
+    /** 3D 空间音频（独立节点）：开关 + 方位。与 VS/S71 无任何依赖。 */
+    fun applySpatial3D(engine: AudioEngine, prefs: SharedPreferences) {
+        val en = prefBool(prefs, "spatial3d_enabled", false)
+        val az = runCatching { prefs.getFloat("spatial3d_azimuth", 0f) }.getOrDefault(0f)
+        engine.setBypass(AudioEngine.SPATIAL3D_NODE_INDEX, !en)
+        engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_ENABLED,
+            if (en) 1f else 0f)
+        engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_AZIMUTH, az)
+        val el = runCatching { prefs.getFloat("spatial3d_elevation", 0f) }.getOrDefault(0f)
+        engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_ELEVATION, el)
+        val fb = prefBool(prefs, "spatial3d_frontback", false)
+        engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_FRONTBACK,
+            if (fb) 1f else 0f)
+    }
+
     fun applyS71(engine: AudioEngine, prefs: SharedPreferences) {
         val node = AudioEngine.S71_NODE_INDEX
         val on = prefs.getBoolean("s71_enabled", false)

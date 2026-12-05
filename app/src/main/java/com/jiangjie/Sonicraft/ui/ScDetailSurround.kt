@@ -35,6 +35,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.border
@@ -216,11 +219,35 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
     val vsAmbiDecoder by viewModel.vsAmbiDecoder.collectAsStateWithLifecycle()
     val vsVbapSpread by viewModel.vsVbapSpread.collectAsStateWithLifecycle()
     val vsHrtfModel by viewModel.vsHrtfModel.collectAsStateWithLifecycle()
+    val vsHrtfDensity by viewModel.vsHrtfDensity.collectAsStateWithLifecycle()
     // 三个空间化器任一开启 → 下方三张「公共接口」卡才显示
+    // 公共接口只服务三个解码器：3D 空间音频不算在内（它有自己的卡片）
     val surroundActive = vsEnabled || s71Enabled || vsAmbisonic
     // 自检在后台线程跑（会分配内存、算 7 个方位 × 2 轮），结果写回 State 再弹窗
     var vsReport by remember { mutableStateOf<String?>(null) }
     var vsTesting by remember { mutableStateOf(false) }
+    var vsTrimOpen by remember { mutableStateOf(false) }
+
+    // 自检报告弹窗：放函数顶层（不受任何折叠/条件影响；后台线程已完成 State 回写）
+    vsReport?.let { report ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { vsReport = null },
+            title = { Text("声像定位自检", fontSize = 14.sp) },
+            text = {
+                Text(
+                    text = report,
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    softWrap = false,
+                    color = ScColors.TextMain,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vsReport = null }) { Text("好") }
+            },
+        )
+    }
 
     ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
@@ -557,28 +584,67 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 4.dp),
                     )
-                    // 两行共用同一个模型下标：不在本行的候选项必须不选中（-1）。
-                    // 直接 coerceIn(0,2) 会把 0..2 的模型映射成本行第 0 项，导致两行同时高亮。
+                    // 三行共用同一个模型下标：不在本行的候选项必须不选中（-1）。
+                    // 直接 coerceIn(0,2) 会把 0..2 的模型映射成本行第 0 项，导致多行同时高亮。
                     //
                     // 行距单独给 14dp（放在内层 Column 里，不受外层 spacedBy 影响）：
                     // 按钮高 40dp，默认间距下两行几乎贴在一起，手指容易点到相邻行。
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        VsChoiceRow(
-                            options = listOf("参数化", "KEMAR", "K-Hannover"),
-                            selected = if (vsHrtfModel in 0..2) vsHrtfModel else -1,
-                            enabled = surroundActive,
-                            onSelect = viewModel::setVsHrtfModel,
-                        )
-                        VsChoiceRow(
-                            options = listOf("CIPIC", "ARI", "LISTEN"),
-                            selected = if (vsHrtfModel in 3..5) vsHrtfModel - 3 else -1,
-                            enabled = surroundActive,
-                            onSelect = { viewModel.setVsHrtfModel(it + 3) },
-                        )
+                    // HRTF 模型：下拉选择（8 个选项，按钮墙太占空间）
+                    val hrtfModelNames = listOf(
+                        "参数化", "KEMAR", "K-Hannover", "CIPIC",
+                        "ARI", "LISTEN", "参数化+", "SADIE",
+                    )
+                    var hrtfMenu by remember { mutableStateOf(false) }
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (surroundActive) ScColors.Inset else ScColors.Divider.copy(alpha = 0.5f))
+                                .clickable(enabled = surroundActive) { hrtfMenu = true }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = hrtfModelNames.getOrElse(vsHrtfModel) { "参数化" },
+                                fontSize = 13.sp,
+                                color = ScColors.TextMain,
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text("▾", fontSize = 12.sp, color = ScColors.TextSub)
+                        }
+                        DropdownMenu(expanded = hrtfMenu, onDismissRequest = { hrtfMenu = false }) {
+                            hrtfModelNames.forEachIndexed { i, name ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            name, fontSize = 13.sp,
+                                            color = if (i == vsHrtfModel) ScColors.Primary else ScColors.TextMain,
+                                        )
+                                    },
+                                    onClick = {
+                                        viewModel.setVsHrtfModel(i)
+                                        hrtfMenu = false
+                                    },
+                                )
+                            }
+                        }
                     }
+
+                    // ---- HRTF 方位密度（仅实测模型生效；参数化模型忽略）----
+                    Text(
+                        text = "HRTF 方位密度",
+                        fontSize = 12.sp,
+                        color = ScColors.TextMain,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    VsChoiceRow(
+                        options = listOf("8 方位（默认）", "高密度"),
+                        selected = vsHrtfDensity,
+                        enabled = surroundActive && vsHrtfModel in 1..5,
+                        onSelect = { viewModel.setVsHrtfDensity(it == 1) },
+                    )
 
                     // ---- 房间（RIR 卷积，预设名与卷积器一致：小房间/客厅/音乐厅/大教堂）----
                     Text(
@@ -594,7 +660,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         onSelect = viewModel::setVsRoomSize,
                     )
 
-                    // ---- 中置模式（关 / 直通 / 混入前置）----
+                    // ---- 中置模式（关 / 前中置 / 混入前置）----
                     Text(
                         text = "中置模式",
                         fontSize = 12.sp,
@@ -606,51 +672,45 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        listOf("关闭", "直通", "混入前置").forEachIndexed { index, text ->
-                            val active = index == vsCenterMode
-                            val shape = RoundedCornerShape(10.dp)
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(shape)
-                                    .background(
-                                        when {
-                                            !surroundActive -> Color(0xFFF2F4F7)
-                                            active -> ScColors.Primary
-                                            else -> Color(0xFFF6F9FC)
-                                        },
-                                    )
-                                    .border(
-                                        width = 1.dp,
-                                        color = when {
-                                            !surroundActive -> Color(0xFFE6EBF1)
-                                            active -> ScColors.Primary
-                                            else -> Color(0xFFD9E1EA)
-                                        },
-                                        shape = shape,
-                                    )
-                                    .then(
-                                        if (surroundActive) {
-                                            Modifier.scNoRippleClick { viewModel.setVsCenterMode(index) }
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                    .padding(vertical = 10.dp, horizontal = 2.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = text,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                    color = when {
-                                        !surroundActive -> ScColors.TextSub.copy(alpha = 0.5f)
-                                        active -> Color.White
-                                        else -> ScColors.TextSub
+                        // 三态轮切：关闭 → 前中置 → 混入前置 → 关闭（单击循环）
+                        val centerModeName = listOf("关闭", "前中置", "混入前置")
+                            .getOrElse(vsCenterMode) { "关闭" }
+                        // 关闭=灰；前中置=主色；混入前置=80% 橙（语义上更"重"，与前两者区分）
+                        val centerActive = vsCenterMode != 0
+                        val centerBg = when {
+                            !surroundActive -> Color(0xFFF2F4F7)
+                            vsCenterMode == 2 -> ScColors.Warn.copy(alpha = 0.8f)
+                            vsCenterMode == 1 -> ScColors.Primary
+                            else -> Color(0xFFF2F4F7)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(centerBg)
+                                .then(
+                                    if (surroundActive) {
+                                        Modifier.scNoRippleClick {
+                                            viewModel.setVsCenterMode((vsCenterMode + 1) % 3)
+                                        }
+                                    } else {
+                                        Modifier
                                     },
                                 )
-                            }
+                                .padding(vertical = 10.dp, horizontal = 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = centerModeName,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                fontWeight = FontWeight.Bold,
+                                color = when {
+                                    !surroundActive -> ScColors.TextSub.copy(alpha = 0.5f)
+                                    centerActive -> Color.White
+                                    else -> ScColors.TextSub
+                                },
+                            )
                         }
                         // 7.1 环绕没有「后中置」这一路 —— 该模式下隐藏此开关
                         if (!s71Enabled) {
@@ -678,6 +738,78 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         enabled = surroundActive,
                         onSelect = viewModel::setVsBassEnhMode,
                     )
+
+                    // ---- 其他控制：声道 Trim（折叠）/ 声像定位自检 ----
+                    Text(
+                        text = "其他控制",
+                        fontSize = 12.sp,
+                        color = ScColors.TextMain,
+                        modifier = Modifier.padding(top = 14.dp),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (vsTrimOpen) ScColors.Primary else ScColors.Inset)
+                                .then(
+                                    if (surroundActive) {
+                                        Modifier.clickable { vsTrimOpen = !vsTrimOpen }
+                                    } else Modifier,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "声道 Trim",
+                                fontSize = 12.sp,
+                                color = if (vsTrimOpen) Color.White else ScColors.TextMain,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(ScColors.Inset)
+                                .then(
+                                    if (surroundActive && !vsTesting) {
+                                        Modifier.clickable {
+                                            viewModel.uiDiag("声像定位按钮点击")
+                                            vsTesting = true
+                                            Thread {
+                                                viewModel.uiDiag("自检线程启动")
+                                                val res = runCatching { viewModel.runVirtualSurroundSelfTest() }
+                                                viewModel.uiDiag(
+                                                    "自检返回: " + (res.getOrNull()?.take(60)
+                                                        ?: ("异常 " + res.exceptionOrNull()?.javaClass?.simpleName)),
+                                                )
+                                                // 必须回 UI 线程写 State：后台线程写 mutableStateOf
+                                                // 不保证触发重组，弹窗不会出现（实测踩坑）。
+                                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                                    res.onSuccess {
+                                                        vsReport = it.ifBlank { "引擎未就绪，无法自检" }
+                                                    }.onFailure {
+                                                        vsReport = "自检异常: ${it.javaClass.simpleName}: ${it.message}"
+                                                    }
+                                                    vsTesting = false
+                                                }
+                                            }.start()
+                                        }
+                                    } else Modifier,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (vsTesting) "自检中…" else "声像定位",
+                                fontSize = 12.sp,
+                                color = ScColors.TextMain,
+                            )
+                        }
+                    }
 
 
                 // 房间为「关」时混响量不生效 —— 只用于下方提示文案
@@ -787,6 +919,96 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         )
                     }
 
+                if (vsTrimOpen) {
+                    Column(modifier = Modifier.padding(top = 14.dp)) {
+            if (vsTrimOpen) {
+                                        Column(modifier = Modifier.padding(bottom = 20.dp)) {
+                                            // 横向滚动：经典环绕 7 列 / 7.1 环绕 8 列，每列 52dp 固定宽，
+                                            // 总宽超出屏幕时左右滑动查看（原来 SpaceEvenly 会被压扁到挤在一起）
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState())
+                                                    .padding(top = 8.dp, bottom = 4.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            ) {
+                                                // 按「当前实际生效的解码器」切换声道列表：
+                                                //   经典环绕 / Ambisonic → L / C / R / SL / SR / CS / LFE（7 路，即 HOA 的 6 声源 + LFE）
+                                                //   7.1 环绕 → FL / FR / FC / LFE / BL / BR / SL / SR（8 路，顺序同 C++ 枚举）
+                                                // Ambisonic 的 4 路「上方声源」由 FL/FR/SL/SR 的 >3 kHz 派生，
+                                                // 电平由「高度强度（上方包围）」控制，不单列 Trim。
+                                                val s71Mode = s71Enabled && !vsEnabled
+                                                val names = if (s71Mode) {
+                                                    listOf("FL", "FR", "FC", "LFE", "BL", "BR", "SL", "SR")
+                                                } else {
+                                                    listOf("L", "C", "R", "SL", "SR", "CS", "LFE")
+                                                }
+                                                names.forEachIndexed { index, name ->
+                                                    VsTrimColumn(
+                                                        name = name,
+                                                        value = if (s71Mode) {
+                                                            s71Trims.getOrElse(index) { 0f }
+                                                        } else {
+                                                            vsTrims.getOrElse(index) { 0f }
+                                                        },
+                                                        muted = if (s71Mode) {
+                                                            s71Mutes.getOrElse(index) { 0f } > 0.5f
+                                                        } else {
+                                                            vsMutes.getOrElse(index) { 0f } > 0.5f
+                                                        },
+                                                        enabled = surroundActive,
+                                                        onValue = {
+                                                            if (s71Mode) viewModel.setS71Trim(index, it)
+                                                            else viewModel.setVsTrim(index, it)
+                                                        },
+                                                        onMute = {
+                                                            if (s71Mode) viewModel.setS71Mute(index, it)
+                                                            else viewModel.setVsMute(index, it)
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.End,
+                                            ) {
+                                                TextButton(onClick = {
+                                                    if (s71Enabled && !vsEnabled) viewModel.resetS71Trims() else viewModel.resetVsTrims()
+                                                }) {
+                                                    Text("还原默认值", fontSize = 12.sp)
+                                                }
+                                            }
+                        
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = "仅解码测试（旁通其余环节）",
+                                                    fontSize = 12.sp,
+                                                    color = ScColors.TextMain,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                ScTinySwitch(
+                                                    checked = vsDebugRaw,
+                                                    onCheckedChange = { viewModel.setVsDebugRaw(it) },
+                                                )
+                                            }
+                                            Text(
+                                                text = "← 左右滑动查看更多声道 →",
+                                                fontSize = 10.sp,
+                                                color = ScColors.TextSub,
+                                                modifier = Modifier.padding(bottom = 4.dp),
+                                            )
+                                            ScInfoChip(body = "逐声道校验：把某一路拉到 +12 dB 或静音，即可确认该声道是否真的在工作。" +
+                                                    "LFE 不走双耳渲染，直接混入双耳。\n" +
+                                                    "打开「仅解码测试」后链路只剩：解码 → 声道 trim → 双耳渲染，" +
+                                                    "编解码往返、后处理与房间全部旁通。", title = "空间环绕")
+                                        }
+                                    }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 ScInfoChip(body = "以下参数对「所有」环绕模式生效，新增模式无需重复实现。" +
@@ -799,187 +1021,283 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
 
     // 公共接口 · 声道 Trim：7 路独立增益 + 静音（所有环绕模式共用同一套 7 声道布局）
     val trimExpanded = rememberExpandedFollowing(false, "vs_trim_card")
-    ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-            ScSlotHeader(
-                title = "公共接口 · 声道 Trim",
-                checked = false,
-                onCheckedChange = {},
-                switchEnabled = false,
-                expanded = trimExpanded.value,
-                onToggleExpand = { trimExpanded.value = !trimExpanded.value },
-                showSwitch = false,
-            )
-            if (trimExpanded.value) {
-                Column(modifier = Modifier.padding(bottom = 20.dp)) {
-                    // 横向滚动：经典环绕 7 列 / 7.1 环绕 8 列，每列 52dp 固定宽，
-                    // 总宽超出屏幕时左右滑动查看（原来 SpaceEvenly 会被压扁到挤在一起）
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(top = 8.dp, bottom = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        // 按「当前实际生效的解码器」切换声道列表：
-                        //   经典环绕 / Ambisonic → L / C / R / SL / SR / CS / LFE（7 路，即 HOA 的 6 声源 + LFE）
-                        //   7.1 环绕 → FL / FR / FC / LFE / BL / BR / SL / SR（8 路，顺序同 C++ 枚举）
-                        // Ambisonic 的 4 路「上方声源」由 FL/FR/SL/SR 的 >3 kHz 派生，
-                        // 电平由「高度强度（上方包围）」控制，不单列 Trim。
-                        val s71Mode = s71Enabled && !vsEnabled
-                        val names = if (s71Mode) {
-                            listOf("FL", "FR", "FC", "LFE", "BL", "BR", "SL", "SR")
-                        } else {
-                            listOf("L", "C", "R", "SL", "SR", "CS", "LFE")
-                        }
-                        names.forEachIndexed { index, name ->
-                            VsTrimColumn(
-                                name = name,
-                                value = if (s71Mode) {
-                                    s71Trims.getOrElse(index) { 0f }
-                                } else {
-                                    vsTrims.getOrElse(index) { 0f }
-                                },
-                                muted = if (s71Mode) {
-                                    s71Mutes.getOrElse(index) { 0f } > 0.5f
-                                } else {
-                                    vsMutes.getOrElse(index) { 0f } > 0.5f
-                                },
-                                enabled = surroundActive,
-                                onValue = {
-                                    if (s71Mode) viewModel.setS71Trim(index, it)
-                                    else viewModel.setVsTrim(index, it)
-                                },
-                                onMute = {
-                                    if (s71Mode) viewModel.setS71Mute(index, it)
-                                    else viewModel.setVsMute(index, it)
-                                },
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        TextButton(onClick = {
-                            if (s71Enabled && !vsEnabled) viewModel.resetS71Trims() else viewModel.resetVsTrims()
-                        }) {
-                            Text("还原默认值", fontSize = 12.sp)
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "仅解码测试（旁通其余环节）",
-                            fontSize = 12.sp,
-                            color = ScColors.TextMain,
-                            modifier = Modifier.weight(1f),
-                        )
-                        ScTinySwitch(
-                            checked = vsDebugRaw,
-                            onCheckedChange = { viewModel.setVsDebugRaw(it) },
-                        )
-                    }
-                    Text(
-                        text = "← 左右滑动查看更多声道 →",
-                        fontSize = 10.sp,
-                        color = ScColors.TextSub,
-                        modifier = Modifier.padding(bottom = 4.dp),
-                    )
-                    ScInfoChip(body = "逐声道校验：把某一路拉到 +12 dB 或静音，即可确认该声道是否真的在工作。" +
-                            "LFE 不走双耳渲染，直接混入双耳。\n" +
-                            "打开「仅解码测试」后链路只剩：解码 → 声道 trim → 双耳渲染，" +
-                            "编解码往返、后处理与房间全部旁通。", title = "空间环绕")
-                }
-            }
-        }
-    }
 
     // 公共接口 · 声像定位自检：验证 7 声道布局的 ITD/ILD，与模式无关，故同属公共能力
     val testExpanded = rememberExpandedFollowing(false, "vs_selftest_card")
+    }   // ← 结束 if (surroundActive)：3D 卡片必须在它之外，独立于解码器开关
+
+    // 3D 空间音频（独立效果器）：SADIE II 真人 HRTF，与三种解码器四选一互斥。
+    // **显示独立**：不随上方解码器开关隐藏；仅自己的开关控制节点旁路。
+    val spatial3DEnabled by viewModel.spatial3DEnabled.collectAsStateWithLifecycle()
+    val spatial3DAzimuth by viewModel.spatial3DAzimuth.collectAsStateWithLifecycle()
+    val spatial3DMode by viewModel.spatial3DMode.collectAsStateWithLifecycle()
+    val spatial3DSpeed by viewModel.spatial3DSpeed.collectAsStateWithLifecycle()
+    val spatial3DElevation by viewModel.spatial3DElevation.collectAsStateWithLifecycle()
+    val spatial3DFrontBack by viewModel.spatial3DFrontBack.collectAsStateWithLifecycle()
+    val spatial3DExpand = rememberExpandedFollowing(true, "spatial3d_card")
     ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             ScSlotHeader(
-                title = "公共接口 · 声像定位自检",
-                checked = false,
-                onCheckedChange = {},
-                switchEnabled = false,
-                expanded = testExpanded.value,
-                onToggleExpand = { testExpanded.value = !testExpanded.value },
-                showSwitch = false,
+                title = "3D空间音频",
+                checked = spatial3DEnabled,
+                onCheckedChange = { viewModel.setSpatial3DEnabled(it) },
+                switchEnabled = true,
+                // 开关关闭 → 整卡强制收起（只能看到标题行）
+                expanded = spatial3DEnabled && spatial3DExpand.value,
+                onToggleExpand = {
+                    if (spatial3DEnabled) spatial3DExpand.value = !spatial3DExpand.value
+                },
             )
-            if (testExpanded.value) {
+            if (spatial3DEnabled && spatial3DExpand.value) {
                 Column(
-                    modifier = Modifier.padding(bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(bottom = 26.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(
-                        text = (if (vsAmbisonic) {
-                            "用带限噪声逐个测 Ambisonic 的 12 个扬声器（8 水平 + 4 上方 35°）的 ITD/ILD，"
-                        } else {
-                            "用带限噪声测 7 个方位的 ITD/ILD，"
-                        }) +
-                            "校验左右手性与镜像对称，并把偏差写回渲染器做自动校正。" +
-                            "测量方位随解码器切换（经典 7 声道 / Ambisonic 12 扬声器）。",
-                        fontSize = 11.sp,
-                        color = ScColors.TextSub,
-                    )
-                    TextButton(
-                        onClick = {
-                            if (vsTesting) return@TextButton
-                            vsTesting = true
-                            Thread {
-                                val r = viewModel.runVirtualSurroundSelfTest()
-                                vsReport = r.ifBlank { "引擎未就绪，无法自检" }
-                                vsTesting = false
-                            }.start()
+                    // 方位盘（可拖锚点）：替代旧旋钮，视觉与交互按效果图
+                    Spatial3DStage(
+                        azimuth = spatial3DAzimuth,
+                        elevation = spatial3DElevation,
+                        enabled = spatial3DEnabled && spatial3DMode == 0,
+                        onDrag = { az, el ->
+                            viewModel.setSpatial3DAzimuth(az)
+                            viewModel.setSpatial3DElevation(el)
                         },
+                    )
+                    // 读数：方位 / ITD 近似 / ILD 近似
+                    val azRad = Math.toRadians(spatial3DAzimuth.toDouble())
+                    val front = minOf(Math.abs(azRad), Math.PI - Math.abs(azRad))
+                    val itdUs = ((0.0875 / 343.0) * (front + Math.sin(front)) * 1e6).toInt()
+                    val ildDb = -16.0 * Math.sin(azRad)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = if (vsTesting) "自检中…" else "开始自检（含自动校正）",
-                            fontSize = 12.sp,
+                        Spatial3DReadout("方位", "%.0f°".format(spatial3DAzimuth), Modifier.weight(1f))
+                        Spatial3DReadout("高度", "%.0f°".format(spatial3DElevation), Modifier.weight(1f))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Spatial3DReadout("ITD 估算", "$itdUs µs", Modifier.weight(1f))
+                        Spatial3DReadout("ILD 估算", "%.1f dB".format(ildDb), Modifier.weight(1f))
+                    }
+                    // 四个运行方式按钮（2x2）
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Spatial3DModeButton("固定方位", 0, spatial3DMode, Modifier.weight(1f)) {
+                                viewModel.setSpatial3DMode(0)
+                            }
+                            Spatial3DModeButton("顺时针旋转", 1, spatial3DMode, Modifier.weight(1f)) {
+                                viewModel.setSpatial3DMode(1)
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Spatial3DModeButton("逆时针旋转", 2, spatial3DMode, Modifier.weight(1f)) {
+                                viewModel.setSpatial3DMode(2)
+                            }
+                            Spatial3DModeButton("无序随机", 3, spatial3DMode, Modifier.weight(1f)) {
+                                viewModel.setSpatial3DMode(3)
+                            }
+                        }
+                    }
+                    // 前后方位增强（默认关）：开启后对后方 IR 加深 8k 陷波，强化"后"感
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("前后方位增强", fontSize = 11.sp, color = ScColors.TextMain)
+                        Text("（后方 8k 陷波加深）", fontSize = 10.sp, color = ScColors.TextSub)
+                        Spacer(modifier = Modifier.weight(1f))
+                        ScTinySwitch(
+                            checked = spatial3DFrontBack,
+                            onCheckedChange = { viewModel.setSpatial3DFrontBack(it) },
                         )
                     }
-                    vsReport?.let { report ->
-                        androidx.compose.material3.AlertDialog(
-                            onDismissRequest = { vsReport = null },
-                            title = { Text("声像定位自检", fontSize = 14.sp) },
-                            text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        text = report,
-                                        fontSize = 9.sp,
-                                        lineHeight = 13.sp,
-                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                        softWrap = false,
-                                        color = ScColors.TextMain,
-                                    )
-                                    Text(
-                                        text = (if (vsAmbisonic) {
-                                "Ambisonic 布局：8 水平（0/45/…/315°）+ 4 上方（±45°/±135° @35°）\n"
-                            } else {
-                                "声道：SL/SR 侧后 ±110°　FL/FR 前置 ±30°　C 中置 0°　CS 正后 180°\n"
-                            }) +
-                                            "ITD_me/th = 实测/期望耳间时延（样本）\n" +
-                                            "ILD_me/tg = 实测/目标耳间电平差（dB）\n" +
-                                            "LFE 不参与 HRTF，与 C 同为 0°，仅作参考",
-                                        fontSize = 10.sp,
-                                        color = ScColors.TextSub,
-                                    )
-                                }
-                            },
-                            confirmButton = {
-                                TextButton(onClick = { vsReport = null }) { Text("好") }
-                            },
+                    // 速度（旋转/随机模式才显示）
+                    if (spatial3DMode != 0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text("速度", fontSize = 11.sp, color = ScColors.TextMain)
+                            androidx.compose.material3.Slider(
+                                value = spatial3DSpeed,
+                                onValueChange = { viewModel.setSpatial3DSpeed(it) },
+                                valueRange = 10f..360f,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text("%.0f°/s".format(spatial3DSpeed), fontSize = 11.sp, color = ScColors.TextSub)
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        ScInfoChip(
+                            body = "独立效果器：立体声 → 双耳 HRTF（SADIE II 真人数据，19 仰角层 × 828 IR、" +
+                            "64-tap 最小相位 + 独立 ITD）。与经典环绕 / Ambisonic / 7.1 四选一互斥；" +
+                            "关闭时整节点旁路，不影响其他音效。方位盘可拖锚点；固定方位下手绘，" +
+                            "旋转/随机模式按速度自动运动。",
+                            title = "3D空间音频",
                         )
                     }
                 }
-            }
+}
         }
     }
+}
+
+/** 3D 方位读数小框（标签 + 值） */
+@Composable
+private fun Spatial3DReadout(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(ScColors.Inset)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label, fontSize = 10.sp, color = ScColors.TextSub)
+        Text(value, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            color = ScColors.TextMain)
+    }
+}
+
+/** 3D 运行方式按钮（选中 = 主色填充 + 白字） */
+@Composable
+private fun Spatial3DModeButton(
+    text: String,
+    mode: Int,
+    selected: Int,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val active = mode == selected
+    Box(
+        modifier = modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (active) ScColors.Primary else ScColors.Inset)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.Bold
+            else androidx.compose.ui.text.font.FontWeight.Normal,
+            color = if (active) Color.White else ScColors.TextMain,
+        )
+    }
+}
+
+/**
+ * 3D 方位盘：同心圆 + 十字线 + 头部 + 可拖锚点。
+ *
+ * 锚点拖动 = 手绘方位（仅 enabled 时可用）；旋转/随机模式下锚点随 azimuth 自动移动。
+ * 坐标约定：0=正前（上），+90=右，±180=后。
+ */
+@Composable
+private fun Spatial3DStage(
+    azimuth: Float,
+    elevation: Float,
+    enabled: Boolean,
+    onDrag: (Float, Float) -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(260.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(ScColors.Inset),
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (enabled) {
+                        Modifier.pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown()
+                                fun apply(x: Float, y: Float) {
+                                    val cx = size.width / 2f
+                                    val cy = size.height / 2f
+                                    val R = minOf(size.width, size.height) * 0.40f
+                                    val nx = ((x - cx) / R).coerceIn(-1f, 1f)
+                                    val ny = ((cy - y) / R).coerceIn(-1f, 1f)
+                                    // 水平 → 方位（-180~180），垂直 → 仰角（+90~-90）
+                                    onDrag(nx * 180f, ny * 90f)
+                                }
+                                apply(down.position.x, down.position.y)
+                                drag(down.id) { change ->
+                                    change.consume()
+                                    apply(change.position.x, change.position.y)
+                                }
+                            }
+                        }
+                    } else Modifier
+                ),
+        ) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val R = minOf(size.width, size.height) * 0.40f
+
+            // 球轮廓
+            drawCircle(
+                Color(0xFFC9D6D8), R, Offset(cx, cy),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f),
+            )
+            // 纬线（水平椭圆，3 条）
+            for (k in listOf(-0.55f, 0f, 0.55f)) {
+                val ry = R * 0.16f * (1.0f - kotlin.math.abs(k) * 0.3f)
+                val yy = cy + k * R
+                drawOval(
+                    Color(0xFFE4EBED),
+                    topLeft = Offset(cx - R, yy - ry),
+                    size = androidx.compose.ui.geometry.Size(R * 2, ry * 2),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f),
+                )
+            }
+            // 经线（垂直椭圆，3 条）
+            for (k in listOf(-0.55f, 0f, 0.55f)) {
+                val rx = R * (0.28f + 0.30f * kotlin.math.abs(k))
+                drawOval(
+                    Color(0xFFE4EBED),
+                    topLeft = Offset(cx - rx, cy - R),
+                    size = androidx.compose.ui.geometry.Size(rx * 2, R * 2),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f),
+                )
+            }
+            // 前后轴线（虚线感：用两段细线示意）
+            drawLine(Color(0xFFDCE5E7), Offset(cx, cy - R), Offset(cx, cy + R), 1f)
+
+            // 声源点（正射投影；z>0 前实心，z<0 后半透明）
+            val azRad = Math.toRadians(azimuth.toDouble())
+            val elRad = Math.toRadians(elevation.toDouble())
+            val px = R * Math.cos(elRad) * Math.sin(azRad)
+            val py = R * Math.sin(elRad)
+            val pz = Math.cos(elRad) * Math.cos(azRad)
+            val front = pz >= 0.0
+            val alpha = if (front) 1f else 0.42f
+            val sx = cx + px.toFloat()
+            val sy = cy - py.toFloat()
+            drawCircle(ScColors.Primary.copy(alpha = 0.18f * alpha), R * 0.14f, Offset(sx, sy))
+            drawCircle(ScColors.Primary.copy(alpha = alpha), R * 0.055f, Offset(sx, sy))
+            drawCircle(ScColors.Primary.copy(alpha = 0.45f * alpha), R * 0.09f, Offset(sx, sy),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f))
+        }
+        // 方位/高度标签
+        Text("前 0°", fontSize = 10.sp, color = ScColors.TextSub,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
+        Text("后 180°", fontSize = 10.sp, color = ScColors.TextSub,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
+        Text("左 -90°", fontSize = 10.sp, color = ScColors.TextSub,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp))
+        Text("右 90°", fontSize = 10.sp, color = ScColors.TextSub,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+        Text("上 +90°", fontSize = 9.sp, color = ScColors.TextSub.copy(alpha = 0.75f),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 22.dp))
+        Text("下 -90°", fontSize = 9.sp, color = ScColors.TextSub.copy(alpha = 0.75f),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp))
     }
 }
 

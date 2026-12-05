@@ -43,7 +43,7 @@ enum Param : int {
   kParamRearCenterDelayMs = 14, // 0~15 ms（实现上限 255 样本）
 
   // ---- HRTF ----
-  kParamHrtfModel = 15,      // [未实现] 0=参数化 1..N=用户导入数据集（当前固定参数化）
+  kParamHrtfModel = 15,      // 0=参数化(原) 1..5=实测数据集 6=参数化V2(数据拟合)
   kParamHrtfMode = 16,       // [未实现] 0=经典 HRTF 1=Ambisonic（当前只有经典）
   kParamHeightStrength = 17, // 0~1 高度重定向强度（>3kHz）
   kParamEarlyReflection = 18,// [未实现] 早期反射量：实际由 kParamDistance 联动控制，此参数未读取
@@ -90,7 +90,10 @@ enum Param : int {
   // ---- VBAP 解码器（kParamAmbisonicMode = 2 时生效）----
   kParamVbapSpread = 43,     // 0~1 扩散：0=纯 VBAP（最准最硬）1=明显扩散
 
-  kParamCount = 44,
+  // ---- HRTF 方位密度（仅实测模型 model>=1 生效）----
+  kParamHrtfDensity = 44,    // 0=8 方位最近邻（现状） 1=高密度表（KEMAR 72 / CIPIC 25）
+
+  kParamCount = 45,
 };
 
 /** 7 声道内部顺序：FL / FR / C / SL / SR / CS / LFE */
@@ -145,6 +148,7 @@ constexpr float kDefault[kParamCount] = {
     /* transient_protect  */ 1.0f,   // 默认开启（=41）
     /* ambi_focus         */ 1.0f,   // 默认满 max-rE（旁瓣最小、前向最集中）
     /* vbap_spread        */ 0.25f,  // 轻微扩散：纯 VBAP 只点亮 2 只扬声器，听感偏硬
+    /* hrtf_density       */ 0.0f,
 };
 
 }  // namespace sonicraft::dsp::vs

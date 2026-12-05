@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Sonicraft · 空间环绕方框图</title>
+<style>
+  body{margin:0;padding:26px 22px 60px;background:#F2F4F6;color:#1A2B2B;
+       font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;font-size:13px;line-height:1.65}
+  .wrap{max-width:1000px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:#7A8A8E;font-size:12px;margin-bottom:18px}
+  h2{font-size:14.5px;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid #DCE2E6}
+  .fig{background:#fff;border:1px solid #DCE2E6;border-radius:6px;padding:12px;overflow-x:auto}
+  .cap{color:#7A8A8E;font-size:11.5px;margin:6px 0 0}
+  table{width:100%;border-collapse:collapse;font-size:12px;background:#fff;border:1px solid #DCE2E6}
+  th,td{padding:7px 10px;border-bottom:1px solid #E6EBEE;text-align:left;vertical-align:top}
+  th{background:#EDF1F3;font-size:11.5px}
+  tr:last-child td{border-bottom:none}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:11px;background:#EDF1F3;
+       padding:1px 4px;border-radius:3px;color:#0F4F4F}
+  .note{background:#FFFBF0;border:1px solid #F0E0B8;border-left:3px solid #E0A63A;
+        border-radius:4px;padding:10px 12px;font-size:12px;color:#6B5320;margin-top:12px}
+  .ok{color:#2E9E5B;font-weight:600}.bad{color:#D9534F;font-weight:600}
+  ul{margin:6px 0 0 18px;padding:0}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>空间环绕 · 方框图</h1>
+<div class="sub">依据 <code>D:\OPEN\DSP</code> 源码 · 2026-11-25 · 三引擎互斥（矩阵环绕 / Ambisonic / Surround71）</div>
+
+<h2>1.1 整条 DSP 链总览（17 个节点）</h2>
+<div class="fig"><svg viewBox="0 0 900 631" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,SFMono-Regular,Consolas,'Microsoft YaHei',monospace">
+<defs><marker id="ah" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#333"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="55" y="24" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="65" y="45" font-size="12.0" font-weight="600" fill="#1A1A1A">0  输入增益</text>
+<rect x="55" y="89" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="65" y="110" font-size="12.0" font-weight="600" fill="#1A1A1A">1  声道平衡</text>
+<rect x="55" y="154" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="65" y="175" font-size="12.0" font-weight="600" fill="#1A1A1A">2  PEQ 参数均衡</text>
+<rect x="55" y="219" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="65" y="240" font-size="12.0" font-weight="600" fill="#1A1A1A">3  AutoEQ 耳机校正</text>
+<rect x="55" y="284" width="330" height="33" rx="2" fill="#EAF3F3" stroke="#166B6B" stroke-width="1.8"/>
+<text x="65" y="305" font-size="12.0" font-weight="600" fill="#1A1A1A">4  虚拟环绕节点 ★</text>
+<rect x="55" y="349" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="65" y="370" font-size="12.0" font-weight="600" fill="#1A1A1A">5  动态低音</text>
+<rect x="55" y="414" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="65" y="435" font-size="12.0" font-weight="600" fill="#1A1A1A">6  虚拟低音</text>
+<rect x="55" y="479" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="65" y="500" font-size="12.0" font-weight="600" fill="#1A1A1A">7  低音增强</text>
+<rect x="55" y="544" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="65" y="565" font-size="12.0" font-weight="600" fill="#1A1A1A">8  压限器（单段）</text>
+<rect x="520" y="24" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="530" y="45" font-size="12.0" font-weight="600" fill="#1A1A1A">9  多段压限（3 段）</text>
+<rect x="520" y="89" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="530" y="110" font-size="12.0" font-weight="600" fill="#1A1A1A">10  卷积 IR</text>
+<rect x="520" y="154" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="530" y="175" font-size="12.0" font-weight="600" fill="#1A1A1A">11  混响 FDN</text>
+<rect x="520" y="219" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="530" y="240" font-size="12.0" font-weight="600" fill="#1A1A1A">12  立体声宽度</text>
+<rect x="520" y="284" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="530" y="305" font-size="12.0" font-weight="600" fill="#1A1A1A">13  输出增益</text>
+<rect x="520" y="349" width="330" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="530" y="370" font-size="12.0" font-weight="600" fill="#1A1A1A">14  脚本效果 VM</text>
+<rect x="520" y="414" width="330" height="33" rx="2" fill="#F0EBF8" stroke="#7A5AA8" stroke-width="1.8"/>
+<text x="530" y="435" font-size="12.0" font-weight="600" fill="#1A1A1A">15  Surround71 节点 ★</text>
+<rect x="520" y="479" width="330" height="33" rx="2" fill="#FDECEC" stroke="#D9534F" stroke-width="1.8"/>
+<text x="530" y="500" font-size="12.0" font-weight="600" fill="#1A1A1A">16  限幅器（绝对末级）</text>
+<line x1="220" y1="59" x2="220" y2="88" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="220" y1="124" x2="220" y2="153" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="220" y1="189" x2="220" y2="218" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="220" y1="254" x2="220" y2="283" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="220" y1="319" x2="220" y2="348" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="220" y1="384" x2="220" y2="413" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="220" y1="449" x2="220" y2="478" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="220" y1="514" x2="220" y2="543" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="685" y1="59" x2="685" y2="88" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="685" y1="124" x2="685" y2="153" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="685" y1="189" x2="685" y2="218" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="685" y1="254" x2="685" y2="283" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="685" y1="319" x2="685" y2="348" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="685" y1="384" x2="685" y2="413" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="685" y1="449" x2="685" y2="478" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="220" y1="579" x2="220" y2="601" stroke="#333" stroke-width="1.2"/>
+<line x1="220" y1="601" x2="455" y2="601" stroke="#333" stroke-width="1.2"/>
+<line x1="455" y1="601" x2="455" y2="41" stroke="#333" stroke-width="1.2"/>
+<line x1="455" y1="41" x2="519" y2="41" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<text x="455" y="615" font-size="10.0" text-anchor="middle" fill="#888" font-weight="normal">继续</text>
+</svg></div>
+<div class="cap">★ = 空间化节点。VS/Ambisonic 在第 4 位（压限/卷积/混响之前），Surround71 在第 15 位（限幅之前）。</div>
+
+<h2>1.2 虚拟环绕节点内部（矩阵环绕 / Ambisonic 共用同一节点）</h2>
+<div class="fig"><svg viewBox="0 0 920 906" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,SFMono-Regular,Consolas,'Microsoft YaHei',monospace">
+<defs><marker id="ah" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#333"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="330" y="14" width="260" height="33" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="340" y="35" font-size="12.0" font-weight="600" fill="#1A1A1A">立体声输入  L / R</text>
+<line x1="460" y1="47" x2="460" y2="69" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<rect x="230" y="71" width="460" height="63" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="240" y="92" font-size="12.0" font-weight="600" fill="#1A1A1A">前级（每块一次）</text>
+<text x="240" y="107" font-size="11.0" fill="#333">参数一阶平滑 ≈20 ms ｜ 三段立体声展宽（低 .35 / 中 1.0 / 高 1.45）</text>
+<text x="240" y="122" font-size="11.0" fill="#333">入口预留 −14 dB（0.1995）</text>
+<line x1="460" y1="134" x2="460" y2="156" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<rect x="220" y="158" width="480" height="63" rx="2" fill="#F5F9F9" stroke="#166B6B" stroke-width="1.2"/>
+<text x="230" y="179" font-size="12.0" font-weight="600" fill="#1A1A1A">阶段1  解码 Decoder1</text>
+<text x="230" y="194" font-size="11.0" fill="#333">立体声 → 7 声道（FL / FR / C / SL / SR / CS / LFE）</text>
+<text x="230" y="209" font-size="11.0" fill="#333">M/S + 相干度 + 非对称 steering + 80 Hz LFE</text>
+<line x1="460" y1="221" x2="460" y2="247" stroke="#333" stroke-width="1.2"/>
+<line x1="200" y1="247" x2="720" y2="247" stroke="#333" stroke-width="1.2"/>
+<line x1="200" y1="247" x2="200" y2="271" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="720" y1="247" x2="720" y2="271" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<text x="208" y="239" font-size="10.5" text-anchor="start" fill="#333" font-weight="normal">LT/RT 模式（编码强度 &gt; 0）</text>
+<text x="712" y="239" font-size="10.5" text-anchor="end" fill="#3A6EA5" font-weight="normal">Ambisonic 模式</text>
+<rect x="60" y="273" width="280" height="63" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="70" y="294" font-size="12.0" font-weight="600" fill="#1A1A1A">阶段2  编码 Encoder</text>
+<text x="70" y="309" font-size="11.0" fill="#333">7 声道 → Lt/Rt</text>
+<text x="70" y="324" font-size="11.0" fill="#333">矩阵编码（相位扩散）</text>
+<line x1="200" y1="336" x2="200" y2="358" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<rect x="60" y="360" width="280" height="63" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="70" y="381" font-size="12.0" font-weight="600" fill="#1A1A1A">阶段3  解码 Decoder2</text>
+<text x="70" y="396" font-size="11.0" fill="#333">Lt/Rt → 7 声道</text>
+<text x="70" y="411" font-size="11.0" fill="#333">二次解码，恢复声道分离</text>
+<rect x="590" y="273" width="260" height="48" rx="2" fill="#F3F7FC" stroke="#3A6EA5" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="600" y="294" font-size="12.0" font-weight="600" fill="#1A1A1A">跳过阶段 2 / 3</text>
+<text x="600" y="309" font-size="11.0" fill="#333">直接复用 Decoder1 的 7 声道</text>
+<line x1="720" y1="321" x2="720" y2="423" stroke="#3A6EA5" stroke-width="1.2" stroke-dasharray="5 4"/>
+<line x1="200" y1="423" x2="200" y2="447" stroke="#333" stroke-width="1.2"/>
+<line x1="720" y1="423" x2="720" y2="447" stroke="#333" stroke-width="1.2"/>
+<line x1="200" y1="447" x2="720" y2="447" stroke="#333" stroke-width="1.2"/>
+<line x1="460" y1="447" x2="460" y2="467" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<text x="468" y="441" font-size="10.0" text-anchor="start" fill="#888" font-weight="normal">合流</text>
+<rect x="210" y="469" width="500" height="63" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="220" y="490" font-size="12.0" font-weight="600" fill="#1A1A1A">阶段4  7 声道后处理 PostStage</text>
+<text x="220" y="505" font-size="11.0" fill="#333">Trim / 静音（7 路）｜中置三态｜对话清晰度 ±6 dB</text>
+<text x="220" y="520" font-size="11.0" fill="#333">低音谐波（LFE 或前置取源）｜后中置 + 0~15 ms 延迟</text>
+<line x1="460" y1="532" x2="460" y2="554" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<rect x="200" y="556" width="520" height="78" rx="2" fill="#F5F9F9" stroke="#166B6B" stroke-width="1.2"/>
+<text x="210" y="577" font-size="12.0" font-weight="600" fill="#1A1A1A">阶段5  双耳渲染 RenderFrames</text>
+<text x="210" y="592" font-size="11.0" fill="#333">经典：7 路参数化 HRTF + 4 上方位（&gt;3 kHz 重定向 @35°）</text>
+<text x="210" y="607" font-size="11.0" fill="#333">Ambisonic：12 路 HRTF（8 水平 45° 等距 + 4 上方 35°）</text>
+<text x="210" y="622" font-size="11.0" fill="#333">前半球直达 / 后半球 × rear_gain ｜ LFE 不走 HRTF</text>
+<line x1="460" y1="634" x2="460" y2="656" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<rect x="250" y="658" width="420" height="48" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="260" y="679" font-size="12.0" font-weight="600" fill="#1A1A1A">阶段6  环境声场 RIR 卷积</text>
+<text x="260" y="694" font-size="11.0" fill="#333">5 档：关 / 小房间 / 客厅 / 音乐厅 / 大教堂</text>
+<line x1="460" y1="706" x2="460" y2="728" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<rect x="250" y="730" width="420" height="48" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="260" y="751" font-size="12.0" font-weight="600" fill="#1A1A1A">阶段7  早期反射</text>
+<text x="260" y="766" font-size="11.0" fill="#333">4 抽头 8 / 13 / 21 / 34 ms，同侧 + 交叉馈送</text>
+<line x1="460" y1="778" x2="460" y2="800" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<rect x="250" y="802" width="420" height="48" rx="2" fill="#F6FBF8" stroke="#2E7D54" stroke-width="1.2"/>
+<text x="260" y="823" font-size="12.0" font-weight="600" fill="#1A1A1A">阶段8  输出级</text>
+<text x="260" y="838" font-size="11.0" fill="#333">补回增益 + 软限幅（拐点 0.94）</text>
+<line x1="460" y1="850" x2="460" y2="870" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<text x="460" y="888" font-size="10.5" text-anchor="middle" fill="#166B6B" font-weight="normal">→ 交给下游：动态低音 / 压限 / 卷积 / 混响 / 宽度 / 输出增益 / 脚本 / 限幅</text>
+</svg></div>
+<div class="cap">阶段 2~3（Lt/Rt 编解码往返）只走左侧实线；Ambisonic 模式从阶段 1 直接跳到阶段 4。</div>
+
+<h2>1.3 Ambisonic 展开（阶段 5 的两条渲染路径之一）</h2>
+<div class="fig"><svg viewBox="0 0 900 365" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,SFMono-Regular,Consolas,'Microsoft YaHei',monospace">
+<defs><marker id="ah" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#333"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="20" y="16" width="205" height="93" rx="2" fill="#F3F7FC" stroke="#3A6EA5" stroke-width="1.2"/>
+<text x="30" y="37" font-size="12.0" font-weight="600" fill="#1A1A1A">① 10 路声源</text>
+<text x="30" y="52" font-size="11.0" fill="#333">FLh FRh C</text>
+<text x="30" y="67" font-size="11.0" fill="#333">SLh ×1.8  SRh ×1.8  CS ×1.8</text>
+<text x="30" y="82" font-size="11.0" fill="#333">上方 4 = FL/FR/SL/SR 的</text>
+<text x="30" y="97" font-size="11.0" fill="#333">　　　 　&gt;3 kHz × 高度强度</text>
+<rect x="251" y="16" width="205" height="93" rx="2" fill="#F3F7FC" stroke="#3A6EA5" stroke-width="1.2"/>
+<text x="261" y="52" font-size="12.0" font-weight="600" fill="#1A1A1A">② HOA 编码 N = 2</text>
+<text x="261" y="67" font-size="11.0" fill="#333">ACN 排序 / N3D 归一化</text>
+<text x="261" y="82" font-size="11.0" fill="#333">9 通道：W Y Z X V T R S U</text>
+<rect x="482" y="16" width="205" height="93" rx="2" fill="#F3F7FC" stroke="#3A6EA5" stroke-width="1.2"/>
+<text x="492" y="37" font-size="12.0" font-weight="600" fill="#1A1A1A">③ 伪逆解码</text>
+<text x="492" y="52" font-size="11.0" fill="#333">D = Y (YᵀY)⁻¹ diag(maxRE)</text>
+<text x="492" y="67" font-size="11.0" fill="#333">maxRE = [1, .6455, .2887]</text>
+<text x="492" y="82" font-size="11.0" fill="#333">聚焦 0~1：1.0 ↔ maxRE 插值</text>
+<text x="492" y="97" font-size="11.0" fill="#333">能量归一化：0° 单源 = 1</text>
+<rect x="713" y="16" width="205" height="93" rx="2" fill="#F3F7FC" stroke="#3A6EA5" stroke-width="1.2"/>
+<text x="723" y="52" font-size="12.0" font-weight="600" fill="#1A1A1A">④ 12 路 HRTF</text>
+<text x="723" y="67" font-size="11.0" fill="#333">每只扬声器独立</text>
+<text x="723" y="82" font-size="11.0" fill="#333">参数化 biquad 模型</text>
+<line x1="225" y1="62" x2="249" y2="62" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="456" y1="62" x2="480" y2="62" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="687" y1="62" x2="711" y2="62" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<text x="20" y="143" font-size="10.5" text-anchor="start" fill="#3A6EA5" font-weight="normal">③ 的解码目标：12 个虚拟扬声器（实线框 = 上方 35°，虚线框 = 水平面）</text>
+<rect x="20" y="155" width="68" height="36" rx="2" fill="#F7FAFE" stroke="#B9CBE0" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="54" y="170" font-size="10.5" text-anchor="middle" fill="#33506F" font-weight="600">H0</text>
+<text x="54" y="184" font-size="9.5" text-anchor="middle" fill="#5C7392" font-weight="normal">0°</text>
+<rect x="93" y="155" width="68" height="36" rx="2" fill="#F7FAFE" stroke="#B9CBE0" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="127" y="170" font-size="10.5" text-anchor="middle" fill="#33506F" font-weight="600">H45</text>
+<text x="127" y="184" font-size="9.5" text-anchor="middle" fill="#5C7392" font-weight="normal">45°</text>
+<rect x="166" y="155" width="68" height="36" rx="2" fill="#F7FAFE" stroke="#B9CBE0" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="200" y="170" font-size="10.5" text-anchor="middle" fill="#33506F" font-weight="600">H90</text>
+<text x="200" y="184" font-size="9.5" text-anchor="middle" fill="#5C7392" font-weight="normal">90°</text>
+<rect x="239" y="155" width="68" height="36" rx="2" fill="#F7FAFE" stroke="#B9CBE0" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="273" y="170" font-size="10.5" text-anchor="middle" fill="#33506F" font-weight="600">H135</text>
+<text x="273" y="184" font-size="9.5" text-anchor="middle" fill="#5C7392" font-weight="normal">135°</text>
+<rect x="312" y="155" width="68" height="36" rx="2" fill="#F7FAFE" stroke="#B9CBE0" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="346" y="170" font-size="10.5" text-anchor="middle" fill="#33506F" font-weight="600">H180</text>
+<text x="346" y="184" font-size="9.5" text-anchor="middle" fill="#5C7392" font-weight="normal">180°</text>
+<rect x="385" y="155" width="68" height="36" rx="2" fill="#F7FAFE" stroke="#B9CBE0" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="419" y="170" font-size="10.5" text-anchor="middle" fill="#33506F" font-weight="600">H225</text>
+<text x="419" y="184" font-size="9.5" text-anchor="middle" fill="#5C7392" font-weight="normal">225°</text>
+<rect x="458" y="155" width="68" height="36" rx="2" fill="#F7FAFE" stroke="#B9CBE0" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="492" y="170" font-size="10.5" text-anchor="middle" fill="#33506F" font-weight="600">H270</text>
+<text x="492" y="184" font-size="9.5" text-anchor="middle" fill="#5C7392" font-weight="normal">270°</text>
+<rect x="531" y="155" width="68" height="36" rx="2" fill="#F7FAFE" stroke="#B9CBE0" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="565" y="170" font-size="10.5" text-anchor="middle" fill="#33506F" font-weight="600">H315</text>
+<text x="565" y="184" font-size="9.5" text-anchor="middle" fill="#5C7392" font-weight="normal">315°</text>
+<rect x="604" y="155" width="68" height="36" rx="2" fill="#EAF1FA" stroke="#9FB6D2" stroke-width="1"/>
+<text x="638" y="170" font-size="10.5" text-anchor="middle" fill="#33506F" font-weight="600">UFL</text>
+<text x="638" y="184" font-size="9.5" text-anchor="middle" fill="#5C7392" font-weight="normal">−45°@35°</text>
+<rect x="677" y="155" width="68" height="36" rx="2" fill="#EAF1FA" stroke="#9FB6D2" stroke-width="1"/>
+<text x="711" y="170" font-size="10.5" text-anchor="middle" fill="#33506F" font-weight="600">UFR</text>
+<text x="711" y="184" font-size="9.5" text-anchor="middle" fill="#5C7392" font-weight="normal">45°@35°</text>
+<rect x="750" y="155" width="68" height="36" rx="2" fill="#EAF1FA" stroke="#9FB6D2" stroke-width="1"/>
+<text x="784" y="170" font-size="10.5" text-anchor="middle" fill="#33506F" font-weight="600">UBL</text>
+<text x="784" y="184" font-size="9.5" text-anchor="middle" fill="#5C7392" font-weight="normal">−135°@35°</text>
+<rect x="823" y="155" width="68" height="36" rx="2" fill="#EAF1FA" stroke="#9FB6D2" stroke-width="1"/>
+<text x="857" y="170" font-size="10.5" text-anchor="middle" fill="#33506F" font-weight="600">UBR</text>
+<text x="857" y="184" font-size="9.5" text-anchor="middle" fill="#5C7392" font-weight="normal">135°@35°</text>
+<line x1="815" y1="109" x2="815" y2="137" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<text x="823" y="131" font-size="10.0" text-anchor="start" fill="#3A6EA5" font-weight="normal">解码输出</text>
+<rect x="20" y="227" width="430" height="78" rx="2" fill="#F6FBF8" stroke="#2E7D54" stroke-width="1.2"/>
+<text x="30" y="248" font-size="12.0" font-weight="600" fill="#1A1A1A">⑤ 前 / 后半球分流（关键）</text>
+<text x="30" y="263" font-size="11.0" fill="#333">前：H0/H45/H90/H270/H315 + UFL/UFR → 直接进双耳</text>
+<text x="30" y="278" font-size="11.0" fill="#333">后：H135/H180/H225 + UBL/UBR → × rear_gain 后进双耳</text>
+<text x="30" y="293" font-size="11.0" fill="#333">为什么分流：后半球若同时进直达与反射，能量翻倍 +6 dB</text>
+<rect x="466" y="227" width="200" height="63" rx="2" fill="#F6FBF8" stroke="#2E7D54" stroke-width="1.2"/>
+<text x="476" y="248" font-size="12.0" font-weight="600" fill="#1A1A1A">⑥ LFE 处理</text>
+<text x="476" y="263" font-size="11.0" fill="#333">不走 HRTF</text>
+<text x="476" y="278" font-size="11.0" fill="#333">按 Trim 增益直接混入双耳</text>
+<rect x="682" y="227" width="198" height="63" rx="2" fill="#F6FBF8" stroke="#2E7D54" stroke-width="1.2"/>
+<text x="692" y="248" font-size="12.0" font-weight="600" fill="#1A1A1A">⑦ 之后共用</text>
+<text x="692" y="263" font-size="11.0" fill="#333">房间 RIR / 早期反射</text>
+<text x="692" y="278" font-size="11.0" fill="#333">输出级</text>
+<line x1="470" y1="191" x2="470" y2="201" stroke="#333" stroke-width="1.2"/>
+<line x1="235" y1="201" x2="781" y2="201" stroke="#333" stroke-width="1.2"/>
+<line x1="235" y1="201" x2="235" y2="226" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="566" y1="201" x2="566" y2="226" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="781" y1="201" x2="781" y2="226" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<text x="20" y="331" font-size="10.5" text-anchor="start" fill="#555" font-weight="normal">实时性：解码矩阵只在「前向聚焦」变化时重建一次（SetParam 标脏 → Process 重建）；其余为 12×9 定点乘加。</text>
+<text x="20" y="348" font-size="10.5" text-anchor="start" fill="#555" font-weight="normal">算力：编码 10×9 = 90 MAC ＋ 解码 12×9 = 108 MAC ≈ 200 MAC/样本，48 kHz 下 ≈ 9.6 MMAC/s。</text>
+</svg></div>
+<div class="cap">10 声源 → 9 通道球谐 → 12 虚拟扬声器 → 12 路 HRTF → 前/后半球分流。</div>
+
+<h2>1.4 Surround71 内部（独立节点）</h2>
+<div class="fig"><svg viewBox="0 0 900 211" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,SFMono-Regular,Consolas,'Microsoft YaHei',monospace">
+<defs><marker id="ah" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 z" fill="#333"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="20" y="26" width="150" height="48" rx="2" fill="#F7F3FC" stroke="#7A5AA8" stroke-width="1.2"/>
+<text x="30" y="47" font-size="12.0" font-weight="600" fill="#1A1A1A">立体声输入</text>
+<text x="30" y="62" font-size="11.0" fill="#333">（已过全部前级）</text>
+<rect x="192" y="26" width="170" height="48" rx="2" fill="#F7F3FC" stroke="#7A5AA8" stroke-width="1.2"/>
+<text x="202" y="47" font-size="12.0" font-weight="600" fill="#1A1A1A">上混 7.1</text>
+<text x="202" y="62" font-size="11.0" fill="#333">立体声 → 8 声道</text>
+<rect x="384" y="26" width="180" height="48" rx="2" fill="#F7F3FC" stroke="#7A5AA8" stroke-width="1.2"/>
+<text x="394" y="47" font-size="12.0" font-weight="600" fill="#1A1A1A">8 路 HRIR 卷积</text>
+<text x="394" y="62" font-size="11.0" fill="#333">139 taps（48k 重采样）</text>
+<rect x="586" y="26" width="150" height="48" rx="2" fill="#F7F3FC" stroke="#7A5AA8" stroke-width="1.2"/>
+<text x="596" y="47" font-size="12.0" font-weight="600" fill="#1A1A1A">双耳合成</text>
+<text x="596" y="62" font-size="11.0" fill="#333">前/后声道延迟差</text>
+<rect x="758" y="26" width="140" height="48" rx="2" fill="#FDECEC" stroke="#D9534F" stroke-width="1.6"/>
+<text x="768" y="47" font-size="12.0" font-weight="600" fill="#1A1A1A">Limiter 16</text>
+<text x="768" y="62" font-size="11.0" fill="#333">绝对末级</text>
+<line x1="170" y1="50" x2="190" y2="50" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="362" y1="50" x2="382" y2="50" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="564" y1="50" x2="584" y2="50" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<line x1="736" y1="50" x2="756" y2="50" stroke="#333" stroke-width="1.2" marker-end="url(#ah)"/>
+<rect x="192" y="108" width="170" height="63" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="202" y="129" font-size="12.0" font-weight="600" fill="#1A1A1A">后延 / 外部化</text>
+<text x="202" y="144" font-size="11.0" fill="#333">后声道 0~12 ms</text>
+<text x="202" y="159" font-size="11.0" fill="#333">外部化强度</text>
+<line x1="277" y1="74" x2="277" y2="107" stroke="#333" stroke-width="1.2" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+<rect x="384" y="108" width="180" height="63" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="394" y="129" font-size="12.0" font-weight="600" fill="#1A1A1A">早期反射</text>
+<text x="394" y="144" font-size="11.0" fill="#333">4 抽头 8/13/21/34 ms</text>
+<text x="394" y="159" font-size="11.0" fill="#333">同侧 + 交叉馈送</text>
+<line x1="474" y1="74" x2="474" y2="107" stroke="#333" stroke-width="1.2" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+<rect x="586" y="108" width="150" height="63" rx="2" fill="#ffffff" stroke="#333333" stroke-width="1.2"/>
+<text x="596" y="129" font-size="12.0" font-weight="600" fill="#1A1A1A">LFE 电平 / 低音管理</text>
+<text x="596" y="144" font-size="11.0" fill="#333">独立于公共接口</text>
+<text x="596" y="159" font-size="11.0" fill="#333">+0~12 dB</text>
+<line x1="661" y1="74" x2="661" y2="107" stroke="#333" stroke-width="1.2" marker-end="url(#ah)" stroke-dasharray="5 4"/>
+<text x="20" y="193" font-size="10.5" text-anchor="start" fill="#8A6D3B" font-weight="normal">注：S71 位于链第 15 位（脚本效果之后、限幅之前），吃到的是已过压限/卷积/混响/宽度的立体声。</text>
+</svg></div>
+<div class="cap">8 声道 + 139 抽头 HRIR 卷积；位于脚本效果之后、限幅器之前。</div>
+
+<h2>1.5 为什么 S71 放在链末？（三层原因）</h2>
+<table>
+  <tr><th style="width:104px">层次</th><th>说明</th></tr>
+  <tr>
+    <td><b>① 源码写的理由</b></td>
+    <td>注释原文：<i>「位置在 ScriptEffect 之后、Limiter 之前 —— Limiter 仍为绝对末级，
+        新节点的任何增益（LFE +2dB、HRTF 叠加）都会被限幅兜住」</i>。
+        也就是说：<b>硬约束只有一条「必须在 Limiter 之前」</b>，插在倒数第二位是最省事的合法位置。</td>
+  </tr>
+  <tr>
+    <td><b>② 工程原因</b></td>
+    <td>S71 是后来新增的节点（提交 <code>d019d1c</code> 骨架）。若插到 VS 旁边（第 4 位），
+        后面 8 个节点的索引与 Kotlin 侧 <code>*_NODE_INDEX</code> 常量<b>全部要 +1</b>；
+        而"索引脱节"属于最难查的 bug（参数发给错误节点：不崩、不报错、只是听感异常）。
+        追加在倒数第二位，<b>只需改 Limiter 15→16</b>。</td>
+  </tr>
+  <tr>
+    <td><b>③ 声学上更合理</b></td>
+    <td>S71 输出的是<b>双耳信号</b>：放在链末意味着它之后只剩限幅器（纯电平，不改声场），
+        ITD/ILD 不会被破坏。而 VS 在第 4 位，它的双耳输出<b>还要过压限 → 卷积 → 混响 → 立体声宽度</b>——
+        宽度会重新拉开 L/R，卷积/混响 IR 会抹糊 ITD。</td>
+  </tr>
+</table>
+
+<div class="note">
+  <b>这是已知的架构不一致，不是设计的理想态。</b>
+  <table style="margin-top:8px">
+    <tr><th>路径</th><th>双耳之后还被哪些节点加工</th><th>后果</th></tr>
+    <tr><td>VS / Ambisonic（4）</td>
+        <td>动态低音、虚拟低音、低音增强、压限、多段、卷积、混响、宽度、输出增益、脚本</td>
+        <td>宽度/卷积/混响削弱定位；但低音增强作用在双耳信号上更自然</td></tr>
+    <tr><td>Surround71（15）</td><td>只剩限幅器</td>
+        <td>定位最干净；但低音增强/压限全部作用在<b>立体声</b>上，空间化之前就完成</td></tr>
+  </table>
+  <div style="margin-top:8px">
+    统一有两条路，代价都高：<br>
+    <b>A. VS 移到 15 旁边</b>：定位更准，但低音增强/压限跑到空间化之前，<b>既有听感标定全部作废</b>；<br>
+    <b>B. S71 移到 4 旁边</b>：位置统一，但 S71 现在"干净的双耳输出"会被下游破坏，同样要重调。<br>
+    建议：<b>暂不动</b>——用户切换引擎时听到的差异，本来就不只来自解码算法，还有下游加工链不同。
+  </div>
+</div>
+
+<h2>1.6 公共接口：三引擎共用</h2>
+<table>
+  <tr><th style="width:150px">能力</th><th>作用点</th><th style="width:112px">矩阵环绕</th><th style="width:126px">Ambisonic</th><th style="width:104px">S71</th></tr>
+  <tr><td><b>环境声场</b>（房间 RIR）</td><td>双耳渲染<b>之后</b>整体卷积（关/小房间/客厅/音乐厅/大教堂）</td><td class="ok">✔</td><td class="ok">✔</td><td class="ok">✔</td></tr>
+  <tr><td><b>混响量</b></td><td>同上；房间为「关」时置灰</td><td class="ok">✔</td><td class="ok">✔</td><td class="ok">✔</td></tr>
+  <tr><td><b>中置模式</b></td><td>阶段 4（7 声道后处理）：关 / 直通 / 混入前置 −3 dB</td><td class="ok">✔</td><td>✔（作用在 C 声源，编码前）</td><td class="ok">✔</td></tr>
+  <tr><td><b>对话清晰度</b></td><td>±6 dB，中置人声频段</td><td class="ok">✔</td><td class="ok">✔</td><td class="ok">✔</td></tr>
+  <tr><td><b>低音增强 / 获取通道</b></td><td>LFE 或前置取源 → 对数域谐波</td><td class="ok">✔</td><td class="ok">✔</td><td class="ok">✔</td></tr>
+  <tr><td><b>后中置 + 延迟</b></td><td>CS 由 SL/SR 差分生成，0~15 ms</td><td class="ok">✔</td><td class="ok">✔</td><td class="bad">—（7.1 无 CS）</td></tr>
+  <tr><td><b>声道 Trim</b></td><td>逐路增益/静音，作用在<b>编码前</b></td><td>7 路 L/C/R/SL/SR/CS/LFE</td><td>同 7 路（HOA 的 6 声源 + LFE）</td><td>8 路 FL/FR/FC/LFE/BL/BR/SL/SR</td></tr>
+  <tr><td><b>声像定位自检</b></td><td>带限噪声逐方位测 ITD/ILD，偏差写回 HRTF</td><td><b>7 方位</b> ±30 / ±110 / 180</td><td><b>12 方位</b> 8 水平 + 4 上方 35°</td><td>同节点自检口径</td></tr>
+</table>
+
+</div></body></html>

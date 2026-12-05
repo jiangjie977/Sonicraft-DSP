@@ -25,6 +25,10 @@ set(DSP_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/../../core/dsp/src/main/cpp/sonicraft/dsp/dsp_graph.cpp)
 
 add_executable(host_harness main.cpp ${DSP_SOURCES})
+# 诊断分支把多个大对象放在 main 栈帧里，默认 1MB 会 STACK_OVERFLOW（0xC00000FD）
+if (MSVC)
+    target_link_options(host_harness PRIVATE /STACK:16777216)
+endif()
 
 target_include_directories(host_harness PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/shim

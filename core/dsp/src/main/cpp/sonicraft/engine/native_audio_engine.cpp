@@ -29,6 +29,7 @@
 #include "sonicraft/dsp/virtual_bass.hpp"
 #include "sonicraft/dsp/script_effect.hpp"
 #include "sonicraft/dsp/s71/s71_node.hpp"
+#include "sonicraft/dsp/spatial3d_node.hpp"
 #include "sonicraft/dsp/virtual_surround.hpp"
 
 namespace sonicraft::engine {
@@ -75,7 +76,10 @@ constexpr int kNodeScriptEffect = 14;
 // 位置在 ScriptEffect 之后、Limiter 之前 —— Limiter 仍为绝对末级，
 // 新节点的任何增益（LFE +2dB、HRTF 叠加）都会被限幅兜住。
 constexpr int kNodeS71         = 15;
-constexpr int kNodeLimiter     = 16;
+// 3D 空间音频（SADIE II 真人 HRTF，独立节点）：插在 S71 之后、Limiter 之前，
+// 保证 Limiter 仍是绝对末级。
+constexpr int kNodeSpatial3D   = 16;
+constexpr int kNodeLimiter     = 17;
 constexpr int kNodeCount       = 17;
 
 /**
@@ -207,6 +211,12 @@ NativeAudioEngine::NativeAudioEngine(int sample_rate, int channels, int max_fram
   s71->Prepare(sample_rate, max_frames);
   s71->SetBypass(true);
   AddNodeAt(*graph_, std::move(s71), kNodeS71);
+
+  // 3D 空间音频（独立效果器）：立体声 → 双耳 HRTF 渲染。
+  // 与 VS / S71 完全独立（不共享参数、不读写对方 prefs），默认 bypass。
+  auto spatial3d = std::make_unique<dsp::Spatial3DNode>();
+  spatial3d->SetBypass(true);
+  AddNodeAt(*graph_, std::move(spatial3d), kNodeSpatial3D);
 
   auto limiter = std::make_unique<dsp::LimiterNode>();
   limiter->set_channel_count(channels);
@@ -573,9 +583,17 @@ float NativeAudioEngine::GetScriptRackWet() {
 std::string NativeAudioEngine::RunVirtualSurroundSelfTest() {
   if (!graph_) return "engine not ready";
   auto* node = dynamic_cast<dsp::VirtualSurroundNode*>(graph_->node_at(kNodeVirtualSurround));
-  if (node == nullptr) return "virtual surround node missing";
+  auto* s71 = dynamic_cast<dsp::s71::Surround71Node*>(graph_->node_at(kNodeS71));
 
-  const auto rep = node->RunLocalizationSelfTest(true);
+  // 按**当前生效的解码器**选自检对象：7.1 用 S71 的 8 声道布局，其余用 VS。
+  dsp::vs::LocalizationSelfTest::Report rep;
+  if (s71 != nullptr && !s71->Bypassed()) {
+    rep = s71->RunLocalizationSelfTest(true);
+  } else if (node != nullptr) {
+    rep = node->RunLocalizationSelfTest(true);
+  } else {
+    return "virtual surround node missing";
+  }
 
   char line[160];
   std::string out;

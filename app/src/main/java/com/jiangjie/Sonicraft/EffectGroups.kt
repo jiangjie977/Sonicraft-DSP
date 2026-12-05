@@ -59,13 +59,14 @@ data class EffectGroupSpec(
      * （与「效果器默认透明」的既有约定一致）。
      */
     fun readSection(prefs: SharedPreferences): Boolean =
-        prefs.getBoolean(
+        prefBool(
+            prefs,
             sectionPrefKey,
-            slots.any { prefs.getBoolean(it.enabledPrefKey, false) },
+            slots.any { prefBool(prefs, it.enabledPrefKey, false) },
         )
 
     fun readSlot(prefs: SharedPreferences, slotKey: String): Boolean =
-        prefs.getBoolean("${slotKey}_enabled", false)
+        prefBool(prefs, "${slotKey}_enabled", false)
 
     /** 该槽当前是否应该出声：总闸 && 该槽记忆。重放与旁通计算共用这一个公式。 */
     fun shouldPlay(prefs: SharedPreferences, slotKey: String): Boolean =
@@ -73,6 +74,21 @@ data class EffectGroupSpec(
 }
 
 /** 全部效果组。新增组只需在这里加一条。 */
+/**
+ * 宽容读取布尔开关。
+ *
+ * 为什么不用 getBoolean：设备快照回放会把 Float 1.0 序列化成 JSON `1`，再按 Int
+ * 写回 prefs（历史类型事故）。此时 getBoolean 抛 ClassCastException，而外层的
+ * runCatching 会把**整段旁路重放**静默中断——表现为「切回扬声器后虚拟低音没开」。
+ */
+internal fun prefBool(prefs: SharedPreferences, key: String, def: Boolean): Boolean =
+    when (val v = prefs.all[key]) {
+        is Boolean -> v
+        is Number -> v.toInt() != 0
+        is String -> v.equals("true", ignoreCase = true)
+        else -> def
+    }
+
 object EffectGroups {
 
     /** 压限器：多段压限 + 单段压缩器（互斥） */

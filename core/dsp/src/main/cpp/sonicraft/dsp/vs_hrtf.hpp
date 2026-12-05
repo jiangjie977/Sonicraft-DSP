@@ -44,6 +44,20 @@ struct Biquad {
     a2 = (1.0f - alpha) / a0;
   }
 
+  /** RBJ peaking（正增益=提升，负=衰减） */
+  void SetPeaking(float fc, float q, float gain_db, float sr) {
+    const float A = std::pow(10.0f, gain_db / 40.0f);
+    const float w = 2.0f * kPi * fc / sr;
+    const float alpha = std::sin(w) / (2.0f * q);
+    const float cw = std::cos(w);
+    const float a0 = 1.0f + alpha / A;
+    b0 = (1.0f + alpha * A) / a0;
+    b1 = (-2.0f * cw) / a0;
+    b2 = (1.0f - alpha * A) / a0;
+    a1 = (-2.0f * cw) / a0;
+    a2 = (1.0f - alpha / A) / a0;
+  }
+
   static constexpr float kPi = 3.14159265358979323846f;
 };
 
@@ -172,22 +186,28 @@ class ParametricHrtf {
     //   180° → 0.00（正后方左右对称，ILD 必须为 0）
     float x_az;
     if (rear) {
-      // 90~130°：维持峰值阴影（真实头模 110° 仍有 8~15 dB，只有 90° 附近才是峰值）
-      // 130~180°：cos 收口到 0（正后方左右对称，ILD 必须归零）
+      // 90° 峰值（ILD 最大）→ 180° 归零（左右对称），cos 收口：
+      //   90°=1.00 / 110°=0.94 / 135°=0.71 / 180°=0
+      // 旧实现 90~130° 恒为 1.0 且对侧增益里又乘 cos(front_az)，
+      // 导致 135° 的 ILD 反而大于 90°（实测 +11.9 vs +7.9 dB），侧后方听起来比正侧方更偏。
       const float deg = abs_az * 180.0f / Biquad::kPi;
-      if (deg <= 130.0f) {
+      if (deg <= 90.0f) {
         x_az = 1.0f;
       } else {
-        const float t = (deg - 130.0f) / 50.0f;
-        x_az = std::cos(t * Biquad::kPi * 0.5f);
+        const float t = (deg - 90.0f) / 90.0f;
+        x_az = std::cos(std::min(1.0f, t) * Biquad::kPi * 0.5f);
       }
     } else {
       x_az = front_az / (Biquad::kPi * 0.5f);
     }
-    float fc_ild = 20000.0f - 8000.0f * x_az;
+    // 对侧耳低通：90° 收到 5 kHz（真实头影在高频衰减更重）。
+    // 旧实现只收到 12 kHz，高频几乎不衰减 -> 双耳频谱太像，相关度 0.75~1.0（听感"头内"）。
+    float fc_ild = 20000.0f - 15000.0f * x_az;
     if (fc_ild < 5000.0f) fc_ild = 5000.0f;
     const float coeff = std::exp(-2.0f * Biquad::kPi * fc_ild / sr_);
-    const float contralateral_gain = 1.0f - 0.85f * x_az * (0.7f + 0.3f * std::cos(front_az));
+    // 对侧耳增益只由 x_az 决定：90°→0.30（≈10.5 dB），180°→1.0（对称）
+    // （旧式再乘 (0.7+0.3cos(front_az))，让 135° 的 gain 比 90° 还小，是 ILD 反超的元凶）
+    const float contralateral_gain = 1.0f - 0.70f * x_az;
     const float ipsi_rear_coeff = std::exp(-2.0f * Biquad::kPi * fc_ild * 0.5f / sr_);
 
     if (az > 0.001f && !at_pole) {  // 声源在右：左耳为对侧耳

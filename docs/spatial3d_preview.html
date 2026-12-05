@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D空间音频 · UI 对照预览（Sonicraft）</title>
+<style>
+:root{
+  --page:#F4F7F8; --card-top:#FFFFFF; --card-bottom:#FAFCFC; --inset:#EDF1F3;
+  --divider:#E4E9EC; --text-main:#1A2B2B; --text-sub:#7A8A8E;
+  --primary:#166B6B; --primary-light:#1C8C8C;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; padding:24px 16px 48px; background:var(--page); color:var(--text-main);
+  font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+.wrap{max-width:520px;margin:0 auto}
+.banner{
+  background:#FFF8E1;border:1px solid #E8D48A;border-radius:12px;
+  padding:10px 14px;font-size:12px;line-height:1.7;color:#7A6020;margin-bottom:16px;
+}
+.banner b{color:#5C4612}
+.card{
+  background:linear-gradient(180deg,var(--card-top),var(--card-bottom));
+  border-radius:16px;border:1px solid var(--divider);
+  box-shadow:0 2px 10px rgba(26,43,43,.05);margin-bottom:16px;overflow:hidden;
+}
+.card.dashed{border-style:dashed;border-color:#9FB6B8;background:#FBFEFE}
+.card-head{
+  display:flex;align-items:center;gap:8px;padding:18px 20px;cursor:pointer;
+}
+.card-head .title{flex:1;font-size:14px;font-weight:700}
+.card-head .chev{color:var(--text-sub);font-size:13px;transition:transform .2s}
+.card-head.open .chev{transform:rotate(90deg)}
+.badge{
+  font-size:10px;padding:2px 7px;border-radius:8px;font-weight:600;
+  background:var(--primary);color:#fff;
+}
+.badge.b{background:#9FB6B8}
+.card-body{padding:0 20px 20px}
+.hint{font-size:11px;line-height:1.8;color:var(--text-sub);margin:0 0 14px}
+.row{display:flex;align-items:center;justify-content:center;gap:16px;margin:10px 0}
+.knob-wrap{position:relative;width:110px;height:110px;flex:0 0 auto}
+svg.knob{width:110px;height:110px;cursor:grab;touch-action:none}
+.knob-read{text-align:center;font-size:12px;color:var(--text-sub);margin-top:4px}
+.knob-val{font-size:15px;font-weight:700;color:var(--text-main)}
+.switch{
+  position:relative;width:46px;height:26px;border-radius:13px;background:#CBD6D8;
+  transition:background .2s;flex:0 0 auto;cursor:pointer;
+}
+.switch.on{background:var(--primary)}
+.switch::after{
+  content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s;
+}
+.switch.on::after{transform:translateX(20px)}
+.bypass-tip{font-size:11px;color:var(--text-sub);margin-top:8px}
+/* 补充区 */
+.stage{
+  position:relative;width:100%;aspect-ratio:1/1;max-width:360px;margin:0 auto 12px;
+  border-radius:14px;background:var(--inset);overflow:hidden;
+}
+.stage svg{width:100%;height:100%;display:block}
+.readouts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.readout{background:var(--inset);border-radius:10px;padding:8px 10px;text-align:center}
+.readout .k{font-size:10px;color:var(--text-sub)}
+.readout .v{font-size:14px;font-weight:700;margin-top:2px}
+.btn{
+  width:100%;padding:12px;border:none;border-radius:12px;background:var(--primary);
+  color:#fff;font-size:13px;font-weight:600;cursor:pointer;margin-top:6px;
+}
+.btn:active{background:var(--primary-dark,#0F4F4F)}
+.btn.ghost{background:var(--inset);color:var(--text-main)}
+.legend{font-size:10px;color:var(--text-sub);line-height:1.7;margin-top:10px}
+.diff{margin:0;padding-left:18px;font-size:12px;line-height:1.9;color:var(--text-main)}
+.diff b{color:var(--primary)}
+.small{font-size:10px;color:var(--text-sub)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 对照说明 -->
+  <div class="banner">
+    <b>对照说明</b>：本页按 <code>ScDetailSurround.kt</code> 的「3D空间音频」卡片结构渲染。
+    <span class="badge">A</span> = 源码已有；<span class="badge b">B</span> = 源码<b>不存在</b>的补充建议（供对比评估）。
+    旋钮/开关行为与源码参数一致（enabled、azimuth ∈ [-180,180]）。
+  </div>
+
+  <!-- ===== A：源码已有的卡片 ===== -->
+  <section class="card">
+    <div class="card-head" id="headA">
+      <div class="badge">A</div>
+      <div class="title">3D空间音频</div>
+      <div class="switch" id="swA"></div>
+      <div class="chev open" id="chevA">▾</div>
+    </div>
+    <div class="card-body" id="bodyA">
+      <p class="hint">
+        独立效果器：立体声 → 双耳 HRTF（SADIE II 真人数据，72 方位最小相位 IR +
+        独立 ITD 延迟）。与经典环绕 / Ambisonic / 7.1 四选一互斥；关闭时整节点旁路，不影响其他音效。
+      </p>
+      <div class="row">
+        <div>
+          <div class="knob-wrap">
+            <svg class="knob" id="knobA" viewBox="0 0 110 110">
+              <circle cx="55" cy="55" r="42" fill="none" stroke="#DCE5E7" stroke-width="8"/>
+              <circle cx="55" cy="55" r="42" fill="none" stroke="#166B6B" stroke-width="8"
+                      id="arcA" stroke-linecap="round"
+                      stroke-dasharray="0 264" transform="rotate(-90 55 55)"/>
+              <line id="pointerA" x1="55" y1="55" x2="55" y2="24"
+                    stroke="#166B6B" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="55" cy="55" r="5" fill="#166B6B"/>
+            </svg>
+          </div>
+          <div class="knob-read">方位 <span class="knob-val" id="valA">0°</span></div>
+        </div>
+      </div>
+      <div class="bypass-tip" id="tipA">开关关闭时本节点整体旁路，不影响其他音效。</div>
+    </div>
+  </section>
+
+  <!-- ===== B：补充建议（源码不存在） ===== -->
+  <section class="card dashed">
+    <div class="card-head" id="headB">
+      <div class="badge b">B</div>
+      <div class="title">补充建议：声源可视化（源码中不存在）</div>
+      <div class="chev open" id="chevB">▾</div>
+    </div>
+    <div class="card-body" id="bodyB">
+      <div class="stage">
+        <svg viewBox="0 0 360 360" id="stageSvg">
+          <defs>
+            <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#1C8C8C" stop-opacity=".35"/>
+              <stop offset="100%" stop-color="#1C8C8C" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <!-- 网格 -->
+          <circle cx="180" cy="180" r="130" fill="none" stroke="#D9E2E4"/>
+          <circle cx="180" cy="180" r="90" fill="none" stroke="#E4EBED"/>
+          <circle cx="180" cy="180" r="50" fill="none" stroke="#E4EBED"/>
+          <line x1="50"  y1="180" x2="310" y2="180" stroke="#D9E2E4"/>
+          <line x1="180" y1="50"  x2="180" y2="310" stroke="#D9E2E4"/>
+          <!-- 方位刻度 -->
+          <text x="180" y="44"  text-anchor="middle" font-size="10" fill="#7A8A8E">前 0°</text>
+          <text x="318" y="184" text-anchor="middle" font-size="10" fill="#7A8A8E">右 90°</text>
+          <text x="180" y="326" text-anchor="middle" font-size="10" fill="#7A8A8E">后 180°</text>
+          <text x="36"  y="184" text-anchor="middle" font-size="10" fill="#7A8A8E">左 -90°</text>
+          <!-- 头部 -->
+          <circle cx="180" cy="180" r="26" fill="#FFFFFF" stroke="#B9C9CB"/>
+          <circle cx="170" cy="172" r="3" fill="#B9C9CB"/>
+          <circle cx="190" cy="172" r="3" fill="#B9C9CB"/>
+          <!-- 声源 -->
+          <g id="srcG">
+            <circle id="srcGlow" cx="180" cy="80" r="34" fill="url(#glow)"/>
+            <circle id="srcDot" cx="180" cy="80" r="9" fill="#166B6B"/>
+            <circle id="srcRing" cx="180" cy="80" r="15" fill="none" stroke="#1C8C8C" stroke-opacity=".6"/>
+          </g>
+        </svg>
+      </div>
+      <div class="readouts">
+        <div class="readout"><div class="k">方位</div><div class="v" id="rAz">0°</div></div>
+        <div class="readout"><div class="k">ITD 估算</div><div class="v" id="rItd">0 µs</div></div>
+        <div class="readout"><div class="k">ILD 估算</div><div class="v" id="rIld">0 dB</div></div>
+      </div>
+      <button class="btn" id="btnPlay">播放方位测试音</button>
+      <button class="btn ghost" id="btnSweep">方位扫频（-90° → 90°）</button>
+      <p class="legend">
+        声源可拖动（鼠标/触摸）。ITD/ILD 为<strong>近似示意</strong>（Woodworth 球模型 +
+        线性 ILD），非真实 SADIE II 卷积结果——真实数值需跑 <code>spatial3d_node.hpp</code>。
+        源码当前只有旋钮，没有这张方位图、没有测试音、没有 ITD/ILD 读数。
+      </p>
+    </div>
+  </section>
+
+  <!-- 差异清单 -->
+  <section class="card">
+    <div class="card-head"><div class="badge b">对照</div><div class="title">当前实现 vs 可补充方向</div></div>
+    <div class="card-body">
+      <ul class="diff">
+        <li><b>可视化</b>：源码只有文字 + 旋钮；缺"声源在头部哪个方向"的直观呈现（本页 B 区给出方位盘示例）</li>
+        <li><b>交互</b>：源码只能拖旋钮；缺"直接拖动声源"、缺"自动旋转/扫频演示"</li>
+        <li><b>反馈</b>：源码无 ITD/ILD 实时读数；调方位时用户不知道"空间感在变什么"</li>
+        <li><b>参数</b>：源码只有 enabled + azimuth；缺仰角（高度）、距离（近场）、HRTF 模型选择</li>
+        <li><b>音频</b>：源码无内置测试音；用户只能靠外部音乐感知，无法单独验证某方位</li>
+        <li><b>状态</b>：源码无"当前声道/延迟/是否 bypass"的显式指示（只有开关颜色）</li>
+      </ul>
+      <p class="legend">
+        注：A 区与 <code>ScDetailSurround.kt</code> 的 3D 卡片一一对应（ScCard → Column →
+        ScSlotHeader（title/checked/onCheckedChange）+ 说明 Text + ScKnob）。
+        B 区为建议补充，源码中<b>没有任何</b>对应实现。
+      </p>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* ---------- A 区：与源码参数一致（enabled / azimuth） ---------- */
+const state = { enabled: false, azimuth: 0, expandedA: true, expandedB: true };
+
+const swA = document.getElementById('swA');
+const tipA = document.getElementById('tipA');
+const valA = document.getElementById('valA');
+const arcA = document.getElementById('arcA');
+const pointerA = document.getElementById('pointerA');
+const knobA = document.getElementById('knobA');
+
+function paintKnob(){
+  const a = state.azimuth;                 // -180..180
+  const t = (a + 180) / 360;               // 0..1
+  const len = 264 * t;
+  arcA.setAttribute('stroke-dasharray', `${len} 264`);
+  pointerA.setAttribute('transform', `rotate(${a} 55 55)`);
+  valA.textContent = `${Math.round(a)}°`;
+}
+function paintSwitch(){
+  swA.classList.toggle('on', state.enabled);
+  tipA.style.display = state.enabled ? 'none' : 'block';
+}
+swA.addEventListener('click', e => {
+  e.stopPropagation();
+  state.enabled = !state.enabled;
+  paintSwitch();
+});
+
+/* 旋钮拖动：鼠标/触摸 → -180..180 */
+let dragging = false;
+function setFromEvent(ev){
+  const r = knobA.getBoundingClientRect();
+  const x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+  const y = (ev.touches ? ev.touches[0].clientY : ev.clientY) - r.top;
+  const cx = r.width/2, cy = r.height/2;
+  let deg = Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90;  // 0=上
+  if (deg > 180) deg -= 360;
+  state.azimuth = Math.max(-180, Math.min(180, Math.round(deg)));
+  paintKnob(); updateStage();
+}
+knobA.addEventListener('pointerdown', e => { dragging = true; knobA.setPointerCapture(e.pointerId); setFromEvent(e); });
+knobA.addEventListener('pointermove', e => { if (dragging) setFromEvent(e); });
+knobA.addEventListener('pointerup',   () => { dragging = false; });
+knobA.addEventListener('pointercancel',() => { dragging = false; });
+
+/* 折叠 */
+function bindFold(headId, chevId, bodyId, key){
+  const h = document.getElementById(headId), c = document.getElementById(chevId), b = document.getElementById(bodyId);
+  h.addEventListener('click', e => {
+    if (e.target.classList.contains('switch')) return;
+    state[key] = !state[key];
+    b.style.display = state[key] ? 'block' : 'none';
+    c.classList.toggle('open', state[key]);
+  });
+}
+bindFold('headA','chevA','bodyA','expandedA');
+bindFold('headB','chevB','bodyB','expandedB');
+
+/* ---------- B 区：方位盘（补充建议） ---------- */
+const srcG = document.getElementById('srcG');
+const srcDot = document.getElementById('srcDot');
+const srcRing = document.getElementById('srcRing');
+const srcGlow = document.getElementById('srcGlow');
+const stageSvg = document.getElementById('stageSvg');
+const rAz = document.getElementById('rAz');
+const rItd = document.getElementById('rItd');
+const rIld = document.getElementById('rIld');
+
+function azimuthToXY(az, r){
+  const rad = (az - 90) * Math.PI / 180;   // 0=上、90=右
+  return { x: 180 + r * Math.cos(rad), y: 180 + r * Math.sin(rad) };
+}
+function updateStage(){
+  const { x, y } = azimuthToXY(state.azimuth, 110);
+  [srcDot, srcRing, srcGlow].forEach(el => { el.setAttribute('cx', x); el.setAttribute('cy', y); });
+  rAz.textContent = `${Math.round(state.azimuth)}°`;
+
+  // 近似示意：Woodworth ITD（a=8.75cm, c=343m/s）
+  const azRad = state.azimuth * Math.PI / 180;
+  const front = Math.min(Math.abs(azRad), Math.PI - Math.abs(azRad));
+  const itd = (0.0875 / 343) * (front + Math.sin(front)) * 1e6;   // µs
+  rItd.textContent = `${Math.round(itd)} µs`;
+  // 线性 ILD 示意：90° 约 16 dB
+  const ild = -16 * Math.sin(azRad);
+  rIld.textContent = `${ild.toFixed(1)} dB`;
+  // 同步 A 区旋钮
+  if (state.azimuth !== state.azimuth) return;
+}
+
+/* 拖动声源 */
+let stageDrag = false;
+function stageSet(ev){
+  const r = stageSvg.getBoundingClientRect();
+  const x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+  const y = (ev.touches ? ev.touches[0].clientY : ev.clientY) - r.top;
+  const scale = 360 / r.width;
+  const cx = 180, cy = 180;
+  let deg = Math.atan2(y*scale - cy, x*scale - cx) * 180 / Math.PI + 90;
+  if (deg > 180) deg -= 360;
+  state.azimuth = Math.max(-180, Math.min(180, Math.round(deg)));
+  updateStage(); paintKnob();
+}
+stageSvg.addEventListener('pointerdown', e => { stageDrag = true; stageSvg.setPointerCapture(e.pointerId); stageSet(e); });
+stageSvg.addEventListener('pointermove', e => { if (stageDrag) stageSet(e); });
+stageSvg.addEventListener('pointerup',   () => { stageDrag = false; });
+stageSvg.addEventListener('pointercancel',() => { stageDrag = false; });
+
+/* ---------- 测试音（Web Audio，简化：粉噪 + 方位声道平衡） ---------- */
+let audioCtx = null, noiseNode = null, gainL = null, gainR = null, playing = false;
+
+function buildNoise(){
+  const ctx = audioCtx;
+  const len = ctx.sampleRate * 2;
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  let b0=0,b1=0,b2=0;
+  for (let i=0;i<len;i++){
+    const white = Math.random()*2-1;
+    b0 = 0.997*b0 + 0.029*white; b1 = 0.985*b1 + 0.032*white; b2 = 0.950*b2 + 0.048*white;
+    d[i] = (b0+b1+b2)*0.15;
+  }
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const splitter = ctx.createChannelSplitter(2);
+  gainL = ctx.createGain(); gainR = ctx.createGain();
+  src.connect(gainL).connect(ctx.destination);
+  src.connect(gainR).connect(ctx.destination);
+  src.start();
+  return src;
+}
+function applyPan(){
+  if (!gainL) return;
+  const az = state.azimuth * Math.PI/180;
+  const p = Math.sin(az);              // -1..1，+ = 右
+  const l = Math.max(0.05, 0.5 - p*0.45);
+  const r = Math.max(0.05, 0.5 + p*0.45);
+  gainL.gain.value = l; gainR.gain.value = r;
+}
+document.getElementById('btnPlay').addEventListener('click', () => {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (!playing){
+    noiseNode = buildNoise(); applyPan(); playing = true;
+    document.getElementById('btnPlay').textContent = '停止测试音';
+  } else {
+    try { noiseNode.stop(); } catch(e){}
+    playing = false;
+    document.getElementById('btnPlay').textContent = '播放方位测试音';
+  }
+});
+document.getElementById('btnSweep').addEventListener('click', () => {
+  let t0 = performance.now();
+  const dur = 4000;
+  function step(now){
+    const k = Math.min(1, (now - t0)/dur);
+    state.azimuth = Math.round(-90 + 180*k);
+    updateStage(); paintKnob(); applyPan();
+    if (k < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+});
+
+/* 初始化 */
+paintKnob(); paintSwitch(); updateStage();
+</script>
+</body>
+</html>

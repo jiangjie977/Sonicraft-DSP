@@ -50,6 +50,7 @@ class AudioChainManager @Inject constructor(
     private val engine: AudioEngine,
     private val chain: LoopbackChainHolder,
     private val privileged: PrivilegedClient,
+    private val deviceMonitor: OutputDeviceMonitor,
     @ApplicationContext private val context: Context,
 ) {
 
@@ -82,6 +83,70 @@ class AudioChainManager @Inject constructor(
                 }
                 restoreLoopbackIfNeeded()
             }
+        }
+
+        // 设备监听下沉到进程级（2026-12-01）：
+        // 旧实现挂在 MainViewModel.init（Activity 被回收即失效），而后台自动拉起时
+        // 进程里没有 ViewModel —— 蓝牙连上后没人切参数，播放用的是扬声器那套。
+        // 这里在进程级常驻监听（@Singleton + start 幂等），设备变化即按设备快照重放。
+        runCatching { deviceMonitor.start() }
+        scope.launch {
+            deviceMonitor.current.collect { cur ->
+                applyDevicePresetHeadless(cur.key, "设备变化")
+            }
+        }
+    }
+
+    /**
+     * 后台/进程级按设备应用参数（不依赖 MainViewModel）。
+     *
+     * 参数来源 = `device_last_<key>`（MainViewModel.saveLiveConfig 写的快照，键名即 prefs 键）。
+     * 应用方式 = 写入 prefs → replaySettings()（表驱动重放，与 headless 建链同一套）。
+     *
+     * 注意：speaker 也走同一路径——有快照就应用，没有就保持全局值。
+     */
+    private fun applyDevicePresetHeadless(deviceKey: String, reason: String) {
+        if (deviceKey.isBlank()) return
+        val json = prefs.getString("device_last_$deviceKey", null) ?: return
+        runCatching {
+            val obj = org.json.JSONObject(json)
+            val editor = prefs.edit()
+            var count = 0
+            obj.keys().forEach { k ->
+                // 必须按 **prefs 现有键的类型** 写回：JSON 解析会丢 Float/Int/Boolean 的区分
+                // （0.5 变 Double、1 变 Int），直接 when(v) 会让 Float 键被写成 Int，
+                // 随后 ParamReplay 读 getFloat 就 ClassCastException。
+                val v = obj.get(k)
+                // `*_enabled` 一律按 Boolean 写：JSON 快照会把 1.0 序列化成 `1`，
+                // 若按 Int 写回，EffectGroups.getBoolean 会崩、整段旁路重放静默中断。
+                if (k.endsWith("_enabled")) {
+                    editor.putBoolean(k, when (v) {
+                        is Boolean -> v
+                        is Number -> v.toDouble() != 0.0
+                        else -> v.toString().equals("true", ignoreCase = true)
+                    })
+                    count++
+                    return@forEach
+                }
+                when (prefs.all[k]) {
+                    is Boolean -> editor.putBoolean(k, when (v) {
+                        is Boolean -> v
+                        is Number -> v.toDouble() != 0.0          // JSON 里 1/0 可能被写成 Int
+                        else -> v.toString().equals("true", ignoreCase = true)
+                    })
+                    is Int -> editor.putInt(k, (v as Number).toInt())
+                    is Float -> editor.putFloat(k, (v as Number).toFloat())
+                    is Long -> editor.putLong(k, (v as Number).toLong())
+                    is String -> editor.putString(k, v.toString())
+                    else -> return@forEach   // 新键跳过：没有类型依据，宁可不写
+                }
+                count++
+            }
+            editor.apply()
+            replaySettings()
+            diag("headless 设备参数应用[$reason]: $deviceKey（$count 项）")
+        }.onFailure {
+            diag("headless 设备参数失败[$reason]: ${it.javaClass.simpleName}: ${it.message}")
         }
     }
 
@@ -176,6 +241,8 @@ class AudioChainManager @Inject constructor(
             }
             chain.attach(probe, source)
             replaySettings()
+            // 建链时用的可能还是上次设备（扬声器）那套；按当前实际输出设备再对齐一次
+            applyDevicePresetHeadless(deviceMonitor.current.value.key, "建链后")
             prefs.edit()
                 .putBoolean(ForegroundDspService.KEY_SESSION_WAS_RUNNING, true)
                 .putBoolean(ForegroundDspService.KEY_SYSTEM_KILLED_UNACKED, false)
@@ -243,6 +310,8 @@ class AudioChainManager @Inject constructor(
             // Surround71：旁路 + enabled 参数 + 四参统一走表
             runCatching { ParamReplay.applyS71(engine, prefs) }
                 .onFailure { diag("重放失败 applyS71: ${it.javaClass.simpleName}: ${it.message}") }
+            runCatching { ParamReplay.applySpatial3D(engine, prefs) }
+                .onFailure { diag("重放失败 applySpatial3D: ${it.javaClass.simpleName}: ${it.message}") }
             // 虚拟环绕：旁路 + 全量参数统一走表（含 Ambisonic/HRTF/Trim/Mute，headless 此前全缺）
             runCatching { ParamReplay.applyVs(engine, prefs) }
                 .onFailure { diag("重放失败 applyVs: ${it.javaClass.simpleName}: ${it.message}") }

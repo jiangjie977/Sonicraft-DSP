@@ -22,6 +22,8 @@
 #include "sonicraft/dsp/hrir/hrir_ari.hpp"
 #include "sonicraft/dsp/hrir/hrir_cipic.hpp"
 #include "sonicraft/dsp/hrir/hrir_cipic_elev.hpp"
+#include "sonicraft/dsp/hrir/hrir_cipic_hd.hpp"
+#include "sonicraft/dsp/hrir/hrir_kemar_hd.hpp"
 #include "sonicraft/dsp/hrir/hrir_kemar.hpp"
 #include "sonicraft/dsp/hrir/hrir_kemar_hannover.hpp"
 #include "sonicraft/dsp/hrir/hrir_listen.hpp"
@@ -34,6 +36,20 @@ struct HrirPair {
   const float* r = nullptr;
   int taps = 0;
   bool valid() const { return l != nullptr && r != nullptr && taps > 0; }
+};
+
+/**
+ * 高密度方位表（density=1 用）。与旧 8 方位表并存：
+ * - az 是真实角度数组（非等距），l/r 是每方位左右耳 IR 指针表；
+ * - 无高密度数据的模型（KEMAR-Hannover / ARI / LISTEN 暂未生成）返回 nullptr，
+ *   调用方回退到 8 方位表。
+ */
+struct HdTable {
+  const float* az = nullptr;
+  const float* const* l = nullptr;
+  const float* const* r = nullptr;
+  int az_count = 0;
+  int taps = 0;
 };
 
 class HrirBank {
@@ -88,6 +104,48 @@ class HrirBank {
     //    ITD/ILD 符号会整体翻反（实测踩过：handedness 由 OK 变 FAIL）。
     const int idx = NearestIndex(-azimuth_deg);
     return PickByIndex(model, idx);
+  }
+
+  /** 高密度表（density=1）；无数据的模型返回 nullptr */
+  static const HdTable* HdTableFor(int model) {
+    static const HdTable kKemar{KEMAR_HD_AZ, KEMAR_HD_L, KEMAR_HD_R, KEMAR_HD_AZ_COUNT, KEMAR_HD_TAPS};
+    static const HdTable kCipic{CIPIC_HD_AZ, CIPIC_HD_L, CIPIC_HD_R, CIPIC_HD_AZ_COUNT, CIPIC_HD_TAPS};
+    switch (model) {
+      case 1: return &kKemar;
+      case 3: return &kCipic;
+      default: return nullptr;
+    }
+  }
+
+  /**
+   * density=1 的最近邻查表。
+   *
+   * 坐标系：高密度表统一为「右为正」（az>0 = 右，与项目约定一致），
+   * 因此**不做镜像**——这与旧 8 方位表（历史数据左为正，Lookup 需取负）不同。
+   * 实测：KEMAR az=45° ILD=-11.3（右响）、CIPIC az=+45° ILD=-13.0（右响），
+   * 两个数据集都是右为正。
+   *
+   * 注意边界：
+   * - KEMAR_HD 是完整 72 方位（0~355，5° 步进），全 360° 覆盖；
+   * - CIPIC_HD 只覆盖 ±80°（25 方位），查询正后方时会被钳到最近边界（±80°）——
+   *   这是 CIPIC 数据集本身没有后方数据的限制，属已知行为。
+   * - 插值留给调用方（HrtfEngine）做，这里只提供最近邻。
+   */
+  static HrirPair LookupHd(int model, float azimuth_deg) {
+    const HdTable* t = HdTableFor(model);
+    if (t == nullptr) return {};
+    float az = std::fmod(azimuth_deg, 360.0f);
+    if (az > 180.0f) az -= 360.0f;   // 归一化到 -180~180（与高密度表的方位口径一致）
+    int best = 0;
+    float best_d = 1e9f;
+    for (int i = 0; i < t->az_count; ++i) {
+      // 环形距离：先对差值取 fmod 再折叠。注意 az 是 -180~180、表是 0~360，
+      // 直接 |az - taz| 可能得到 400 这类值，360-d 会变成负数（曾致 -45° 选到 355°）。
+      float d = std::fmod(std::fabs(az - t->az[i]), 360.0f);
+      if (d > 180.0f) d = 360.0f - d;
+      if (d < best_d) { best_d = d; best = i; }
+    }
+    return {t->l[best], t->r[best], t->taps};
   }
 
   /** 按数据集索引取一对 IR（不含方位镜像逻辑） */

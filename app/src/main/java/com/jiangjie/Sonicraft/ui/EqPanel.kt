@@ -23,6 +23,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -125,6 +129,10 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     // 否则「＋段→－段」会误删第 1 段）
     androidx.compose.runtime.LaunchedEffect(eqMode) {
         if (selectedBand >= eqMode) selectedBand = eqMode - 1
+    }
+    // 频点一旦无序（AutoEq 导入/老数据），F 旋钮的邻频限幅会算出空区间：进入时稳定排序一次
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        runCatching { viewModel.sortEqBandsIfNeeded() }
     }
     // 曲线/刻度直接用真实段频率（含 AutoEq 导入与自定义段数的任意频率）——
     // 原 freqTable(eqMode) 在导入非档位频率时会画错轴（潜在错位，段数泛化后必现）
@@ -264,17 +272,31 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                                 // 节点拖拽模式
                                 draggingBand = nodeIdx
                                 selectedBand = nodeIdx
+                                var dragIdx = nodeIdx
                                 drag(down.id) { change ->
                                     change.consume()
                                     // U9n GEQ 退役：恒 PEQ，节点拖拽同时调频率+增益
-                                    viewModel.setEqBandFreq(
-                                        nodeIdx,
-                                        xToFreq(change.position.x, w).coerceIn(20f, 20000f),
-                                    )
+                                    val fDrag = xToFreq(change.position.x, w).coerceIn(20f, 20000f)
+                                    viewModel.setEqBandFreq(dragIdx, fDrag)
                                     viewModel.setEqBandGain(
-                                        nodeIdx,
+                                        dragIdx,
                                         yToGainContinuous(change.position.y, h),
                                     )
+                                    // 越界即交换（拖拽专用：允许大范围搬家，旋钮走限幅）
+                                    val fsNow = viewModel.eqBandFreqs.value
+                                    if (dragIdx > 0 && fDrag < fsNow.getOrElse(dragIdx - 1) { 0f }) {
+                                        viewModel.swapEqBands(dragIdx, dragIdx - 1)
+                                        dragIdx--
+                                        selectedBand = dragIdx
+                                        draggingBand = dragIdx
+                                    } else if (dragIdx < fsNow.size - 1 &&
+                                        fDrag > fsNow.getOrElse(dragIdx + 1) { 20000f }
+                                    ) {
+                                        viewModel.swapEqBands(dragIdx, dragIdx + 1)
+                                        dragIdx++
+                                        selectedBand = dragIdx
+                                        draggingBand = dragIdx
+                                    }
                                 }
                             } else {
                                 // 手绘划线模式
@@ -337,6 +359,46 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 }
             }
         }
+        // 频点选择条（旋钮上方）：横向滑动浏览全部频点，点选即选中。
+        // 分工：F 旋钮限幅在邻频之间（稳定微调）；曲线拖拽越界才交换（大范围搬家）。
+        val bandListState = rememberLazyListState()
+        androidx.compose.runtime.LaunchedEffect(selectedBand) {
+            if (selectedBand >= 0 && bands > 0) {
+                runCatching {
+                    bandListState.animateScrollToItem(selectedBand.coerceIn(0, bands - 1))
+                }
+            }
+        }
+        LazyRow(
+            state = bandListState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items(bands) { i ->
+                val f = freqs.getOrElse(i) { 1000f }
+                val sel = i == selectedBand
+                Box(
+                    modifier = Modifier
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(if (sel) kBandColors[i % kBandColors.size] else ScColors.Inset)
+                        .clickable { selectedBand = i }
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = EqMath.label(f),
+                        fontSize = 11.sp,
+                        color = if (sel) Color.White else ScColors.TextMain,
+                    )
+                }
+            }
+        }
+
         // 阶段 3：选中段迷你旋钮（未锁定时显示——Pro-Q 式就近调节；U9n GEQ 退役后恒显）
         if (selectedBand >= 0 && !eqLocked) {
             Row(
@@ -355,11 +417,23 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     modifier = Modifier.weight(1.2f), sizeDp = 118,
                     onLabelTap = { numEditValue = "%.1f".format(eqBandGains.getOrElse(selectedBand) { 0f }); numEditField = "bandgain" },
                 ) { viewModel.setEqBandGain(selectedBand, it) }
+                // F 旋钮限幅：范围 = (左邻频, 右邻频)，保证段与段不交叉
+                val fLo = if (selectedBand > 0) {
+                    (freqs.getOrElse(selectedBand - 1) { 20f } * 1.001f).coerceAtLeast(20f)
+                } else {
+                    20f
+                }
+                val fHi = if (selectedBand < bands - 1) {
+                    (freqs.getOrElse(selectedBand + 1) { 20000f } / 1.001f).coerceAtMost(20000f)
+                } else {
+                    20000f
+                }
                 ScKnob(
-                    "F (点按输入)", freqs.getOrElse(selectedBand) { 1000f }, 20f, 20000f,
+                    "F (点按输入)", freqs.getOrElse(selectedBand) { 1000f },
+                    fLo.coerceAtMost(fHi), fHi.coerceAtLeast(fLo),
                     modifier = Modifier.weight(1f), log = true, sizeDp = 88,
                     onLabelTap = { numEditValue = "%.0f".format(freqs.getOrElse(selectedBand) { 1000f }); numEditField = "freq" },
-                ) { viewModel.setEqBandFreq(selectedBand, it) }
+                ) { viewModel.setEqBandFreqClamped(selectedBand, it) }
             }
         }
         // （U9n：GEQ/PEQ 模式切换按钮退役——仅保留参量 PEQ）

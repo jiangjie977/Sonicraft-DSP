@@ -231,8 +231,11 @@ interface AudioEngine {
      */
     const val S71_NODE_INDEX = 15
 
-    /** 注意：S71 插入后本索引由 15 → 16（跨语言契约，必须与 C++ kNodeLimiter 一致） */
-    const val LIMITER_NODE_INDEX = 16
+    /** 3D 空间音频（SADIE II 真人 HRTF，独立节点）：16；Limiter 顺延到 17（跨语言契约） */
+    const val SPATIAL3D_NODE_INDEX = 16
+
+    /** 3D 空间音频插入后本索引由 16 → 17（跨语言契约，必须与 C++ kNodeLimiter 一致） */
+    const val LIMITER_NODE_INDEX = 17
 
         // ---- 虚拟环绕参数 id（与 native `vs::Param` 一一对应，跨语言契约）----
         const val VS_PARAM_ENABLED = 0
@@ -241,6 +244,12 @@ interface AudioEngine {
      * Surround71 环绕节点的参数 id（与 C++ `sonicraft::dsp::s71::Param` 一一对应）。
      * 注意与 VS_PARAM_* 是**独立命名空间**（引擎按节点分发），可以重号。
      */
+    // ---- 3D 空间音频参数 id（与 native Spatial3DNode 一一对应）----
+    const val SPATIAL3D_PARAM_ENABLED = 0
+    const val SPATIAL3D_PARAM_AZIMUTH = 1
+    const val SPATIAL3D_PARAM_ELEVATION = 2
+    const val SPATIAL3D_PARAM_FRONTBACK = 3
+
     const val S71_PARAM_ENABLED = 0
     const val S71_PARAM_HEADPHONE_MODE = 1
     const val S71_PARAM_UPMIX = 2
@@ -262,7 +271,10 @@ interface AudioEngine {
     const val S71_PARAM_CENTER_MODE = 30
     const val S71_PARAM_DIALOG = 31
 
-        /** HRTF 模型：0 = 内置 139-tap KEMAR；1..5 = 实测 HRIR 数据集（557 tap） */
+        /**
+         * HRTF 模型：0 = 内置 139-tap KEMAR；1..5 = 实测 HRIR 数据集（557 tap）；
+         * 6 = 参数化V2（仅矩阵环绕生效，本节点回退内置 KEMAR）。
+         */
         const val S71_PARAM_HRTF_MODEL = 32
     /** 8 路声道延迟（ms）起点：FL/FR/FC/LFE/BL/BR/SL/SR 各 +0..+7 */
     const val S71_PARAM_SPEAKER_DELAY0 = 18
@@ -280,6 +292,7 @@ interface AudioEngine {
         const val VS_PARAM_BASS_ENHANCER_MODE = 12
         const val VS_PARAM_REAR_CENTER_ENABLED = 13
         const val VS_PARAM_REAR_CENTER_DELAY_MS = 14
+        /** HRTF 模型：0=参数化(原) 1..5=实测数据集 6=参数化V2(数据拟合) */
         const val VS_PARAM_HRTF_MODEL = 15
         const val VS_PARAM_HRTF_MODE = 16
         const val VS_PARAM_HEIGHT_STRENGTH = 17
@@ -320,6 +333,9 @@ interface AudioEngine {
 
         /** VBAP 解码器：扩散量（0~1，0=纯 VBAP 只点亮 2 只扬声器） */
         const val VS_PARAM_VBAP_SPREAD = 43
+
+        /** HRTF 方位密度：0=8 方位最近邻（现状） 1=高密度表（KEMAR 72 / CIPIC 25） */
+        const val VS_PARAM_HRTF_DENSITY = 44
 
 
         /**

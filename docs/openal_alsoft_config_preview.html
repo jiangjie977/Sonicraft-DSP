@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenAL Soft Configuration（alsoft-config）· UI 复刻</title>
+<style>
+:root{
+  --win-bg:#F0F0F0; --panel:#FFFFFF; --border:#C8C8C8; --text:#1E1E1E;
+  --text-dim:#5A5A5A; --accent:#0A64B4; --field:#FFFFFF; --disabled:#E8E8E8;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;padding:28px 16px 60px;background:#D8DCE0;
+  font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  font-size:12px;color:var(--text);
+}
+.note{
+  max-width:600px;margin:0 auto 16px;background:#FFF8E1;border:1px solid #E8D48A;
+  border-radius:8px;padding:10px 14px;font-size:12px;line-height:1.8;color:#6B5518;
+}
+.note b{color:#4A3A0E}
+.window{
+  width:564px;margin:0 auto;background:var(--win-bg);
+  border:1px solid #9A9A9A;border-radius:4px;
+  box-shadow:0 6px 24px rgba(0,0,0,.18);overflow:hidden;
+}
+.titlebar{
+  height:30px;background:linear-gradient(#FAFAFA,#EDEDED);border-bottom:1px solid #C0C0C0;
+  display:flex;align-items:center;padding:0 10px;font-size:12px;color:#333;
+}
+.titlebar .ic{width:14px;height:14px;border-radius:3px;background:#0A64B4;margin-right:7px}
+.titlebar .sp{flex:1}
+.titlebar .btn{
+  width:22px;height:18px;display:inline-flex;align-items:center;justify-content:center;
+  color:#555;font-size:11px;
+}
+.tabs{
+  display:flex;background:#E4E4E4;border-bottom:1px solid #B8B8B8;padding:6px 6px 0;
+}
+.tab{
+  padding:6px 14px;border:1px solid transparent;border-bottom:none;
+  border-radius:3px 3px 0 0;color:#333;cursor:pointer;font-size:12px;
+}
+.tab.active{
+  background:var(--panel);border-color:#B8B8B8;margin-bottom:-1px;font-weight:600;
+}
+.page{
+  position:relative;background:var(--panel);height:390px;overflow:hidden;
+  display:none;
+}
+.page.active{display:block}
+.groupbox{
+  position:absolute;border:1px solid var(--border);border-radius:3px;
+  background:var(--panel);padding:4px;
+}
+.groupbox > .legend{
+  position:absolute;top:-9px;left:9px;background:var(--panel);padding:0 4px;
+  font-size:11px;color:#333;
+}
+label{font-size:12px;color:var(--text)}
+select,input[type=text]{
+  border:1px solid #A0A0A0;border-radius:2px;background:var(--field);
+  height:22px;font-size:12px;padding:0 4px;
+}
+select{width:100%}
+.list{
+  border:1px solid #A0A0A0;background:#FFF;border-radius:2px;overflow:auto;
+  font-size:11px;padding:2px;
+}
+.list .row{padding:3px 6px;border-bottom:1px solid #F0F0F0}
+.list .row:nth-child(odd){background:#F7F7F7}
+.btn{
+  border:1px solid #A0A0A0;border-radius:2px;background:linear-gradient(#FDFDFD,#EFEFEF);
+  height:22px;font-size:12px;cursor:pointer;color:#222;padding:0 10px;
+}
+.btn:active{background:#E2E2E2}
+input[type=range]{accent-color:#0A64B4;width:100%}
+.cb{display:flex;align-items:center;gap:6px;font-size:11px;color:#333}
+.cb input{accent-color:#0A64B4}
+.muted{color:var(--text-dim);font-size:11px}
+.slider-row{display:flex;align-items:center;gap:8px}
+.slider-row span{font-size:11px;white-space:nowrap}
+.footer{
+  position:absolute;left:0;right:0;bottom:0;height:52px;
+  border-top:1px solid #D0D0D0;background:#F3F3F3;display:flex;align-items:center;
+  padding:0 10px;gap:8px;
+}
+.footer .sp{flex:1}
+.raw{font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.9;color:#2A2A2A}
+.raw .k{color:#0A64B4}
+.card-note{
+  max-width:564px;margin:16px auto 0;background:#FBFEFE;border:1px dashed #9FB6B8;
+  border-radius:10px;padding:12px 16px;font-size:12px;line-height:1.9;color:#334;
+}
+.card-note b{color:#166B6B}
+</style>
+</head>
+<body>
+
+<div class="note">
+  <b>来源</b>：本页按 <code>openal-soft-master/utils/alsoft-config/mainwindow.ui</code>（2693 行 Qt Designer）
+  的 <b>HRTF 标签页（tab_5）</b> 复刻，控件名称/文字/相对坐标均取自 .ui 文件。
+  <br><b>说明</b>：alsoft-config 是 OpenAL Soft 的<b>配置工具</b>——它管理 HRTF 数据路径、
+  渲染方式、首选模型；<b>没有</b>声源位置/3D 可视化（那是运行时 mixer 的事，不在这个 UI 里）。
+</div>
+
+<div class="window">
+  <div class="titlebar">
+    <div class="ic"></div>
+    <div>OpenAL Soft Configuration</div>
+    <div class="sp"></div>
+    <div class="btn">—</div><div class="btn">□</div><div class="btn">✕</div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab" data-tab="0">Playback</div>
+    <div class="tab" data-tab="1">Renderer</div>
+    <div class="tab active" data-tab="2">HRTF</div>
+    <div class="tab" data-tab="3">Resources</div>
+    <div class="tab" data-tab="4">Effects</div>
+  </div>
+
+  <!-- ===== HRTF 页（tab_5）===== -->
+  <div class="page active" id="pageHrtf">
+
+    <!-- groupBox_6：HRTF Profile Paths   (20,30,511,141) -->
+    <div class="groupbox" style="left:20px;top:44px;width:511px;height:141px">
+      <div class="legend">HRTF Profile Paths</div>
+
+      <!-- hrtfFileList (20,20,391,81) -->
+      <div class="list" style="position:absolute;left:20px;top:20px;width:391px;height:81px">
+        <div class="row">/usr/share/openal/hrtf</div>
+        <div class="row">~/.local/share/openal/hrtf</div>
+        <div class="row muted">（示例条目；实际由 Add… 添加路径）</div>
+      </div>
+
+      <!-- hrtfAddButton (420,20,81,21) -->
+      <button class="btn" style="position:absolute;left:420px;top:20px;width:81px">Add…</button>
+      <!-- hrtfRemoveButton (420,50,81,21) -->
+      <button class="btn" style="position:absolute;left:420px;top:50px;width:81px">Remove</button>
+      <!-- defaultHrtfPathsCheckBox (180,110,151,21) -->
+      <label class="cb" style="position:absolute;left:180px;top:110px">
+        <input type="checkbox" checked>
+        Include the default system paths
+      </label>
+    </div>
+
+    <!-- groupBox_9：HRTF Render Method   (50,100,441,81) -->
+    <div class="groupbox" style="left:50px;top:205px;width:441px;height:81px">
+      <div class="legend">HRTF Render Method</div>
+      <!-- label_31 Speed (20,30) / label_32 Quality (340,30) / hrtfmodeSlider (80,30,251,21) -->
+      <div class="slider-row" style="position:absolute;left:20px;top:26px;width:400px">
+        <span>Speed</span>
+        <input type="range" min="0" max="2" step="1" value="1" id="modeSlider" style="flex:1">
+        <span>Quality</span>
+      </div>
+      <!-- hrtfmodeLabel (50,50,321,21) -->
+      <div class="muted" style="position:absolute;left:50px;top:52px;width:321px" id="modeLabel">
+        Default
+      </div>
+    </div>
+
+    <!-- groupBox_2：Advanced Settings -->
+    <div class="groupbox" style="left:20px;top:310px;width:511px;height:64px">
+      <div class="legend">Advanced Settings</div>
+      <!-- label_12 (30,20) "Preferred HRTF:" / preferredHrtfComboBox (130,20,161,31) -->
+      <label style="position:absolute;left:30px;top:20px">Preferred HRTF:</label>
+      <select style="position:absolute;left:130px;top:18px;width:161px">
+        <option>Default</option>
+        <option>Built-In HRTF</option>
+        <option>CIAIR</option>
+        <option>IRC_1005</option>
+        <option>MIT_KEMAR</option>
+        <option>MIT_KEMAR_sofa</option>
+        <option>SCUT_KEMAR</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- 其它页：仅占位（保持标签一致） -->
+  <div class="page" id="pageOther">
+    <div style="padding:24px;font-size:12px;line-height:1.9;color:#555">
+      <b>Playback / Renderer / Resources / Effects</b><br>
+      这四页分别管理：采样格式/声道配置/采样率/立体声模式/周期大小（Playback）、
+      后端优先级/设备（Renderer）、禁用列表与资源路径（Resources）、混响/限幅/抖动（Effects）。
+      <br><br>本复刻聚焦 <b>HRTF</b> 页——其它页的控件在 <code>mainwindow.ui</code> 中同名但未逐项展开。
+    </div>
+  </div>
+
+  <div class="footer">
+    <button class="btn">Cancel</button>
+    <button class="btn">Reset</button>
+    <div class="sp"></div>
+    <button class="btn">Apply</button>
+    <button class="btn" style="background:linear-gradient(#EAF4FF,#CFE4FA);border-color:#7AAED6">OK</button>
+  </div>
+</div>
+
+<div class="card-note">
+  <b>与「3D空间音频」卡片的差异（供你对比评估）</b>
+  <ul style="margin:6px 0 0;padding-left:18px">
+    <li><b>alsoft-config</b> 是“配置端”：选 HRTF 数据集、列路径、调渲染质量档位——<b>没有声源方位/可视化</b>；</li>
+    <li><b>Sonicraft 的 3D 卡片</b> 是“运行端”：只有开关 + 方位旋钮，<b>没有数据集选择、没有路径管理</b>；</li>
+    <li>两者结合才是完整形态：<b>运行端可视化（方位盘/ITD/ILD）</b> + <b>配置端数据集管理（多 HRTF 选择/路径）</b>。</li>
+  </ul>
+</div>
+
+<script>
+/* 标签切换（只有 HRTF 页有内容，其余显示占位说明） */
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    const isHrtf = t.dataset.tab === '2';
+    document.getElementById('pageHrtf').classList.toggle('active', isHrtf);
+    document.getElementById('pageOther').classList.toggle('active', !isHrtf);
+  });
+});
+
+/* Render Method 滑块：0 Speed / 1 Default / 2 Quality（与 .ui 的三档一致） */
+const labels = ['Speed', 'Default', 'Quality'];
+const sl = document.getElementById('modeSlider');
+sl.addEventListener('input', () => {
+  document.getElementById('modeLabel').textContent = labels[Number(sl.value)];
+});
+</script>
+</body>
+</html>
