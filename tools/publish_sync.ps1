@@ -62,7 +62,7 @@ $excludeFiles = @("*.apk", "*.jks", "*.keystore", "keystore.properties", "local.
 
 # Destination pruning (NEVER prune .git: the mirror owns its own repo).
 $pruneDirs = @("build", "buildvs", ".gradle", ".kotlin", ".codebuddy", ".cxx", "node_modules", ".idea", "keystore", "dist", "docs", "__pycache__")
-$pruneFiles = @("*.apk", "*.jks", "*.keystore", "keystore.properties", "local.properties", "*.log", "AGENTS.md", "README.public.md", "CHANGELOG.md", "EQ_USER_MANUAL.md", "M8_MULTIBAND_USER_GUIDE.md", "*.pyc")
+$pruneFiles = @("*.apk", "*.jks", "*.keystore", "keystore.properties", "local.properties", "*.log", "AGENTS.md", "README.public.md", "CHANGELOG.md", "*.pyc")   # EQ/M8 用户手册为发布类文档，放行（与 skill 一致）
 
 # Images are pruned ONLY under tools/ (screenshots/forensics captures).
 # Never use a global *.png filter: it would delete app launcher icons.
