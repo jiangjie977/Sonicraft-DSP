@@ -78,8 +78,12 @@ class NativeAudioEngine {
 
   void SetParam(int node_index, int param_id, float value);
 
+  /** 队列满时的计数 + 限流落盘（首次与每 100 次各写一行，异常路径专用）。 */
+  void ReportParamDrop(int node_index, int param_id, bool is_bypass);
+
   /** 运行时切换节点旁路（A/B 标尺）：bypass=true 时节点透传。 */
   void SetBypass(int node_index, bool bypass);
+  bool IsNodeBypassed(int node_index) const;
 
   /** 自定义脚本效果器：下发脚本源（非实时；旁路状态下即时重载，否则下次 Prepare 生效）。 */
   void SetScriptSource(const std::string& source, int instance = 0);
@@ -216,6 +220,8 @@ class NativeAudioEngine {
   std::atomic<bool> running_{false};
 
   std::atomic<int> water_mark_frames_{0};
+  /** 参数命令队列满导致丢弃的累计次数（诊断：满环丢弃会让"已下发"变成永久假状态）。 */
+  std::atomic<size_t> param_drops_{0};
   // 空载旁路状态机（省电）：仅回调线程读写（OnData 内 Update/active）
   dsp::IdleBypass idle_bypass_;
   std::atomic<int> input_level_scaled_{0};  // RMS × 1e6

@@ -60,6 +60,9 @@ class NativeAudioEngine private constructor(private var handle: Long) : AutoClos
         if (handle != 0L) nativeSetBypass(handle, nodeIndex, bypass)
     }
 
+    fun isNodeBypassed(nodeIndex: Int): Boolean =
+        handle != 0L && nativeIsNodeBypassed(handle, nodeIndex)
+
     /** 自定义脚本效果器：下发脚本源（非实时；旁路状态下即时重载） */
     fun setScriptSource(source: String, instance: Int = 0) {
         if (handle != 0L) nativeSetScriptI(handle, instance, source)
@@ -250,6 +253,7 @@ class NativeAudioEngine private constructor(private var handle: Long) : AutoClos
     private external fun nativeDumpAudio(handle: Long, dir: String, seconds: Int): Boolean
     private external fun nativeSetParam(handle: Long, nodeIndex: Int, paramId: Int, value: Float)
     private external fun nativeSetBypass(handle: Long, nodeIndex: Int, bypass: Boolean)
+    private external fun nativeIsNodeBypassed(handle: Long, nodeIndex: Int): Boolean
     private external fun nativeSetScript(handle: Long, source: String)
     private external fun nativeGetScriptSliderMask(handle: Long): Int
     private external fun nativeGetScriptSliderRanges(handle: Long, out: FloatArray): Boolean

@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import android.os.Build
@@ -132,6 +133,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.rememberCoroutineScope
 import android.media.AudioAttributes
 import androidx.compose.ui.platform.LocalContext
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.privilege.BackendKind
 import roro.stellar.StellarHelper
 import kotlinx.coroutines.Dispatchers
@@ -317,10 +319,10 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                             presetName = ""
                             showSaveDialog = false
                         },
-                    ) { Text("保存") }
+                    ) { Text(stringResource(R.string.common_save)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showSaveDialog = false }) { Text("取消") }
+                    TextButton(onClick = { showSaveDialog = false }) { Text(stringResource(R.string.common_cancel)) }
                 },
             )
         }

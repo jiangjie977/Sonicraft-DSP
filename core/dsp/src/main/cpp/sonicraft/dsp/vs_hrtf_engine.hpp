@@ -24,7 +24,7 @@ namespace sonicraft::dsp::vs {
 class HrtfEngine {
  public:
   /** 模型编号：0=参数化(原) 1..5=实测数据集 6=参数化V2（比 HrirBank 多一个 V2） */
-  static constexpr int kModelCount = HrirBank::kModelCount + 2;   // 0~5 + 6(V2) + 7(SADIE)
+  static constexpr int kModelCount = HrirBank::kModelCount + 3;   // 0~3 + 4(V2) + 5(SADIE) + 6(万象)
 
   void Prepare(float sample_rate) {
     sr_ = sample_rate;
@@ -43,14 +43,14 @@ class HrtfEngine {
     measured_.Reset();
   }
 
-  /** 0 = 参数化(原)；1..5 = 实测数据集；6 = 参数化V2（数据拟合） */
+  /** 0 = 参数化(原)；1..3 = 实测数据集；4 = 参数化V2；5 = SADIE；6 = 万象 */
   void SetModel(int model) {
     const int m = (model >= 0 && model < kModelCount) ? model : 0;
     if (m == model_) return;
     model_ = m;
-    measured_.SetModel((m >= 1 && m <= 5) ? m : 0);
-    use_measured_ = (m >= 1 && m <= 5);
-    use_v2_ = (m == 6);
+    measured_.SetModel((m >= 1 && m <= 3) ? m : ((m == 5 || m == 6) ? m : 0));
+    use_measured_ = (m >= 1 && m <= 3) || m == 5 || m == 6;
+    use_v2_ = (m == 4);
     Configure(az_deg_, el_deg_);   // 换后端后按当前方位重新装载
   }
 
@@ -59,7 +59,8 @@ class HrtfEngine {
   bool UsingV2() const { return use_v2_; }
   const char* ModelName() const {
     if (model_ == 6) return "ParametricV2";
-    if (model_ == 7) return "SADIE";
+    if (model_ == 5) return "SADIE";
+    if (model_ == 6) return "万象HRTF";
     return HrirBank::ModelName(model_);
   }
 

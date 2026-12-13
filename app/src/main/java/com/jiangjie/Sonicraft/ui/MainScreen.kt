@@ -9,6 +9,7 @@ package com.jiangjie.Sonicraft.ui
 
 import android.Manifest
 
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.EqMath
 import android.app.Activity
 import android.content.Context
@@ -69,6 +70,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -362,6 +364,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             // 总开关下沉到「多段压限」卡片内、由 ScBandDetailContent 自己 collect。
             // 主页卡片那份仍保留（L666 附近），那边要靠它显示开关状态。
             val stereoWidthEnabled by viewModel.stereoWidthEnabled.collectAsStateWithLifecycle()
+    val diffSurroundEnabled by viewModel.diffSurroundEnabled.collectAsStateWithLifecycle()
     // 低频管家的两张槽卡各自 collect 自己的开关（见 ScLowfreqGroupDetail），
     // 路由层不再需要 dynamicBassEnabled。
     // 混响组总闸：音效库「混响」卡片的开关
@@ -376,7 +379,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     // 总开关**下沉到均衡器卡片内**（同压限器处理：卡片标题行右侧），
                     // 所以这里不传 enabled / onEnabledChange —— 页头不再渲染开关。
                     // 副标题传空：页头只留「均衡器」，避免小字顶在两行之间显乱。
-                    title = "均衡器",
+                    title = stringResource(R.string.effect_eq),
                     subtitle = "",
                     onBack = { eqOpen = false },
                 ) { ScEqDetailContent(viewModel) }
@@ -385,12 +388,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     // 页头开关**下沉到「多段压限」卡片内**（与单段压缩器的开关同一层级，
                     // 两个开关并列在各自的卡片上，语义更直白）。
                     // 因此这里不再传 enabled / onEnabledChange —— 页头不渲染开关。
-                    title = "压限器",
+                    title = stringResource(R.string.effect_compressor),
                     subtitle = "多段压限 + 单段压缩器（互斥联动）",
                     onBack = { bandOpen = false },
                 ) { ScBandDetailContent(viewModel) }
                 widthOpen -> ScEffectDetailPage(
-                    title = "立体声宽度",
+                    title = stringResource(R.string.effect_width),
                     subtitle = "M/S 矩阵 · 0 单声道 / 1 原样 / 2 加倍",
                     enabled = stereoWidthEnabled,
                     onEnabledChange = viewModel::setStereoWidthEnabled,
@@ -398,12 +401,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 ) { ScWidthDetailContent(viewModel) }
                 // 空间环绕：总开关下沉到卡片内（与均衡器一致），页头只留标题
                 vsOpen -> ScEffectDetailPage(
-                    title = "空间环绕",
+                    title = stringResource(R.string.effect_surround),
                     subtitle = "",
                     onBack = { vsOpen = false },
                 ) { ScVsDetailContent(viewModel) }
                 limiterOpen -> ScEffectDetailPage(
-                    title = "限幅器",
+                    title = stringResource(R.string.effect_limiter),
                     subtitle = "末级防削波安全网 · 输出上限钳位",
                     enabled = limiterEnabled,
                     onEnabledChange = viewModel::setLimiterEnabled,
@@ -413,14 +416,14 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 // 内含 动态低音（耳机）+ 虚拟低音（外放）两张槽卡，互斥。
                 // 页头**不再有总开关** —— 总闸在音效库卡片上，与压限器/混响一致。
                 dynBassOpen -> ScEffectDetailPage(
-                    title = "低频管家",
+                    title = stringResource(R.string.effect_lowfreq),
                     subtitle = "三种低频方案 · 可叠加",
                     onBack = { dynBassOpen = false },
                 ) { ScLowfreqGroupDetail(viewModel) }
                 // 机架：脚本机架从设置页迁来这里，页头不放开关
                 // （总闸在音效库「机架」卡片上，与压限器/混响一致）
                 rackOpen -> ScEffectDetailPage(
-                    title = "机架",
+                    title = stringResource(R.string.effect_rack),
                     subtitle = "脚本槽位 ×3 · SCVM（类 C / EEL 子集）",
                     enabled = scriptEnabled,
                     onEnabledChange = viewModel::setScriptEffectEnabled,
@@ -441,7 +444,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 // 混响组：卷积 + 算法两张槽卡在同一页，
                 // 页头不放开关（与压限器一致）—— 总闸在音效库的「混响」卡片上
                 else -> ScEffectDetailPage(
-                    title = "混响",
+                    title = stringResource(R.string.effect_reverb),
                     subtitle = "卷积混响 + 算法混响（可叠加）",
                     onBack = { reverbOpen = false },
                 ) { ScReverbGroupDetail(viewModel) }
@@ -804,6 +807,7 @@ private fun P1LibrarySection(
     val balance by viewModel.balance.collectAsStateWithLifecycle()
     val outputGain by viewModel.outputGain.collectAsStateWithLifecycle()
     val stereoWidthEnabled by viewModel.stereoWidthEnabled.collectAsStateWithLifecycle()
+    val diffSurroundEnabled by viewModel.diffSurroundEnabled.collectAsStateWithLifecycle()
     // 低频管家总闸：音效库卡片的开关。
     // 关 = 动态低音与虚拟低音同时旁通，两张槽卡记忆不动。
     val lowfreqSectionEnabled by viewModel.lowfreqSectionEnabled.collectAsStateWithLifecycle()
@@ -918,7 +922,7 @@ private fun P1LibrarySection(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // 压限器：标题从「多频段压限」改来，开关为组总闸
             ScEffectCard(
-                title = "压限器",
+                title = stringResource(R.string.effect_compressor),
                 subtitle = "多段 + 单段压缩",
                 icon = ScEffectIconKind.BURST,
                 enabled = sectionEnabled,
@@ -927,7 +931,7 @@ private fun P1LibrarySection(
                 modifier = Modifier.weight(1f),
             )
             ScEffectCard(
-                title = "限幅器",
+                title = stringResource(R.string.effect_limiter),
                 subtitle = "防削波安全网",
                 icon = ScEffectIconKind.LIMITER,
                 enabled = limiterEnabled,
@@ -939,7 +943,7 @@ private fun P1LibrarySection(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // 混响：卷积 + 算法合并为组，开关是总闸（关 = 两个混响节点同时旁通）
             ScEffectCard(
-                title = "混响",
+                title = stringResource(R.string.effect_reverb),
                 // 副标题压到 8 字：半宽卡放不下「卷积 + 算法 · 自定义 IR」，
                 // 自定义 IR 的名字在详情页里能看到，不必挤在卡上
                 subtitle = "卷积 + 算法",
@@ -950,7 +954,7 @@ private fun P1LibrarySection(
                 modifier = Modifier.weight(1f),
             )
             ScEffectCard(
-                title = "立体声宽度",
+                title = stringResource(R.string.effect_width),
                 subtitle = "M/S 矩阵",
                 icon = ScEffectIconKind.PULSE,
                 enabled = stereoWidthEnabled,
@@ -962,7 +966,7 @@ private fun P1LibrarySection(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // 低频管家：内含动态低音（耳机）+ 虚拟低音（外放）两张槽卡，开关是**总闸**
             ScEffectCard(
-                title = "低频管家",
+                title = stringResource(R.string.effect_lowfreq),
                 subtitle = "耳机 / 外放",
                 icon = ScEffectIconKind.BASS,
                 enabled = lowfreqSectionEnabled,
@@ -971,7 +975,7 @@ private fun P1LibrarySection(
                 modifier = Modifier.weight(1f),
             )
             ScEffectCard(
-                title = "均衡器",
+                title = stringResource(R.string.effect_eq),
                 subtitle = "多段曲线校正",
                 icon = ScEffectIconKind.EQ,
                 // 库卡片 = **组总闸**（与压限器/低频管家一致）；PEQ 与 AutoEq 是它的两张子卡
@@ -988,26 +992,26 @@ private fun P1LibrarySection(
         // 第三个引擎：Ambisonic（与上面两个互斥，也在同一个 VS 节点里）
         val vsAmbisonic = viewModel.vsAmbisonic.collectAsStateWithLifecycle().value
         val spatial3DOn = viewModel.spatial3DEnabled.collectAsStateWithLifecycle().value
-        val vsAnyOn = vsEnabled || s71Enabled || vsAmbisonic || spatial3DOn
+        val surroundMaster = viewModel.surroundMaster.collectAsStateWithLifecycle().value
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // 空间环绕：与机架同行（两者都是"整条总线级"的处理，语义相近）
             // 副标题压到 8 字以内：半宽卡放不下原来那句「7 声道虚拟布局 · 双耳 HRTF 渲染」
             ScEffectCard(
-                title = "空间环绕",
+                title = stringResource(R.string.effect_surround),
                 subtitle = "耳机虚拟环绕",
                 icon = ScEffectIconKind.WAVE,
-                enabled = vsAnyOn,
+                enabled = surroundMaster,
                 onClick = onOpenVs,
                 onToggle = {
                     // 关闭 → 两个引擎都关；开启 → 恢复**上次使用的那个引擎**
                     // （原来固定开经典环绕，会导致"在用 7.1 环绕 时关掉再打开却变回经典环绕"）
-                    if (vsAnyOn) viewModel.closeAllSurroundEngines() else viewModel.openLastSurroundEngine()
+                    viewModel.setSurroundMaster(!surroundMaster)
                 },
                 modifier = Modifier.weight(1f),
             )
             // 机架：脚本机架自设置页迁来；开关为整机总闸
             ScEffectCard(
-                title = "机架",
+                title = stringResource(R.string.effect_rack),
                 subtitle = "脚本槽位 ×3",
                 icon = ScEffectIconKind.RACK,
                 enabled = scriptEnabled,

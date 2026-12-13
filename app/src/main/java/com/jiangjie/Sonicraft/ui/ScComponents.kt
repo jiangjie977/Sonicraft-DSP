@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import android.os.Build
@@ -132,6 +133,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.rememberCoroutineScope
 import android.media.AudioAttributes
 import androidx.compose.ui.platform.LocalContext
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.privilege.BackendKind
 import roro.stellar.StellarHelper
 import kotlinx.coroutines.Dispatchers
@@ -163,6 +165,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
@@ -333,8 +336,8 @@ internal fun ScVfdMeterColumn(
                     // 底改成淡灰后，这三色仍是同一套语义色，只靠一层 1px 深色描边
                     // 让亮色在浅底上立住轮廓（否则青绿与淡灰亮度接近、边缘会发虚）。
                     val c = when {
-                        isGr && i >= 15 -> Color(0xFFFF5A4D)  // 18~24dB 红
-                        isGr && i >= 10 -> Color(0xFFFFC94D)  // 12~18dB 琥珀
+                        isGr && i >= 15 -> ScPalette.Coral  // 18~24dB 红
+                        isGr && i >= 10 -> ScPalette.Amber  // 12~18dB 琥珀
                         else -> ScColors.GlowGreen             // 正常 青绿
                     }
                     drawRect(
@@ -409,7 +412,7 @@ internal fun meterTextColor(value: Float, isGr: Boolean): Color = if (!isGr) {
 } else when {
     value > -6f -> Color(0xFF2E8B4F)
     value > -12f -> Color(0xFFC08A20)
-    else -> Color(0xFFC0392B)
+    else -> ScPalette.RedDeep
 }
 
 /**
@@ -595,10 +598,10 @@ internal fun ScParamValueCell(
                         onValueChange(it.coerceIn(range.start, range.endInclusive))
                     }
                     showInput = false
-                }) { Text("确定") }
+                }) { Text(stringResource(R.string.common_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { showInput = false }) { Text("取消") }
+                TextButton(onClick = { showInput = false }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
@@ -638,7 +641,7 @@ internal fun ScBandMeterCanvas(
                     val glowH = 7f.coerceAtMost(h - fillH)
                     if (glowH > 0.5f) {
                         drawRect(
-                            color = Color(0xFFD9483B).copy(alpha = 0.42f),
+                            color = ScPalette.Red.copy(alpha = 0.42f),
                             topLeft = Offset(0f, fillH),
                             size = Size(w, glowH),
                         )
@@ -674,11 +677,11 @@ internal fun ScBandMeterCanvas(
                     clipRect(bottom = fillH) {
                         drawRect(
                             brush = Brush.verticalGradient(
-                                0f to Color(0xFF3BA55C),     // 0dB 绿
-                                0.25f to Color(0xFF3BA55C),  // -6dB 仍绿
-                                0.32f to Color(0xFFE0A12F),  // 过渡到琥珀
-                                0.50f to Color(0xFFE0A12F),  // -12dB 琥珀
-                                0.58f to Color(0xFFD9483B),  // 过渡到红
+                                0f to ScPalette.Green,     // 0dB 绿
+                                0.25f to ScPalette.Green,  // -6dB 仍绿
+                                0.32f to ScPalette.Gold,  // 过渡到琥珀
+                                0.50f to ScPalette.Gold,  // -12dB 琥珀
+                                0.58f to ScPalette.Red,  // 过渡到红
                                 1f to Color(0xFFB02A1F),     // -24dB 深红
                             ),
                         )
@@ -774,7 +777,7 @@ internal fun ScInfoChip(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { open = false }) { Text("知道了") }
+                TextButton(onClick = { open = false }) { Text(stringResource(R.string.common_got_it)) }
             },
         )
     }

@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import android.os.Build
@@ -135,6 +136,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.rememberCoroutineScope
 import android.media.AudioAttributes
 import androidx.compose.ui.platform.LocalContext
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.privilege.BackendKind
 import roro.stellar.StellarHelper
 import kotlinx.coroutines.Dispatchers
@@ -166,6 +168,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
@@ -244,7 +247,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = { vsReport = null }) { Text("好") }
+                TextButton(onClick = { vsReport = null }) { Text(stringResource(R.string.common_ok)) }
             },
         )
     }
@@ -478,7 +481,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         }
                     }
                     ScInfoChip(body = "二阶球谐（9 通道）编码 → 12 虚拟扬声器解码，最大 rE 加窗压制旁瓣。" +
-                            "与「经典环绕」互斥：两者共用同一渲染节点，只是解码方式不同。", title = "空间环绕")
+                            "与「经典环绕」互斥：两者共用同一渲染节点，只是解码方式不同。", title = stringResource(R.string.effect_surround))
                     // 同上：说明按钮与卡片下边框之间留出呼吸
                     Spacer(modifier = Modifier.height(6.dp))
                 }
@@ -555,7 +558,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         color = if (s71Enabled) ScColors.Primary else ScColors.TextSub,
                     )
                     ScInfoChip(body = "立体声 → 7.1 上混 → HRTF 双耳化。算法与参数参考开源项目 Surround71，"
-                            + "与上方「经典环绕」互斥（开启任一后另一个自动关闭）。", title = "空间环绕")
+                            + "与上方「经典环绕」互斥（开启任一后另一个自动关闭）。", title = stringResource(R.string.effect_surround))
                 }
             }
         }
@@ -592,7 +595,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     // HRTF 模型：下拉选择（8 个选项，按钮墙太占空间）
                     val hrtfModelNames = listOf(
                         "参数化", "KEMAR", "K-Hannover", "CIPIC",
-                        "ARI", "LISTEN", "参数化+", "SADIE",
+                        "参数化+", "SADIE", "万象HRTF",
                     )
                     var hrtfMenu by remember { mutableStateOf(false) }
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -678,10 +681,10 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         // 关闭=灰；前中置=主色；混入前置=80% 橙（语义上更"重"，与前两者区分）
                         val centerActive = vsCenterMode != 0
                         val centerBg = when {
-                            !surroundActive -> Color(0xFFF2F4F7)
+                            !surroundActive -> ScPalette.SurfaceAlt
                             vsCenterMode == 2 -> ScColors.Warn.copy(alpha = 0.8f)
                             vsCenterMode == 1 -> ScColors.Primary
-                            else -> Color(0xFFF2F4F7)
+                            else -> ScPalette.SurfaceAlt
                         }
                         Box(
                             modifier = Modifier
@@ -1003,7 +1006,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                                             ScInfoChip(body = "逐声道校验：把某一路拉到 +12 dB 或静音，即可确认该声道是否真的在工作。" +
                                                     "LFE 不走双耳渲染，直接混入双耳。\n" +
                                                     "打开「仅解码测试」后链路只剩：解码 → 声道 trim → 双耳渲染，" +
-                                                    "编解码往返、后处理与房间全部旁通。", title = "空间环绕")
+                                                    "编解码往返、后处理与房间全部旁通。", title = stringResource(R.string.effect_surround))
                                         }
                                     }
                     }
@@ -1012,7 +1015,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 ScInfoChip(body = "以下参数对「所有」环绕模式生效，新增模式无需重复实现。" +
-                        "声道 Trim 与声像定位自检同属公共能力（见下方两卡）。", title = "空间环绕")
+                        "声道 Trim 与声像定位自检同属公共能力（见下方两卡）。", title = stringResource(R.string.effect_surround))
                 // 公共接口块没有内层 Column 的底部内边距，这里补一段，避免说明按钮贴住卡片下边框
                 Spacer(modifier = Modifier.height(18.dp))
             }
@@ -1038,7 +1041,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
     ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             ScSlotHeader(
-                title = "3D空间音频",
+                title = stringResource(R.string.effect_spatial3d),
                 checked = spatial3DEnabled,
                 onCheckedChange = { viewModel.setSpatial3DEnabled(it) },
                 switchEnabled = true,
@@ -1137,11 +1140,48 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             "64-tap 最小相位 + 独立 ITD）。与经典环绕 / Ambisonic / 7.1 四选一互斥；" +
                             "关闭时整节点旁路，不影响其他音效。方位盘可拖锚点；固定方位下手绘，" +
                             "旋转/随机模式按速度自动运动。",
-                            title = "3D空间音频",
+                            title = stringResource(R.string.effect_spatial3d),
                         )
                     }
                 }
 }
+        }
+    }
+    // 差分环绕（独立效果器）：右声道 250Hz 分频 + 高频延迟制造左右耳时间差。
+    // 受空间环绕总闸控制；开关独立，可与上方任一解码器/3D 同时生效，不互斥。
+    val diffSurroundEnabled by viewModel.diffSurroundEnabled.collectAsStateWithLifecycle()
+    val diffSurroundDelayMs by viewModel.diffSurroundDelayMs.collectAsStateWithLifecycle()
+    val diffSurroundExpand = rememberExpandedFollowing(true, "diff_surround_card")
+    ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            ScSlotHeader(
+                title = stringResource(R.string.effect_diff_surround),
+                checked = diffSurroundEnabled,
+                onCheckedChange = { viewModel.setDiffSurroundEnabled(!diffSurroundEnabled) },
+                switchEnabled = true,
+                expanded = diffSurroundEnabled && diffSurroundExpand.value,
+                onToggleExpand = {
+                    if (diffSurroundEnabled) diffSurroundExpand.value = !diffSurroundExpand.value
+                },
+            )
+            if (diffSurroundEnabled && diffSurroundExpand.value) {
+                Column(
+                    modifier = Modifier.padding(top = 4.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Slider(
+                        value = diffSurroundDelayMs,
+                        onValueChange = { viewModel.setDiffSurroundDelayMs(it) },
+                        valueRange = 0f..30f,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = "右声道延迟：${"%.1f".format(diffSurroundDelayMs)}ms · 0=原样，越大声像越偏左",
+                        fontSize = 11.sp,
+                        color = ScColors.TextSub,
+                    )
+                }
+            }
         }
     }
 }
@@ -1251,7 +1291,7 @@ private fun Spatial3DStage(
                 val ry = R * 0.16f * (1.0f - kotlin.math.abs(k) * 0.3f)
                 val yy = cy + k * R
                 drawOval(
-                    Color(0xFFE4EBED),
+                    ScPalette.Line,
                     topLeft = Offset(cx - R, yy - ry),
                     size = androidx.compose.ui.geometry.Size(R * 2, ry * 2),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f),
@@ -1261,7 +1301,7 @@ private fun Spatial3DStage(
             for (k in listOf(-0.55f, 0f, 0.55f)) {
                 val rx = R * (0.28f + 0.30f * kotlin.math.abs(k))
                 drawOval(
-                    Color(0xFFE4EBED),
+                    ScPalette.Line,
                     topLeft = Offset(cx - rx, cy - R),
                     size = androidx.compose.ui.geometry.Size(rx * 2, R * 2),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f),
@@ -1425,7 +1465,7 @@ private fun VsChoiceRow(
                     .clip(shape)
                     .background(
                         when {
-                            !enabled -> Color(0xFFF2F4F7)
+                            !enabled -> ScPalette.SurfaceAlt
                             active -> ScColors.Primary
                             else -> Color(0xFFF6F9FC)
                         },
@@ -1479,7 +1519,7 @@ internal fun VsButtonToggle(
             .clip(RoundedCornerShape(10.dp))
             .background(
                 when {
-                    !enabled -> Color(0xFFF2F4F7)
+                    !enabled -> ScPalette.SurfaceAlt
                     checked -> ScColors.Primary
                     else -> Color(0xFFE7ECF2)
                 },

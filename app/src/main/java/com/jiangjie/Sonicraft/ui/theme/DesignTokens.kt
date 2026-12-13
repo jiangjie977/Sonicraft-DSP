@@ -92,3 +92,37 @@ object ScElevation {
 
 /** 星云 AIOS 动效气质：先快后慢（设计稿规范 ⑥）。 */
 val ScMotionEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+
+/**
+ * 扩展调色板：原散落在 8 个 UI 文件里的重复硬编码色（各 >=2 处），
+ * 值严格不变、只统一命名，便于集中调整。**一次性装饰色不走这里**（就近保留并注明用途）。
+ */
+object ScPalette {
+    val SurfaceAlt = Color(0xFFF2F4F7)
+    val Line = Color(0xFFE4EBED)
+    val LineAlt = Color(0xFFDFE5E8)
+    val TextFaint = Color(0xFF8A8A8A)
+    val Gray = Color(0xFFB0B0B0)
+    val Slate = Color(0xFF566276)
+    val SlateBlue = Color(0xFF3B6A8A)
+    val Blue = Color(0xFF42A5F5)
+    val Teal = Color(0xFF26A69A)
+    val Green = Color(0xFF3BA55C)
+    val Amber = Color(0xFFFFC94D)
+    val Gold = Color(0xFFE0A12F)
+    val Brown = Color(0xFF8A6D3B)
+    val Coral = Color(0xFFFF5A4D)
+    val Red = Color(0xFFD9483B)
+    val RedDeep = Color(0xFFC0392B)
+    val RedSoft = Color(0xFFFDECEA)
+    val Violet = Color(0xFF6B4A8A)
+    val Purple = Color(0xFFAB47BC)
+    val Scrim = Color(0x1A000000)
+    val White85 = Color(0xD8FFFFFF)
+}
+
+/** 错误态语义色：Material 默认红与 Material3 error 红，集中在状态标签/错误提示。 */
+object ScStatus {
+    val Error = Color(0xFFB00020)
+    val ErrorStrong = Color(0xFFB3261E)
+}

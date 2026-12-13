@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import android.os.Build
@@ -132,6 +133,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.rememberCoroutineScope
 import android.media.AudioAttributes
 import androidx.compose.ui.platform.LocalContext
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.privilege.BackendKind
 import roro.stellar.StellarHelper
 import kotlinx.coroutines.Dispatchers
@@ -163,6 +165,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
@@ -287,7 +290,7 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
                 enabled = true,
             )
             ScInfoChip(body = "输入电平低于门限时输出平滑静音。注意：流媒体源（抖音等）弱电平人声段常低于门限被切断，" +
-                    "与混响叠加会形成「干声断了尾巴还在」的断裂听感——一般保持禁用，仅在源底噪明显时小幅启用。", title = "混响")
+                    "与混响叠加会形成「干声断了尾巴还在」的断裂听感——一般保持禁用，仅在源底噪明显时小幅启用。", title = stringResource(R.string.effect_reverb))
         }
     }
 }
@@ -715,14 +718,14 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                             val aL = (waveL[i] / peak).coerceIn(-1f, 1f) * amp
                             val aR = (waveR[i] / peak).coerceIn(-1f, 1f) * amp
                             drawLine(
-                                color = Color(0xFF26A69A),
+                                color = ScPalette.Teal,
                                 start = Offset(x, midY),
                                 end = Offset(x, midY - aL),
                                 strokeWidth = 1.dp.toPx(),
                             )
                             if (!isMonoIr) {
                                 drawLine(
-                                    color = Color(0xFF42A5F5),
+                                    color = ScPalette.Blue,
                                     start = Offset(x, midY),
                                     end = Offset(x, midY + aR),
                                     strokeWidth = 1.dp.toPx(),
@@ -765,9 +768,9 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                         if (specN > 0) {
                             val srcRate = analysis.getOrNull(1029)?.toInt() ?: 48000
                             val chColors = listOf(
-                                Color(0xFF26A69A),
-                                Color(0xFF42A5F5),
-                                Color(0xFFAB47BC),
+                                ScPalette.Teal,
+                                ScPalette.Blue,
+                                ScPalette.Purple,
                                 Color(0xFFEF6C00),
                             )
                             val chNames = listOf("L", "R", "CH3", "CH4")
@@ -876,7 +879,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     }
                     ScInfoChip(body = "卷积混响（两阶段分区：head 时域 + tail 频域批处理）。内置 4 预设或加载 WAV/.irs 文件" +
                             "（PCM16/24/32/float，1-4 声道，自动重采样，超 2731ms 尾音截断）。" +
-                            "4 声道 HRTF/交叉 IR 走完整 2×2 交叉卷积（湿声含对侧串扰，空间感成立）。", title = "混响")
+                            "4 声道 HRTF/交叉 IR 走完整 2×2 交叉卷积（湿声含对侧串扰，空间感成立）。", title = stringResource(R.string.effect_reverb))
                 }
             }
         }

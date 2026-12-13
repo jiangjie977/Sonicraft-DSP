@@ -5,7 +5,9 @@
 
 package com.jiangjie.Sonicraft.ui.components
 
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScPalette
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -32,8 +34,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -176,7 +183,19 @@ fun ScKnob(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
-        modifier = modifier,
+        // 无障碍：旋钮是自绘控件，必须显式声明「可调节」语义，否则 TalkBack 只读到一个无名元素。
+        modifier = modifier.semantics {
+            contentDescription = label
+            progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(
+                current = value,
+                range = min..max,
+                steps = if (steps > 0) steps - 1 else 0,
+            )
+            setProgress { target ->
+                onValueChange(target.coerceIn(min, max))
+                true
+            }
+        },
     ) {
         Canvas(
             modifier = Modifier
@@ -442,7 +461,7 @@ fun ScKnob(
                             center = Offset(px, py),
                         )
                         drawCircle(
-                            Color(0xD8FFFFFF), radius = dotR * 0.3f,
+                            ScPalette.White85, radius = dotR * 0.3f,
                             center = Offset(px - dotR * 0.3f, py - dotR * 0.3f),
                         )
                     } else {
@@ -477,7 +496,7 @@ fun ScKnob(
                 )
                 // specular highlight
                 drawCircle(
-                    Color(0xD8FFFFFF), radius = ledR * 0.32f,
+                    ScPalette.White85, radius = ledR * 0.32f,
                     center = Offset(ledCx - ledR * 0.3f, ledCy - ledR * 0.3f),
                 )
             }
@@ -530,10 +549,10 @@ fun ScKnob(
                     TextButton(onClick = {
                         inputText.trim().toFloatOrNull()?.let { changeValue(it.coerceIn(min, max)) }
                         showInput = false
-                    }) { Text("确定") }
+                    }) { Text(stringResource(R.string.common_confirm)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showInput = false }) { Text("取消") }
+                    TextButton(onClick = { showInput = false }) { Text(stringResource(R.string.common_cancel)) }
                 },
             )
         }

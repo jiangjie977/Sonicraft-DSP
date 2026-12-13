@@ -7,6 +7,7 @@ package com.jiangjie.Sonicraft.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScHighlightBorder
 import com.jiangjie.Sonicraft.ui.theme.ScMotionEasing
@@ -144,7 +146,7 @@ fun ScInset(
             .fillMaxWidth()
             .clip(shape)
             .background(ScColors.Inset)
-            .border(1.dp, Color(0xFFDFE5E8), shape),
+            .border(1.dp, ScPalette.LineAlt, shape),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             content()
@@ -228,7 +230,7 @@ fun ScPill(
         ScPillVariant.Neb -> Triple(Color.Transparent, Color.White, ScStarBrush)
         ScPillVariant.Neutral -> Triple(Color(0xFFEAEFF1), ScColors.TextSub, null)
         // 强提示（如「特权框架未安装」，点击可跳下载）——比 Warn 更醒目，但仍是浅底深字，不刺眼
-        ScPillVariant.Danger -> Triple(Color(0xFFFCE7E7), Color(0xFFC0392B), null)
+        ScPillVariant.Danger -> Triple(Color(0xFFFCE7E7), ScPalette.RedDeep, null)
     }
     val shape = RoundedCornerShape(50)
     Row(
@@ -457,10 +459,16 @@ fun ScSwitch(
                 } else {
                     Modifier
                         .background(ScColors.Inset)
-                        .border(1.dp, Color(0xFFDFE5E8), trackShape)
+                        .border(1.dp, ScPalette.LineAlt, trackShape)
                 },
             )
-            .clickable { onCheckedChange() },
+            // 用 toggleable（Role.Switch）而不是裸 clickable：
+            // TalkBack 才能播报「开关，已开启/已关闭」并支持双击切换。
+            .toggleable(
+                value = checked,
+                role = androidx.compose.ui.semantics.Role.Switch,
+                onValueChange = { onCheckedChange() },
+            ),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         Box(

@@ -21,6 +21,7 @@
 
 #include "sonicraft/dsp/hrir_bank.hpp"
 #include "sonicraft/dsp/hrir/hrir_sadie3d.hpp"
+#include "sonicraft/dsp/hrir/hrir_wanxiang.hpp"
 
 namespace sonicraft::dsp::vs {
 
@@ -53,10 +54,11 @@ class MeasuredHrtf {
   /** 0 = 无实测数据；1..5 = 数据集编号（见 HrirBank::ModelName） */
   void SetModel(int model) {
     if (model == model_) return;
-    // 7 = SADIE II D1（全 3D，最小相位 64-tap + 独立 ITD）：不走 HrirBank 表，
+    // 5 = SADIE II D1（全 3D，最小相位 64-tap + 独立 ITD）：不走 HrirBank 表，
     // 由 Configure 直接查 hrir_sadie3d.hpp。
-    sadie_mode_ = (model == 7);
-    model_ = sadie_mode_ ? 7 : (HrirBank::IsValidModel(model) ? model : 0);
+    sadie_mode_ = (model == 5);
+    wx_mode_ = (model == 6);
+    model_ = (sadie_mode_ || wx_mode_) ? model : (HrirBank::IsValidModel(model) ? model : 0);
     Configure(az_deg_, el_deg_);   // 模型变了要重新装载 IR
   }
 
@@ -92,6 +94,23 @@ class MeasuredHrtf {
       sadie_delay_r_ = SADIE3D_ITD_R[sadie_idx_];
       ir_scale_ = 1.0f;
       itd_samples_ = 0.0f;
+      ConfigureElevationCues(0.0f);
+      shadow_active_ = false;
+      ild_trim_ = 1.0f;
+      return;
+    }
+    // 万象 HRTF（model 8）：144 方位（2.5°）+ 两层喇叭（水平 / 上方 35°）。
+    // 方位约定：文件 0°=前、+90°=左；项目右为正 → ai = round((-az % 360)/2.5) % 144。
+    if (wx_mode_) {
+      float azn = std::fmod(-azimuth_deg, 360.0f);
+      if (azn < 0.0f) azn += 360.0f;
+      const int ai = static_cast<int>(std::lround(azn / WX_AZ_STEP)) % WX_AZ_COUNT;
+      const bool upper = elevation_deg > 17.5f;
+      ir_l_ = upper ? WX_L_EL35[ai] : WX_L_EL0[ai];
+      ir_r_ = upper ? WX_R_EL35[ai] : WX_R_EL0[ai];
+      taps_ = WX_TAPS;
+      ir_scale_ = 1.0f;
+      itd_samples_ = 0.0f;       // IR 自带 ITD（峰值差 36 样本）
       ConfigureElevationCues(0.0f);
       shadow_active_ = false;
       ild_trim_ = 1.0f;
@@ -326,6 +345,7 @@ class MeasuredHrtf {
   int density_ = 0;   // 0=8 方位 1=高密度表
 
   bool sadie_mode_ = false;   // 7 = SADIE II D1 全 3D 路径
+  bool wx_mode_ = false;      // 8 = 万象 HRTF（144 方位 × 2 层）
   int sadie_idx_ = 0;
   float sadie_delay_l_ = 0.0f;
   float sadie_delay_r_ = 0.0f;

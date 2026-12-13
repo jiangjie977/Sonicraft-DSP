@@ -163,6 +163,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScPalette
+import com.jiangjie.Sonicraft.ui.theme.ScStatus
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
@@ -375,7 +377,7 @@ internal fun ScScriptEditorPage(
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFFFDECEA).copy(alpha = 0.30f + 0.45f * glow))
+                    .background(ScPalette.RedSoft.copy(alpha = 0.30f + 0.45f * glow))
                     .border(
                         1.dp,
                         ScColors.DangerStrong.copy(alpha = 0.35f + 0.65f * glow),
@@ -388,7 +390,7 @@ internal fun ScScriptEditorPage(
                     text = msg,
                     fontSize = 11.sp,
                     lineHeight = 16.sp,
-                    color = Color(0xFFB3261E),
+                    color = ScStatus.ErrorStrong,
                     modifier = Modifier.weight(1f),
                 )
                 Text(

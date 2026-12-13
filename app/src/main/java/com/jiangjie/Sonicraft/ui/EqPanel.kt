@@ -6,15 +6,19 @@
  */
 package com.jiangjie.Sonicraft.ui
 
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.components.ScKnob
 import com.jiangjie.Sonicraft.ui.components.scNoRippleClick
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScPalette
+import com.jiangjie.Sonicraft.ui.theme.ScStatus
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -174,7 +178,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             Text(
                 text = "＋段",
                 fontSize = 12.sp,
-                color = if (eqMode < 31) Color.Unspecified else Color(0xFFB0B0B0),
+                color = if (eqMode < 31) Color.Unspecified else ScPalette.Gray,
                 modifier = Modifier
                     .clickable(enabled = eqMode < 31) {
                         selectedBand = eqMode  // 新段在尾部（旧段数=新末段 index）
@@ -185,7 +189,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             Text(
                 text = "－段",
                 fontSize = 12.sp,
-                color = if (eqMode > 1) Color.Unspecified else Color(0xFFB0B0B0),
+                color = if (eqMode > 1) Color.Unspecified else ScPalette.Gray,
                 modifier = Modifier
                     .clickable(enabled = eqMode > 1) { viewModel.removeEqBand(selectedBand) }
                     .padding(vertical = 4.dp),
@@ -196,7 +200,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             Icon(
                 imageVector = if (eqLocked) Icons.Filled.Lock else Icons.Filled.LockOpen,
                 contentDescription = if (eqLocked) "手绘已锁" else "锁定手绘",
-                tint = if (eqLocked) Color(0xFFB00020) else Color(0xFF8A8A8A),
+                tint = if (eqLocked) ScStatus.Error else ScPalette.TextFaint,
                 modifier = Modifier
                     .clickable { eqLocked = !eqLocked }
                     .then(
@@ -457,7 +461,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             Text(
                 text = "shelf 类型（LSC/HSC）Q 不生效（RBJ S=1 口径）",
                 fontSize = 11.sp,
-                color = Color(0xFF8A8A8A),
+                color = ScPalette.TextFaint,
             )
         }
         Row {
@@ -546,15 +550,15 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                             else -> v?.toInt()?.let { viewModel.setEqBandCountCustom(it) }
                         }
                         numEditField = null
-                    }) { Text(text = "确定") }
+                    }) { Text(text = stringResource(R.string.common_confirm)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { numEditField = null }) { Text(text = "取消") }
+                    TextButton(onClick = { numEditField = null }) { Text(text = stringResource(R.string.common_cancel)) }
                 },
                 title = { Text(text = title) },
                 text = {
                     Column {
-                        Text(text = "范围：$hint", fontSize = 12.sp, color = Color(0xFF8A8A8A))
+                        Text(text = "范围：$hint", fontSize = 12.sp, color = ScPalette.TextFaint)
                         androidx.compose.material3.OutlinedTextField(
                             value = numEditValue,
                             onValueChange = { numEditValue = it },
@@ -636,7 +640,7 @@ private fun gainToY(g: Float, h: Float): Float = h / 2 - (g / 12f) * (h / 2)
 
 /** 段色板（Pro-Q 式每段一色，8 色循环） */
 private val kBandColors = listOf(
-    Color(0xFF4CAF50), Color(0xFFAB47BC), Color(0xFFFDD835), Color(0xFF42A5F5),
+    Color(0xFF4CAF50), ScPalette.Purple, Color(0xFFFDD835), ScPalette.Blue,
     Color(0xFFFF7043), Color(0xFFEC407A), Color(0xFF26C6DA), Color(0xFF9CCC65),
 )
 
@@ -750,7 +754,7 @@ private fun DrawScope.drawEqEditor(
         if (i == selectedBand) {
             drawLine(col.copy(alpha = 0.45f), Offset(cx, 0f), Offset(cx, h), 2f)
         } else {
-            drawLine(Color(0x1A000000), Offset(cx, 0f), Offset(cx, h), 1f)
+            drawLine(ScPalette.Scrim, Offset(cx, 0f), Offset(cx, h), 1f)
         }
     }
     // ---- 主曲线：精确级联响应（含逐段 Q/类型/级联互作 + pre-gain），对数轴 160 点 ----
@@ -853,7 +857,7 @@ private fun EqResponseChart(
             cornerRadius = CornerRadius(8.dp.toPx()),
         )
         // 水平网格（-span, -span/2, 0, +span/2, +span）
-        val gridColor = Color(0x1A000000)
+        val gridColor = ScPalette.Scrim
         for (i in 0..4) {
             val y = padV + (h - padV * 2) * i / 4f
             drawLine(
@@ -1154,7 +1158,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                 Text(
                     text = it,
                     fontSize = 12.sp,
-                    color = if (autoEqOk == false) Color(0xFFB00020) else ScColors.Primary,
+                    color = if (autoEqOk == false) ScStatus.Error else ScColors.Primary,
                 )
             }
 
@@ -1365,7 +1369,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         )
                     },
                     confirmButton = {
-                        TextButton(onClick = { importError = null }) { Text("知道了") }
+                        TextButton(onClick = { importError = null }) { Text(stringResource(R.string.common_got_it)) }
                     },
                 )
             }
@@ -1381,7 +1385,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         )
                     },
                     confirmButton = {
-                        TextButton(onClick = { zipSummary = null }) { Text("好") }
+                        TextButton(onClick = { zipSummary = null }) { Text(stringResource(R.string.common_ok)) }
                     },
                 )
             }
@@ -1408,7 +1412,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                 Text(
                                     text = it,
                                     fontSize = 11.sp,
-                                    color = Color(0xFFB00020),
+                                    color = ScStatus.Error,
                                     modifier = Modifier.padding(top = 6.dp),
                                 )
                             }
@@ -1423,13 +1427,13 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                             } else {
                                 renameErr = err
                             }
-                        }) { Text("确定") }
+                        }) { Text(stringResource(R.string.common_confirm)) }
                     },
                     dismissButton = {
                         TextButton(onClick = {
                             renameTarget = null
                             renameErr = null
-                        }) { Text("取消") }
+                        }) { Text(stringResource(R.string.common_cancel)) }
                     },
                 )
             }
@@ -1445,10 +1449,10 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                 showAutoEqDialog = false
                                 autoEqFileName = null
                             }
-                        }) { Text(text = "应用") }
+                        }) { Text(text = stringResource(R.string.common_apply)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showAutoEqDialog = false }) { Text(text = "取消") }
+                        TextButton(onClick = { showAutoEqDialog = false }) { Text(text = stringResource(R.string.common_cancel)) }
                     },
                     title = {
                         Text(
@@ -1514,7 +1518,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                 Text(
                                     text = "未识别到 AutoEq 格式 —— 支持 ParametricEQ.txt、GraphicEQ.txt 与结果 CSV",
                                     fontSize = 11.sp,
-                                    color = Color(0xFFB00020),
+                                    color = ScStatus.Error,
                                 )
                             }
                         }

@@ -60,6 +60,9 @@ class AudioChainManager @Inject constructor(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** 回读校验进行中标志：防止重放再次触发校验导致递归。 */
+    @Volatile private var bypassVerifyPending = false
+
     @Volatile
     private var restoring = false
 
@@ -307,6 +310,8 @@ class AudioChainManager @Inject constructor(
             // 增益 / 平衡 / 宽度（含中性值旁路判断，与前台同一套语义）
             runCatching { ParamReplay.applyGainBalanceWidth(engine, prefs) }
                 .onFailure { diag("重放失败 applyGainBalanceWidth: ${it.javaClass.simpleName}: ${it.message}") }
+            runCatching { ParamReplay.applyDifferenceSurround(engine, prefs) }
+                .onFailure { diag("重放失败 applyDifferenceSurround: ${it.javaClass.simpleName}: ${it.message}") }
             // Surround71：旁路 + enabled 参数 + 四参统一走表
             runCatching { ParamReplay.applyS71(engine, prefs) }
                 .onFailure { diag("重放失败 applyS71: ${it.javaClass.simpleName}: ${it.message}") }
@@ -339,6 +344,33 @@ class AudioChainManager @Inject constructor(
             val scriptSrc = prefs.getString("script_effect_source", "") ?: ""
             if (scriptSrc.isNotEmpty()) engine.setScriptSource(scriptSrc)
             engine.setBypass(AudioEngine.SCRIPT_EFFECT_NODE_INDEX, !b("script_effect_enabled", false))
+            // P1-6 补齐：脚本机架 3 lane 的完整状态（此前 headless 只恢复脚本内容，
+            // lane 开关/滑块/toggle/select/list/顺序/并联/wet 全丢 → 引擎重建后机架参数重置）
+            val scriptNode = AudioEngine.SCRIPT_EFFECT_NODE_INDEX
+            fun sk(base: String) = base
+            for (lane in 0 until 3) {
+                fun lk(base: String) = if (lane == 0) base else "${base}_$lane"
+                val base = lane * 64
+                runCatching {
+                    for (i in 0 until 8) {
+                        engine.setParam(scriptNode, base + i, prefs.getFloat(lk("script_slider_$i"), 0.5f))
+                        engine.setParam(scriptNode, base + 8 + i, prefs.getFloat(lk("script_toggle_$i"), 0f))
+                        engine.setParam(scriptNode, base + 16 + i, prefs.getInt(lk("script_select_$i"), 0).toFloat())
+                        engine.setParam(scriptNode, base + 32 + i, prefs.getInt(lk("script_list_$i"), 0).toFloat())
+                    }
+                }.onFailure { diag("重放失败 script lane$lane params: ${it.javaClass.simpleName}: ${it.message}") }
+                runCatching { engine.setScriptLaneEnabled(lane, prefs.getBoolean("script_lane_on_$lane", true)) }
+                    .onFailure { diag("重放失败 script lane$lane on: ${it.message}") }
+                runCatching { engine.setScriptLaneParallel(lane, prefs.getBoolean("script_lane_parallel_$lane", false)) }
+                    .onFailure { diag("重放失败 script lane$lane parallel: ${it.message}") }
+                runCatching { engine.setScriptLaneWet(lane, prefs.getFloat("script_lane_wet_$lane", 1f / 3f)) }
+                    .onFailure { diag("重放失败 script lane$lane wet: ${it.message}") }
+            }
+            runCatching {
+                val order = (prefs.getString("script_lane_order", "0,1,2") ?: "0,1,2")
+                    .split(",").mapNotNull { it.trim().toIntOrNull() }
+                if (order.size == 3) engine.setScriptLaneOrder(order[0], order[1], order[2])
+            }.onFailure { diag("重放失败 script lane order: ${it.message}") }
             // 单段压缩器（六参 + 侧链/混合/检测/前瞻/过采样）
             runCatching { ParamReplay.applyCompressor(engine, prefs) }
                 .onFailure { diag("重放失败 applyCompressor: ${it.javaClass.simpleName}: ${it.message}") }
@@ -354,5 +386,39 @@ class AudioChainManager @Inject constructor(
             runCatching { ParamReplay.applyMultiband(engine, prefs) }
                 .onFailure { diag("重放失败 applyMultiband: ${it.javaClass.simpleName}: ${it.message}") }
         }.onFailure { diag("参数重放部分失败: ${it.javaClass.simpleName}: ${it.message}") }
+
+        // 兜底：headless 建链后同样存在「graph 刚建 / 命令尚未被实时线程消费」的时序，
+        // 延迟回读 verifyBypass() 与下发期望比对；不一致才重放一次并二次校验。
+        // 与前台 applyEqSettings 同口径（ARCHITECTURE §2.1 规则 4）。
+        if (!bypassVerifyPending) {
+            bypassVerifyPending = true
+            scope.launch {
+                // 等首个有输入的块（最多 15s）再校验：空载时命令不被消费，读回无意义。
+                var waited = 0
+                while (waited < 15_000) {
+                    val lvl = runCatching { engine.stats.value.inputLevel }.getOrDefault(0f)
+                    if (lvl >= 0.001f) break
+                    kotlinx.coroutines.delay(500)
+                    waited += 500
+                }
+                if (waited >= 15_000) {
+                    diag("bypass 校验放弃（headless 15s 无输入）")
+                    bypassVerifyPending = false
+                    return@launch
+                }
+                kotlinx.coroutines.delay(400)
+                val d1 = runCatching { engine.verifyBypass() }.getOrElse { emptyList() }
+                if (d1.isEmpty()) {
+                    diag("bypass 校验通过（headless，期望 ${engine.bypassExpectationCount()} 项）")
+                } else {
+                    diag("bypass 校验不一致 ${d1.size}/${engine.bypassExpectationCount()} 项 → 重放：${d1.take(6)}")
+                    replaySettings()
+                    kotlinx.coroutines.delay(400)
+                    val d2 = runCatching { engine.verifyBypass() }.getOrElse { emptyList() }
+                    diag("bypass 二次校验：仍不一致 ${d2.size} 项 ${d2.take(6)}")
+                }
+                bypassVerifyPending = false
+            }
+        }
     }
 }

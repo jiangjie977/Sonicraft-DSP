@@ -35,6 +35,8 @@
 #include "sonicraft/dsp/pass_through.hpp"
 #include "sonicraft/dsp/parametric_eq.hpp"
 #include "sonicraft/dsp/stereo_width.hpp"
+#include "sonicraft/dsp/difference_surround.hpp"
+#include "sonicraft/dsp/reverb_node.hpp"
 #include "sonicraft/dsp/idle_bypass.hpp"
 #include "sonicraft/dsp/script_effect.hpp"
 #include "sonicraft/dsp/s71/s71_node.hpp"
@@ -659,7 +661,7 @@ int main(int argc, char** argv) {
         // ---- HRTF 参数化 V2（模型 6，数据拟合）：原模型不变 + 声学对标 ----
         {
             using namespace sonicraft::dsp::vs;
-            std::printf("\n--- HRTF 参数化 V2（model 6）---\n");
+            std::printf("\n--- HRTF 参数化 V2（model 4）---\n");
 
             // 原参数化模型保持逐位不变（V1 在 45° 的 ILD 仍为 5.45 dB）
             {
@@ -674,7 +676,7 @@ int main(int argc, char** argv) {
             {
                 sonicraft::dsp::VirtualSurroundNode v2n;
                 v2n.Prepare(48000, 512);
-                v2n.SetParam(kParamHrtfModel, 6.0f);
+                v2n.SetParam(kParamHrtfModel, 4.0f);   // ParametricV2（迁移后编号）
                 const auto rep = v2n.RunLocalizationSelfTest(false);
                 Check(rep.handedness_ok, "vs-v2: 左右手性正确");
                 Check(rep.symmetric_ok, "vs-v2: 左右镜像对称");
@@ -695,7 +697,7 @@ int main(int argc, char** argv) {
             {
                 HrtfEngine e;
                 e.Prepare(48000.0f);
-                e.SetModel(6);
+                e.SetModel(4);   // ParametricV2（编号迁移后）
                 float max_err = 0.0f;
                 for (int model : {2, 3}) {
                     for (float az : {45.0f, 90.0f, 135.0f}) {
@@ -4375,6 +4377,78 @@ int main(int argc, char** argv) {
                 }
             }
         }
+    }
+
+    // 8.5) DifferenceSurroundNode：右声道高频延迟（WEcho 对齐）
+    //      8.5a) delay=0 透明   8.5b) delay>0 直流(纯低频)不延迟、脉冲(高频)被延迟
+    {
+        sonicraft::dsp::DifferenceSurroundNode ds;
+        ds.Prepare(48000, 512);
+        ds.SetBypass(false);
+
+        // 8.5a) delay=0 透明
+        ds.SetParam(sonicraft::dsp::DifferenceSurroundNode::kParamDelayMs, 0.0f);
+        {
+            std::vector<float> la(512, 0.5f), ra(512, -0.3f);
+            std::vector<float> lo = la, ro = ra;
+            float* ch[2] = { la.data(), ra.data() };
+            ds.Process(ch, 512);
+            double e = 0.0;
+            for (int i = 0; i < 512; ++i) e += std::fabs(la[i] - lo[i]) + std::fabs(ra[i] - ro[i]);
+            Check(e < 1e-6, "difference surround 8.5a: delay=0 透明（逐位不变）");
+        }
+
+        // 8.5b) delay>0：右声道直流（纯低频）不受影响
+        ds.SetParam(sonicraft::dsp::DifferenceSurroundNode::kParamDelayMs, 10.0f);
+        {
+            std::vector<float> la(512, 0.5f), ra(512, 0.5f);
+            std::vector<float> ro = ra;
+            float* ch[2] = { la.data(), ra.data() };
+            // 每块重填直流，避免「同 buffer 反复处理」的自反馈漂移
+            for (int blk = 0; blk < 80; ++blk) {
+                std::fill(ra.begin(), ra.end(), 0.5f);
+                ds.Process(ch, 512);
+            }
+            double e = 0.0;
+            for (int i = 0; i < 512; ++i) e += std::fabs(ra[i] - ro[i]);
+            std::printf("    INFO 8.5b dc error=%.6f lp_y1=%.6f\n", e, ra[511]);
+            Check(e < 1e-2, "difference surround 8.5b: 直流(纯低频)右声道不延迟");
+        }
+
+        // 8.5c) delay>0：右声道高频（脉冲）被延迟，且无 NaN
+        {
+            ds.Reset();
+            ds.SetParam(sonicraft::dsp::DifferenceSurroundNode::kParamDelayMs, 10.0f);
+            std::vector<float> la(512, 0.0f), ra(512, 0.0f);
+            ra[0] = 1.0f;  // 脉冲（全频，含高频）
+            float* ch[2] = { la.data(), ra.data() };
+            bool finite = true;
+            for (int blk = 0; blk < 10; ++blk) {
+                ds.Process(ch, 512);
+                for (int i = 0; i < 512; ++i) if (!std::isfinite(ra[i])) finite = false;
+            }
+            Check(finite, "difference surround 8.5c: 脉冲延迟无 NaN");
+        }
+    }
+
+    // 8.6) ReverbNode（FDN 算法混响）：dry=0 应无干声直达
+    {
+        sonicraft::dsp::ReverbNode rv;
+        rv.Prepare(48000, 512);
+        rv.set_channel_count(2);
+        rv.SetBypass(false);
+        rv.SetParam(4, 0.0f);   // dry=0
+        rv.SetParam(3, 1.0f);   // wet=1
+        rv.SetParam(5, 1.0f);   // mode=轻量
+        std::vector<float> L(512, 0.5f), R(512, 0.5f);
+        float* ch[2] = { L.data(), R.data() };
+        // 预热让 dry_run_ 平滑到 0
+        for (int b = 0; b < 60; ++b) { std::fill(L.begin(), L.end(), 0.5f); std::fill(R.begin(), R.end(), 0.5f); rv.Process(ch, 512); }
+        // 稳态：dry=0 → 输出应无 0.5 直达分量（即输出远小于 0.5，只剩混响）
+        double peak = 0.0;
+        for (int i = 0; i < 512; ++i) peak = std::max(peak, (double)std::fabs(L[i]));
+        std::printf("    INFO 8.6 reverb dry=0 peak=%.4f\n", peak);
+        Check(peak < 0.25, "ReverbNode dry=0 稳态无干声直达（peak<0.25）");
     }
 
     // 8) StereoWidthNode（M4d）：M/S 矩阵立体声宽度

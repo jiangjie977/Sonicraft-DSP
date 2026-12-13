@@ -163,6 +163,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScPalette
+import com.jiangjie.Sonicraft.ui.theme.ScStatus
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
@@ -814,7 +816,7 @@ internal fun ScRackBody(
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                                 color = when {
-                                    slotErr.isNotEmpty() -> Color(0xFFB3261E)
+                                    slotErr.isNotEmpty() -> ScStatus.ErrorStrong
                                     lane == i -> ScColors.Primary
                                     else -> ScColors.TextMain
                                 },
@@ -827,7 +829,7 @@ internal fun ScRackBody(
                                             // 脚本编译失败：红色呼吸
                                             slotErr.isNotEmpty() -> Modifier
                                                 .background(
-                                                    Color(0xFFFDECEA)
+                                                    ScPalette.RedSoft
                                                         .copy(alpha = 0.28f + 0.42f * slotGlow),
                                                 )
                                                 .border(

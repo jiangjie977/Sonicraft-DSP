@@ -22,6 +22,7 @@
 #include "sonicraft/dsp/multiband.hpp"
 #include "sonicraft/dsp/reverb_node.hpp"
 #include "sonicraft/dsp/limiter.hpp"
+#include "sonicraft/dsp/difference_surround.hpp"
 #include "sonicraft/dsp/pass_through.hpp"
 #include "sonicraft/dsp/parametric_eq.hpp"
 #include "sonicraft/dsp/stereo_width.hpp"
@@ -79,8 +80,9 @@ constexpr int kNodeS71         = 15;
 // 3D 空间音频（SADIE II 真人 HRTF，独立节点）：插在 S71 之后、Limiter 之前，
 // 保证 Limiter 仍是绝对末级。
 constexpr int kNodeSpatial3D   = 16;
-constexpr int kNodeLimiter     = 17;
-constexpr int kNodeCount       = 17;
+constexpr int kNodeDifferenceSurround = 17;
+constexpr int kNodeLimiter     = 18;
+constexpr int kNodeCount       = 18;
 
 /**
  * 索引脱节标志。由 AddNodeAt 置位，装配末尾汇总写诊断文件。
@@ -217,6 +219,12 @@ NativeAudioEngine::NativeAudioEngine(int sample_rate, int channels, int max_fram
   auto spatial3d = std::make_unique<dsp::Spatial3DNode>();
   spatial3d->SetBypass(true);
   AddNodeAt(*graph_, std::move(spatial3d), kNodeSpatial3D);
+
+  // 差分环绕（独立效果器）：2ch→2ch 声场展开，插在 Limiter 前、保持 Limiter 末级。
+  auto diffSurround = std::make_unique<dsp::DifferenceSurroundNode>();
+  diffSurround->set_channel_count(channels);
+  diffSurround->SetBypass(true);
+  AddNodeAt(*graph_, std::move(diffSurround), kNodeDifferenceSurround);
 
   auto limiter = std::make_unique<dsp::LimiterNode>();
   limiter->set_channel_count(channels);
@@ -434,6 +442,18 @@ void NativeAudioEngine::SetTestTone(bool enabled) {
   test_tone_.store(enabled, std::memory_order_relaxed);
 }
 
+void NativeAudioEngine::ReportParamDrop(int node_index, int param_id, bool is_bypass) {
+  const size_t n = param_drops_.fetch_add(1, std::memory_order_relaxed) + 1;
+  // 限流：首次 + 每 100 次各写一行，避免异常路径刷盘
+  if (n != 1 && n % 100 != 0) return;
+  if (diag_dir_.empty()) return;
+  FILE* f = std::fopen((diag_dir_ + "/autostart_diag.txt").c_str(), "a");
+  if (f == nullptr) return;
+  std::fprintf(f, "param queue FULL: dropped total=%zu last=(node=%d id=%d bypass=%d)\n",
+               n, node_index, param_id, is_bypass ? 1 : 0);
+  std::fclose(f);
+}
+
 void NativeAudioEngine::SetParam(int node_index, int param_id, float value) {
   if (graph_ != nullptr) {
     dsp::ParamCommand cmd{};
@@ -441,8 +461,14 @@ void NativeAudioEngine::SetParam(int node_index, int param_id, float value) {
     cmd.param_id = param_id;
     cmd.value = value;
     cmd.is_bypass = false;
-    graph_->PushCommand(cmd);
+    if (!graph_->PushCommand(cmd)) ReportParamDrop(node_index, param_id, false);
   }
+}
+
+bool NativeAudioEngine::IsNodeBypassed(int node_index) const {
+  if (graph_ == nullptr) return true;
+  dsp::DspNode* node = graph_->node_at(node_index);
+  return node == nullptr || node->Bypassed();
 }
 
 void NativeAudioEngine::SetBypass(int node_index, bool bypass) {
@@ -451,7 +477,7 @@ void NativeAudioEngine::SetBypass(int node_index, bool bypass) {
     cmd.node_index = node_index;
     cmd.is_bypass = true;
     cmd.value = bypass ? 1.0f : 0.0f;
-    graph_->PushCommand(cmd);
+    if (!graph_->PushCommand(cmd)) ReportParamDrop(node_index, -1, true);
   }
 }
 

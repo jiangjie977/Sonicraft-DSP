@@ -52,6 +52,7 @@ class DefaultAudioEngine @Inject constructor() : AudioEngine {
 
     private var graph: DspGraphHandle? = null
     private var nativeEngine: NativeAudioEngine? = null
+
     private var captureSource: CaptureRelaySource? = null
 
     /** P1：Loopback 输入源（特权侧 AudioPolicy/LOOP_BACK），与 captureSource 互斥 */
@@ -84,7 +85,6 @@ class DefaultAudioEngine @Inject constructor() : AudioEngine {
     private var rebuildFailStreak: Long = 0L
 
     /** EQ 参数诊断采样计数（：每 20 条落盘 1 条，避免拖滑条主线程频密 IO） */
-    private val eqDiagCount = java.util.concurrent.atomic.AtomicLong(0L)
 
     @Volatile
     override var currentMode: EngineMode? = null
@@ -387,19 +387,8 @@ class DefaultAudioEngine @Inject constructor() : AudioEngine {
     }
 
     override fun setParam(nodeIndex: Int, paramId: Int, value: Float) {
-        // 诊断：EQ 参数下发链路取证。调用方是 Compose 滑块回调（主线程），逐条
-        // appendText 等于帧率级主线程磁盘 IO（架构评估 ）——降为每 20 条采样
-        // 1 条（首条必写），链路连通性证据保留、拖动路径零阻塞。
-        if (nodeIndex == com.jiangjie.Sonicraft.core.engine.AudioEngine.EQ_NODE_INDEX) {
-            val n = eqDiagCount.incrementAndGet()
-            if (n == 1L || n % 20L == 0L) {
-                runCatching {
-                    java.io.File(DiagDirs.crashDir, "eq_diag.txt").appendText(
-                        "ts=${System.currentTimeMillis()} setParam(#$n) id=$paramId v=$value ne=${nativeEngine != null}\n",
-                    )
-                }
-            }
-        }
+        // FDN/混响参数下发取证：ne=false 说明 nativeEngine 为 null（引擎未就绪），
+        // setParam 被静默丢弃 → 参数不生效（干声拉 0 依旧）。
         withNative { it.setParam(nodeIndex, paramId, value) }
     }
 
@@ -412,14 +401,24 @@ class DefaultAudioEngine @Inject constructor() : AudioEngine {
     override fun vsSelfTest(): String =
         withNative { it.runVsSelfTest() } ?: "engine not ready"
 
-    override fun setBypass(nodeIndex: Int, bypass: Boolean) {
-        if (nodeIndex == com.jiangjie.Sonicraft.core.engine.AudioEngine.EQ_NODE_INDEX) {
-            runCatching {
-                java.io.File(DiagDirs.crashDir, "eq_diag.txt").appendText(
-                    "ts=${System.currentTimeMillis()} setBypass=$bypass ne=${nativeEngine != null}\n",
-                )
-            }
+    override fun nodeBypassed(nodeIndex: Int): Boolean = withNative { it.isNodeBypassed(nodeIndex) } ?: true
+
+    /** 最后一次下发的期望 bypass（nodeIndex → 期望）。覆盖全部 setBypass 调用点，无需改调用方。 */
+    private val expectedBypass = java.util.concurrent.ConcurrentHashMap<Int, Boolean>()
+
+    override fun verifyBypass(): List<String> {
+        val out = mutableListOf<String>()
+        expectedBypass.forEach { (node, exp) ->
+            val act = withNative { it.isNodeBypassed(node) } ?: true
+            if (act != exp) out += "node=$node expected=$exp actual=$act"
         }
+        return out
+    }
+
+    override fun bypassExpectationCount(): Int = expectedBypass.size
+
+    override fun setBypass(nodeIndex: Int, bypass: Boolean) {
+        expectedBypass[nodeIndex] = bypass
         withNative { it.setBypass(nodeIndex, bypass) }
     }
 

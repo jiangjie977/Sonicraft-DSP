@@ -28,12 +28,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.MainViewModel
 import com.jiangjie.Sonicraft.ui.components.ScCard
 import com.jiangjie.Sonicraft.ui.theme.ScColors
@@ -206,7 +208,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = { doc = null }) { Text("关闭") }
+                TextButton(onClick = { doc = null }) { Text(stringResource(R.string.common_close)) }
             },
         )
     }
@@ -230,7 +232,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                 }) { Text("清除") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("取消") }
+                TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
@@ -256,7 +258,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                 }) { Text("确认撤回") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmRevoke = false }) { Text("取消") }
+                TextButton(onClick = { confirmRevoke = false }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }

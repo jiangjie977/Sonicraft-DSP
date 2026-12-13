@@ -300,6 +300,13 @@ Java_com_jiangjie_Sonicraft_core_dsp_NativeAudioEngine_nativeSetParam(
                                           static_cast<float>(value));
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_jiangjie_Sonicraft_core_dsp_NativeAudioEngine_nativeIsNodeBypassed(
+    JNIEnv* /*env*/, jclass /*clazz*/, jlong handle, jint node_index) {
+  auto* engine = reinterpret_cast<sonicraft::engine::NativeAudioEngine*>(handle);
+  return engine != nullptr && engine->IsNodeBypassed(static_cast<int>(node_index)) ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL
 Java_com_jiangjie_Sonicraft_core_dsp_NativeAudioEngine_nativeSetBypass(
     JNIEnv* /*env*/, jclass /*clazz*/, jlong handle, jint node_index, jboolean bypass) {

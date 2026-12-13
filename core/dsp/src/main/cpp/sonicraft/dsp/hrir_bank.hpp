@@ -4,7 +4,7 @@
  *
  * 实测 HRIR 数据集访问层。
  *
- * 五套公开学术数据集（KEMAR / KEMAR-Hannover / CIPIC / ARI / LISTEN），
+ * 四套公开学术数据集（KEMAR / KEMAR-Hannover / CIPIC / SADIE / 万象），
  * 每套 8 个水平方位（0/45/…/315°）× 左右耳 × 557 tap @48 kHz。
  *
  * 用途：耳机虚拟环绕的卷积核。模型编号与 UI 一一对应：
@@ -12,21 +12,17 @@
  *   1 = KEMAR（MIT）
  *   2 = KEMAR-Hannover
  *   3 = CIPIC
- *   4 = ARI
- *   5 = LISTEN
  */
 #pragma once
 
 #include <cmath>
 
-#include "sonicraft/dsp/hrir/hrir_ari.hpp"
 #include "sonicraft/dsp/hrir/hrir_cipic.hpp"
 #include "sonicraft/dsp/hrir/hrir_cipic_elev.hpp"
 #include "sonicraft/dsp/hrir/hrir_cipic_hd.hpp"
 #include "sonicraft/dsp/hrir/hrir_kemar_hd.hpp"
 #include "sonicraft/dsp/hrir/hrir_kemar.hpp"
 #include "sonicraft/dsp/hrir/hrir_kemar_hannover.hpp"
-#include "sonicraft/dsp/hrir/hrir_listen.hpp"
 
 namespace sonicraft::dsp::vs {
 
@@ -41,7 +37,7 @@ struct HrirPair {
 /**
  * 高密度方位表（density=1 用）。与旧 8 方位表并存：
  * - az 是真实角度数组（非等距），l/r 是每方位左右耳 IR 指针表；
- * - 无高密度数据的模型（KEMAR-Hannover / ARI / LISTEN 暂未生成）返回 nullptr，
+ * - 无高密度数据的模型（KEMAR-Hannover / CIPIC 以外）返回 nullptr，
  *   调用方回退到 8 方位表。
  */
 struct HdTable {
@@ -54,7 +50,7 @@ struct HdTable {
 
 class HrirBank {
  public:
-  static constexpr int kModelCount = 6;         // 0 参数化 + 5 实测
+  static constexpr int kModelCount = 4;         // 0 参数化 + 3 实测
   static constexpr int kAzimuthCount = 8;
   static constexpr int kMaxTaps = 557;
   static constexpr float kAzimuthDeg[kAzimuthCount] = {
@@ -67,8 +63,6 @@ class HrirBank {
       case 1: return "KEMAR";
       case 2: return "KEMAR-Hannover";
       case 3: return "CIPIC";
-      case 4: return "ARI";
-      case 5: return "LISTEN";
       default: return "Parametric";
     }
   }
@@ -80,8 +74,6 @@ class HrirBank {
       case 1: return KEMAR_AZ_0_N;
       case 2: return KEMAR_HANNOVER_AZ_0_N;
       case 3: return CIPIC_AZ_0_N;
-      case 4: return ARI_AZ_0_N;
-      case 5: return LISTEN_AZ_0_N;
       default: return 0;
     }
   }
@@ -178,24 +170,6 @@ class HrirBank {
                     CIPIC_AZ_225_L, CIPIC_AZ_225_R, CIPIC_AZ_225_N,
                     CIPIC_AZ_270_L, CIPIC_AZ_270_R, CIPIC_AZ_270_N,
                     CIPIC_AZ_315_L, CIPIC_AZ_315_R, CIPIC_AZ_315_N>(idx);
-      case 4:
-        return Pick<ARI_AZ_0_L, ARI_AZ_0_R, ARI_AZ_0_N,
-                    ARI_AZ_45_L, ARI_AZ_45_R, ARI_AZ_45_N,
-                    ARI_AZ_90_L, ARI_AZ_90_R, ARI_AZ_90_N,
-                    ARI_AZ_135_L, ARI_AZ_135_R, ARI_AZ_135_N,
-                    ARI_AZ_180_L, ARI_AZ_180_R, ARI_AZ_180_N,
-                    ARI_AZ_225_L, ARI_AZ_225_R, ARI_AZ_225_N,
-                    ARI_AZ_270_L, ARI_AZ_270_R, ARI_AZ_270_N,
-                    ARI_AZ_315_L, ARI_AZ_315_R, ARI_AZ_315_N>(idx);
-      case 5:
-        return Pick<LISTEN_AZ_0_L, LISTEN_AZ_0_R, LISTEN_AZ_0_N,
-                    LISTEN_AZ_45_L, LISTEN_AZ_45_R, LISTEN_AZ_45_N,
-                    LISTEN_AZ_90_L, LISTEN_AZ_90_R, LISTEN_AZ_90_N,
-                    LISTEN_AZ_135_L, LISTEN_AZ_135_R, LISTEN_AZ_135_N,
-                    LISTEN_AZ_180_L, LISTEN_AZ_180_R, LISTEN_AZ_180_N,
-                    LISTEN_AZ_225_L, LISTEN_AZ_225_R, LISTEN_AZ_225_N,
-                    LISTEN_AZ_270_L, LISTEN_AZ_270_R, LISTEN_AZ_270_N,
-                    LISTEN_AZ_315_L, LISTEN_AZ_315_R, LISTEN_AZ_315_N>(idx);
       default:
         return {};
     }

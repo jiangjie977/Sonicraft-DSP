@@ -25,8 +25,8 @@ android {
         // 35 → 36（Android 16）。国内商店与 Play 均按年度要求跟进最新 targetSdk；
         // compileSdk 早已是 36，升 target 只是启用 A16 的 targetSdk 门控行为。
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.6.0"
+        versionCode = 14
+        versionName = "0.6.1"
     }
 
     buildFeatures {
@@ -85,7 +85,9 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
     implementation(libs.compose.material3)
+    implementation(libs.profileinstaller)
     implementation(libs.compose.icons.extended)
     implementation(libs.kotlinx.coroutines.android)
 

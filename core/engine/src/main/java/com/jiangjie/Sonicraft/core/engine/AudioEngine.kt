@@ -65,7 +65,14 @@ interface AudioEngine {
     fun setParam(nodeIndex: Int, paramId: Int, value: Float) {}
 
     /** 运行时切换节点旁路（A/B 标尺）。默认空实现。 */
-    fun setBypass(nodeIndex: Int, bypass: Boolean) {}
+    fun setBypass(nodeIndex: Int, bypass: Boolean)
+    fun nodeBypassed(nodeIndex: Int): Boolean { return false }
+
+    /** 回读校验：返回「下发期望值 ≠ 节点实际 bypass」的条目，空表示一致。 */
+    fun verifyBypass(): List<String> = emptyList()
+
+    /** 已记录的 bypass 期望项数（用于日志判断校验是否真的覆盖到）。 */
+    fun bypassExpectationCount(): Int = 0
 
     /** 空间环绕声像定位自检（非实时；返回多行文本报告）。默认空实现。 */
     fun vsSelfTest(): String = ""
@@ -235,7 +242,8 @@ interface AudioEngine {
     const val SPATIAL3D_NODE_INDEX = 16
 
     /** 3D 空间音频插入后本索引由 16 → 17（跨语言契约，必须与 C++ kNodeLimiter 一致） */
-    const val LIMITER_NODE_INDEX = 17
+    const val DIFFERENCE_SURROUND_NODE_INDEX = 17
+    const val LIMITER_NODE_INDEX = 18
 
         // ---- 虚拟环绕参数 id（与 native `vs::Param` 一一对应，跨语言契约）----
         const val VS_PARAM_ENABLED = 0
@@ -399,6 +407,9 @@ interface AudioEngine {
 
         /** StereoWidthNode 参数 id（与 native StereoWidthNode 常量对齐）。 */
         const val STEREO_WIDTH_PARAM_WIDTH = 0
+
+        // 差分环绕（Difference Surround，对齐 WEcho）：右声道高频延迟制造 ITD
+        const val DIFFERENCE_SURROUND_PARAM_DELAY_MS = 0 // 右声道高频延迟 0~30ms
 
         /** ConvolverNode 参数 id（与 native ConvolverNode 常量对齐）。 */
         const val CONVOLVER_PARAM_PRESET = 0

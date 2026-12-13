@@ -1,4 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Sonicraft</string>
+
+    <!-- 通用操作 -->
+    <string name="common_cancel">取消</string>
+    <string name="common_confirm">确定</string>
+    <string name="common_close">关闭</string>
+    <string name="common_off">关</string>
+    <string name="common_on">开</string>
+    <string name="common_ok">好</string>
+    <string name="common_got_it">知道了</string>
+    <string name="common_delete">删除</string>
+    <string name="common_apply">应用</string>
+    <string name="common_save">保存</string>
+    <string name="common_search">查找</string>
+
+    <!-- 效果器名称（音效库卡片 / 详情页标题共用） -->
+    <string name="effect_eq">均衡器</string>
+    <string name="effect_reverb">混响</string>
+    <string name="effect_lowfreq">低频管家</string>
+    <string name="effect_surround">空间环绕</string>
+    <string name="effect_compressor">压限器</string>
+    <string name="effect_limiter">限幅器</string>
+    <string name="effect_width">立体声宽度</string>
+    <string name="effect_rack">机架</string>
+    <string name="effect_diff_surround">差分环绕</string>
+    <string name="effect_spatial3d">3D空间音频</string>
+
+    <!-- 参数标签 -->
+    <string name="label_gain">增益</string>
+    <string name="label_dry">干声</string>
+
+    <!-- 状态提示 -->
+    <string name="hint_bypassed">当前旁路——参数可预调，开启后生效。</string>
+
+    <!-- 无障碍描述 -->
+    <string name="cd_knob">旋钮</string>
+    <string name="cd_effect_switch">效果器开关</string>
+    <string name="cd_expand">展开或收起</string>
 </resources>

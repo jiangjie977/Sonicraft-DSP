@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import android.os.Build
@@ -132,6 +133,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.rememberCoroutineScope
 import android.media.AudioAttributes
 import androidx.compose.ui.platform.LocalContext
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.privilege.BackendKind
 import roro.stellar.StellarHelper
 import kotlinx.coroutines.Dispatchers
@@ -265,7 +267,7 @@ internal fun ScEqDetailContent(viewModel: MainViewModel) {
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                 // 与其他详情页共用同一个卡头组件 —— 标题/开关/箭头的位置与尺寸必然一致
                 ScSlotHeader(
-                    title = "均衡器",
+                    title = stringResource(R.string.effect_eq),
                     checked = eqGate,
                     onCheckedChange = { viewModel.setEqEnabled(!eqEnabled) },
                     switchEnabled = eqSectionEnabled,

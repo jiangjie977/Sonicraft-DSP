@@ -201,6 +201,19 @@ object ParamReplay {
         )
     }
 
+    /** 差分环绕：旁路 + mix + decorr。 */
+    fun applyDifferenceSurround(engine: AudioEngine, prefs: SharedPreferences) {
+        engine.setParam(
+            AudioEngine.DIFFERENCE_SURROUND_NODE_INDEX,
+            AudioEngine.DIFFERENCE_SURROUND_PARAM_DELAY_MS,
+            prefs.getFloat("diff_surround_delay_ms", 0f),
+        )
+        engine.setBypass(
+            AudioEngine.DIFFERENCE_SURROUND_NODE_INDEX,
+            !prefs.getBoolean("diff_surround_enabled", false),
+        )
+    }
+
     // ================= 第二批：压限器（单段压缩） =================
 
     private val COMPRESSOR_PARAMS = listOf(
@@ -256,12 +269,35 @@ object ParamReplay {
     )
 
     private val FDN_PARAMS = listOf(
-        P(AudioEngine.REVERB_PARAM_ROOM_SIZE, "fdn_room_size", 0.5f, AudioEngine.ALGORITHMIC_REVERB_NODE_INDEX),
-        P(AudioEngine.REVERB_PARAM_HUMIDITY, "fdn_humidity", 0.5f, AudioEngine.ALGORITHMIC_REVERB_NODE_INDEX),
-        P(AudioEngine.REVERB_PARAM_STEREO_WIDTH, "fdn_stereo_width", 1f, AudioEngine.ALGORITHMIC_REVERB_NODE_INDEX),
+        P(AudioEngine.REVERB_PARAM_ROOM_SIZE, "fdn_room_size", 0.87f, AudioEngine.ALGORITHMIC_REVERB_NODE_INDEX),
+        P(AudioEngine.REVERB_PARAM_HUMIDITY, "fdn_humidity", 0.05f, AudioEngine.ALGORITHMIC_REVERB_NODE_INDEX),
+        P(AudioEngine.REVERB_PARAM_STEREO_WIDTH, "fdn_stereo_width", 0.5f, AudioEngine.ALGORITHMIC_REVERB_NODE_INDEX),
         P(AudioEngine.REVERB_PARAM_WET, "fdn_wet", 0.3f, AudioEngine.ALGORITHMIC_REVERB_NODE_INDEX),
         P(AudioEngine.REVERB_PARAM_DRY, "fdn_dry", 1f, AudioEngine.ALGORITHMIC_REVERB_NODE_INDEX),
     )
+
+    /** 测试用：卷积 / FDN 出厂默认值表（不改变运行期逻辑，仅供单测断言）。 */
+    internal fun convolverDefaultsForTest(): Map<String, Float> =
+        CONVOLVER_PARAMS.associate { it.key to it.def }
+
+    internal fun fdnDefaultsForTest(): Map<String, Float> =
+        FDN_PARAMS.associate { it.key to it.def }
+
+    /** 测试用：所有 float 表的 (prefs key → 出厂默认值)，用于与 StateFlow 初值比对。 */
+    internal fun allFloatDefaultsForTest(): Map<String, Float> {
+        val tables = listOf(
+            VS_FLOATS, LIMITER_FLOATS, COMPRESSOR_PARAMS, CONVOLVER_PARAMS,
+            FDN_PARAMS, DYNAMIC_BASS_PARAMS, BASS_ENHANCE_PARAMS, VIRTUAL_BASS_PARAMS,
+        )
+        val out = LinkedHashMap<String, Float>()
+        for (t in tables) for (p in t) out[p.key] = p.def
+        return out
+    }
+
+    /** 测试用：所有「float 直读」表，用于检查键名唯一性。 */
+    internal fun allFloatKeyListsForTest(): List<List<String>> =
+        listOf(VS_FLOATS, CONVOLVER_PARAMS, FDN_PARAMS).map { list -> list.map { it.key } }
+
 
     /**
      * 卷积混响 + 算法混响（FDN）参数。
@@ -282,7 +318,7 @@ object ParamReplay {
         engine.setParam(
             AudioEngine.ALGORITHMIC_REVERB_NODE_INDEX,
             AudioEngine.REVERB_PARAM_MODE,
-            prefs.getFloat("fdn_mode", 0f),
+            prefs.getFloat("fdn_mode", 1.0f),
         )
     }
 

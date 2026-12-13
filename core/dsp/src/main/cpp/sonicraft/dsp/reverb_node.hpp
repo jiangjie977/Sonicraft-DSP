@@ -265,6 +265,8 @@ class ReverbNode : public DspNode {
 
   void SetBypass(bool bypass) override { bypass_ = bypass; }
   bool Bypassed() const override { return bypass_; }
+  float GetDry() const { return dry_; }        // 探针：读回 dry（验证下发是否真到 native）
+  float GetWet() const { return wet_; }        // 探针
 
   void SetParam(int param_id, float value) override {
     switch (param_id) {

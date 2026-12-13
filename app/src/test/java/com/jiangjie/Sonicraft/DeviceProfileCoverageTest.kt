@@ -115,5 +115,8 @@ class DeviceProfileCoverageTest {
     }
 
     private fun camelToSnake(s: String): String =
-        s.replace(Regex("([a-z0-9])([A-Z])"), "$1_$2").lowercase()
+        // 「3D」是一个专有缩写词，不能按"数字后接新词"拆成 spatial3_d...
+        s.replace("3D", "3d")
+            .replace(Regex("([a-z0-9])([A-Z])"), "$1_$2")
+            .lowercase()
 }

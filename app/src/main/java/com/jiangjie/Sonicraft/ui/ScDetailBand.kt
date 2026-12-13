@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import android.os.Build
@@ -132,6 +133,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.rememberCoroutineScope
 import android.media.AudioAttributes
 import androidx.compose.ui.platform.LocalContext
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.privilege.BackendKind
 import roro.stellar.StellarHelper
 import kotlinx.coroutines.Dispatchers
@@ -163,6 +165,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
@@ -319,8 +322,8 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                 // 高亮色：用于数字与光晕
                 val glowColor = when {
                     grMax > -6f -> ScColors.GlowGreen
-                    grMax > -12f -> Color(0xFFFFC94D)
-                    else -> Color(0xFFFF5A4D)
+                    grMax > -12f -> ScPalette.Amber
+                    else -> ScPalette.Coral
                 }
                 Box(
                     modifier = Modifier
@@ -366,8 +369,8 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                                     // 分档按新格宽重算：每格 1.5dB → 12dB 在第 8 格、
                                     // 18dB 在第 12 格
                                     val c = when {
-                                        i >= 12 -> Color(0xFFFF5A4D)  // 18~24dB：压过头
-                                        i >= 8 -> Color(0xFFFFC94D)   // 12~18dB：偏重
+                                        i >= 12 -> ScPalette.Coral  // 18~24dB：压过头
+                                        i >= 8 -> ScPalette.Amber   // 12~18dB：偏重
                                         else -> ScColors.GlowGreen     // 0~12dB：正常
                                     }
                                     // 磷光外发光：三层叠加模拟（不用 BlurMaskFilter，
@@ -513,7 +516,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                         ) {
                             Text(
                                 "LOW", fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                color = Color(0xFF8A6D3B), maxLines = 1,
+                                color = ScPalette.Brown, maxLines = 1,
                             )
                         }
                         Box(
@@ -528,13 +531,13 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                         ) {
                             Text(
                                 "MID", fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                color = Color(0xFF3B6A8A), maxLines = 1,
+                                color = ScPalette.SlateBlue, maxLines = 1,
                             )
                         }
                         Box(Modifier.weight((1f - n2).coerceAtLeast(0.02f)), contentAlignment = Alignment.Center) {
                             Text(
                                 "HIGH", fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                color = Color(0xFF6B4A8A), maxLines = 1,
+                                color = ScPalette.Violet, maxLines = 1,
                             )
                         }
                     }
@@ -545,7 +548,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val h = size.height
                         val w = size.width
-                        val trackColor = Color(0xFF566276)
+                        val trackColor = ScPalette.Slate
                         val handleW = 13.dp.toPx()
                         val handleH = 30.dp.toPx()
                         // 倒角尺寸：2.8dp 足够表达「切了角」，再大就接近菱形
@@ -555,7 +558,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                             val x = w * n
                             // ① 轨道：贯穿全高，比原来的 2.5px 细一点（把手才是主体）
                             drawLine(
-                                Color(0xFF566276).copy(alpha = 0.5f),
+                                ScPalette.Slate.copy(alpha = 0.5f),
                                 Offset(x, 0f),
                                 Offset(x, h),
                                 strokeWidth = 1.6f,
@@ -648,10 +651,10 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                                     )
                                 }
                                 splitInput = 0
-                            }) { Text("确定") }
+                            }) { Text(stringResource(R.string.common_confirm)) }
                         },
                         dismissButton = {
-                            TextButton(onClick = { splitInput = 0 }) { Text("取消") }
+                            TextButton(onClick = { splitInput = 0 }) { Text(stringResource(R.string.common_cancel)) }
                         },
                     )
                 }
@@ -668,7 +671,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                     Text(
                         text = "${"%.0f".format(multibandParams[18])} Hz",
                         fontSize = 10.sp,
-                        color = Color(0xFF8A6D3B),
+                        color = ScPalette.Brown,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .offset(x = (w * n1 - labelW / 2).coerceIn(0.dp, (w - labelW).coerceAtLeast(0.dp)))
@@ -677,7 +680,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                     Text(
                         text = "${"%.0f".format(multibandParams[19])} Hz",
                         fontSize = 10.sp,
-                        color = Color(0xFF6B4A8A),
+                        color = ScPalette.Violet,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .offset(x = (w * n2 - labelW / 2).coerceIn(0.dp, (w - labelW).coerceAtLeast(0.dp)))
@@ -695,7 +698,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                 // 破坏三张卡等高的视觉一致性。
                 var paramsExpandedAll by remember { mutableStateOf(false) }
                 val names = listOf("低频段", "中频段", "高频段")
-                val accents = listOf(Color(0xFF8A6D3B), Color(0xFF3B6A8A), Color(0xFF6B4A8A))
+                val accents = listOf(ScPalette.Brown, ScPalette.SlateBlue, ScPalette.Violet)
                 // **大气重排**：三段各自成一张浅色底卡，
                 // 边界靠「面」而不是「一根细线」——原来三段靠 1dp 竖线切分，信息密度高
                 // 但观感像表格；现在每段有独立底色、圆角、色点标题，成为三个并列的仪表区块。
@@ -1132,7 +1135,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                                 onValueChange = { viewModel.setCompressorRelease(it) },
                             )
                             ScKnob(
-                                label = "增益",
+                                label = stringResource(R.string.label_gain),
                                 value = compressorMakeup,
                                 min = -12f,
                                 max = 12f,
@@ -1269,6 +1272,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
 }
 
 /** U7 立体声宽度详情内容：M/S 矩阵宽度滑块（原主页宽度区迁入；0=单声道 1=原样 2=加倍） */
+/** 立体声宽度详情内容：M/S 矩阵宽度滑块。 */
 @Composable
 internal fun ScWidthDetailContent(viewModel: MainViewModel) {
     val stereoWidthEnabled by viewModel.stereoWidthEnabled.collectAsStateWithLifecycle()
