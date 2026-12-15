@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import android.os.Build
@@ -132,6 +133,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.rememberCoroutineScope
 import android.media.AudioAttributes
 import androidx.compose.ui.platform.LocalContext
+import com.jiangjie.Sonicraft.ScriptSample
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.privilege.BackendKind
 import roro.stellar.StellarHelper
 import kotlinx.coroutines.Dispatchers
@@ -327,13 +330,13 @@ internal fun ScScriptRackSection(
             }
         }
     }
-    if (showTitle) ScSectionTitle("参数")
+    if (showTitle) ScSectionTitle(stringResource(R.string.rev_params))
     ScCard {
         Column {
         if (showEditor) {
             ScSettingBlock(
-                title = "脚本",
-                subtitle = "void sample() 读 spl0/spl1 并写回；参数用 slider/toggle/select/list/button 声明",
+                title = stringResource(R.string.ss_script),
+                subtitle = stringResource(R.string.ss_script_sub),
                 showDivider = false,
             ) {
                 Column {
@@ -367,7 +370,7 @@ internal fun ScScriptRackSection(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "保存",
+                            text = stringResource(R.string.common_save),
                             fontSize = 12.sp,
                             color = ScColors.Primary,
                             modifier = Modifier
@@ -388,7 +391,7 @@ internal fun ScScriptRackSection(
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                         Text(
-                            text = "应用脚本",
+                            text = stringResource(R.string.ss_apply_script),
                             fontSize = 12.sp,
                             color = ScColors.Primary,
                             modifier = Modifier
@@ -402,11 +405,11 @@ internal fun ScScriptRackSection(
                                 scriptErrDialog?.let { msg ->
                                 AlertDialog(
                                 onDismissRequest = { scriptErrDialog = null },
-                                title = { Text("脚本有错误，未保存", fontSize = 15.sp) },
+                                title = { Text(stringResource(R.string.ss_error_title), fontSize = 15.sp) },
                                 text = { Text(msg, fontSize = 12.sp) },
                                 confirmButton = {
                                     Text(
-                                        text = "知道了",
+                                        text = stringResource(R.string.common_got_it),
                                         fontSize = 13.sp,
                                         color = ScColors.Primary,
                                         modifier = Modifier
@@ -418,14 +421,14 @@ internal fun ScScriptRackSection(
                                 }
                                 if (scriptError.isNotEmpty()) {
                         Text(
-                            text = "编译错误：$scriptError",
+                            text = stringResource(R.string.ss_compile_error, scriptError),
                             color = ScColors.DangerStrong,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(top = 6.dp),
                         )
                     } else if (scriptSrc.isNotBlank()) {
                         Text(
-                            text = "✓ 脚本已编译",
+                            text = stringResource(R.string.ss_compiled),
                             color = Color(0xFF2E9E6B),
                             fontSize = 12.sp,
                             modifier = Modifier.padding(top = 6.dp),
@@ -441,7 +444,7 @@ internal fun ScScriptRackSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "导入",
+                    text = stringResource(R.string.ss_import),
                     fontSize = 12.sp,
                     color = ScColors.Primary,
                     modifier = Modifier
@@ -451,7 +454,7 @@ internal fun ScScriptRackSection(
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
                 Text(
-                    text = "导出",
+                    text = stringResource(R.string.dev_export),
                     fontSize = 12.sp,
                     color = ScColors.Primary,
                     modifier = Modifier
@@ -464,7 +467,7 @@ internal fun ScScriptRackSection(
                 var sampleMenu by remember { mutableStateOf(false) }
                 Box(modifier = Modifier.padding(start = 8.dp)) {
                     Text(
-                        text = "示例 ▾",
+                        text = stringResource(R.string.ss_samples),
                         fontSize = 12.sp,
                         color = ScColors.Primary,
                         modifier = Modifier
@@ -479,7 +482,7 @@ internal fun ScScriptRackSection(
                     ) {
                         ScriptSamples.forEach { sample ->
                             DropdownMenuItem(
-                                text = { Text(sample.title, fontSize = 13.sp) },
+                                text = { Text(sampleTitle(sample), fontSize = 13.sp) },
                                 onClick = {
                                     scriptDraft = sample.code
                                     // 示例即应用：下方控件区立即按新脚本重建
@@ -496,7 +499,7 @@ internal fun ScScriptRackSection(
             for (i in 0 until 8) {
                 if ((sliderMask and (1 shl i)) != 0) {
                     ScSettingBlock(
-                        title = "参数 slider${i + 1}",
+                        title = stringResource(R.string.ss_param_slider, i + 1),
                         subtitle = "%.2f".format(sliderValues[i]),
                         showDivider = false,
                     ) {
@@ -566,7 +569,7 @@ internal fun ScScriptRackSection(
                         ) {
                             Box {
                                 Text(
-                                    text = ctl.options.getOrElse(selectValues[ctl.index]) { "选择" } + " ▾",
+                                    text = ctl.options.getOrElse(selectValues[ctl.index]) { stringResource(R.string.ss_select) } + " ▾",
                                     fontSize = 13.sp,
                                     color = ScColors.Primary,
                                     modifier = Modifier
@@ -594,7 +597,7 @@ internal fun ScScriptRackSection(
                     }
                     "list" -> ScSettingBlock(
                         title = ctl.label,
-                        subtitle = "多选（位掩码 ${listValues[ctl.index]}）",
+                        subtitle = stringResource(R.string.ss_multi_mask, listValues[ctl.index]),
                         showDivider = false,
                     ) {
                         Column {
@@ -624,11 +627,11 @@ internal fun ScScriptRackSection(
                     }
                     "button" -> ScSettingBlock(
                         title = ctl.label,
-                        subtitle = "点击触发（仅一个样本）",
+                        subtitle = stringResource(R.string.ss_trigger_once),
                         showDivider = false,
                     ) {
                         Text(
-                            text = "触发",
+                            text = stringResource(R.string.ss_trigger),
                             fontSize = 12.sp,
                             color = ScColors.Primary,
                             modifier = Modifier
@@ -729,7 +732,7 @@ internal fun ScRackBody(
         }
     }
 
-    ScSectionTitle("槽位")
+    ScSectionTitle(stringResource(R.string.ss_slot))
     ScCard {
         Column {
             // 按用户拖拽设定的顺序渲染（顺序即串联链先后）
@@ -782,7 +785,7 @@ internal fun ScRackBody(
                             modifier = Modifier.padding(end = 6.dp),
                         )
                         Text(
-                            text = "槽位 ${pos + 1}",
+                            text = stringResource(R.string.ss_slot_n, pos + 1),
                             fontSize = 13.sp,
                             color = ScColors.TextMain,
                             modifier = Modifier.weight(1f),
@@ -791,7 +794,7 @@ internal fun ScRackBody(
                             // 滑块已移到槽位列表下方（避免与拖拽手势抢指针）
                             val w = laneWet.getOrElse(i) { 1f / 3f }
                             Text(
-                                text = "并联 ${(w * 100).toInt()}%",
+                                text = stringResource(R.string.ss_parallel, (w * 100).toInt()),
                                 fontSize = 10.sp,
                                 color = ScColors.TextSub,
                             )
@@ -809,8 +812,8 @@ internal fun ScRackBody(
                         Box {
                             val slotErr = laneErrors.getOrElse(i) { "" }
                             Text(
-                                text = labels.getOrElse(i) { "未选择脚本" } +
-                                    if (slotErr.isNotEmpty()) "  ⚠ 已旁路" else "",
+                                text = labels.getOrElse(i) { stringResource(R.string.se_no_script) } +
+                                    if (slotErr.isNotEmpty()) stringResource(R.string.ss_bypassed) else "",
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 softWrap = false,
@@ -872,7 +875,7 @@ internal fun ScRackBody(
                                                 onValueChange = { query = it },
                                                 singleLine = true,
                                                 placeholder = {
-                                                    Text("搜索脚本", fontSize = 12.sp)
+                                                    Text(stringResource(R.string.ss_search_script), fontSize = 12.sp)
                                                 },
                                                 textStyle = TextStyle(fontSize = 13.sp),
                                                 modifier = Modifier.fillMaxWidth(),
@@ -888,7 +891,7 @@ internal fun ScRackBody(
                                             ) {
                                                 if (hits.isEmpty()) {
                                                     Text(
-                                                        text = "无匹配脚本",
+                                                        text = stringResource(R.string.ss_no_match),
                                                         fontSize = 13.sp,
                                                         modifier = Modifier.padding(12.dp),
                                                     )
@@ -910,7 +913,7 @@ internal fun ScRackBody(
                                                     ) {
                                                         Text(
                                                             text = highlightMatch(
-                                                                sample.title,
+                                                                sampleTitle(sample),
                                                                 query,
                                                             ),
                                                             fontSize = 13.sp,
@@ -927,7 +930,7 @@ internal fun ScRackBody(
                     // 拓扑：串（主链）/ 并（取机架干声、按 1/3 累加）
                     val isPar = laneParallel.getOrElse(i) { false }
                     Text(
-                        text = if (isPar) "并" else "串",
+                        text = if (isPar) stringResource(R.string.ss_parallel_short) else stringResource(R.string.ss_serial),
                         fontSize = 11.sp,
                         color = if (isPar) ScColors.Primary else ScColors.TextSub,
                         modifier = Modifier
@@ -938,7 +941,7 @@ internal fun ScRackBody(
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                     Text(
-                        text = "参数",
+                        text = stringResource(R.string.rev_params),
                         fontSize = 12.sp,
                         color = ScColors.Primary,
                         modifier = Modifier
@@ -970,7 +973,7 @@ internal fun ScRackBody(
         Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "机架干湿",
+                    text = stringResource(R.string.ss_rack_wet),
                     fontSize = 12.sp,
                     color = ScColors.TextMain,
                     modifier = Modifier.weight(1f),
@@ -1002,7 +1005,7 @@ internal fun ScRackBody(
             Column(modifier = Modifier.padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "槽位 ${laneOrder.indexOf(wetLane) + 1} 并联比例",
+                        text = stringResource(R.string.ss_slot_parallel_ratio, laneOrder.indexOf(wetLane) + 1),
                         fontSize = 12.sp,
                         color = ScColors.TextMain,
                         modifier = Modifier.weight(1f),
@@ -1023,12 +1026,12 @@ internal fun ScRackBody(
         }
     }
 
-    ScSectionTitle("脚本库")
+    ScSectionTitle(stringResource(R.string.ss_library))
     ScCard {
         Column {
             // 与卷积混响「脉冲库」一致：标题 + 副标题 + 检索框 + 药丸按钮 + 计数行
             Text(
-                text = "${ScriptSamples.size} 个脚本 · 点按装载到槽位 ${lane + 1}",
+                text = stringResource(R.string.ss_library_sub, ScriptSamples.size, lane + 1),
                 fontSize = 11.sp,
                 color = ScColors.TextSub,
                 modifier = Modifier.padding(start = 14.dp, top = 10.dp),
@@ -1048,7 +1051,7 @@ internal fun ScRackBody(
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         if (libQuery.isEmpty()) {
-                            Text("检索脚本…", fontSize = 12.sp, color = ScColors.TextSub)
+                            Text(stringResource(R.string.ss_search_placeholder), fontSize = 12.sp, color = ScColors.TextSub)
                         }
                         inner()
                     }
@@ -1060,13 +1063,13 @@ internal fun ScRackBody(
                     .padding(horizontal = 14.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ScriptPill("导入", Modifier.weight(1f)) {
+                ScriptPill(stringResource(R.string.ss_import), Modifier.weight(1f)) {
                     importScript.launch(arrayOf("text/plain", "*/*"))
                 }
-                ScriptPill("导出", Modifier.weight(1f)) { exportScript.launch("script.scvm") }
-                ScriptPill("编辑", Modifier.weight(1f)) { onOpenEditor() }
-                ScriptPill("新建", Modifier.weight(1f)) { onOpenBlankEditor() }
-                ScriptPill("存入库", Modifier.weight(1f)) { viewModel.saveCurrentToLibrary() }
+                ScriptPill(stringResource(R.string.dev_export), Modifier.weight(1f)) { exportScript.launch("script.scvm") }
+                ScriptPill(stringResource(R.string.ss_edit), Modifier.weight(1f)) { onOpenEditor() }
+                ScriptPill(stringResource(R.string.ss_new), Modifier.weight(1f)) { onOpenBlankEditor() }
+                ScriptPill(stringResource(R.string.ss_save_lib), Modifier.weight(1f)) { viewModel.saveCurrentToLibrary() }
             }
             Row(
                 modifier = Modifier
@@ -1076,9 +1079,9 @@ internal fun ScRackBody(
             ) {
                 Text(
                     text = if (selMode) {
-                        "已选 ${selSet.size} 项"
+                        stringResource(R.string.eq_selected_count, selSet.size)
                     } else {
-                        "全部脚本 · ${ScriptSamples.size + customScripts.size}"
+                        stringResource(R.string.ss_all_scripts, ScriptSamples.size + customScripts.size)
                     },
                     fontSize = 11.sp,
                     color = ScColors.TextSub,
@@ -1086,7 +1089,7 @@ internal fun ScRackBody(
                 Spacer(modifier = Modifier.weight(1f))
                 if (selMode) {
                     Text(
-                        text = "删除所选",
+                        text = stringResource(R.string.eq_delete_selected),
                         fontSize = 11.sp,
                         color = ScColors.DangerStrong,
                         modifier = Modifier
@@ -1099,7 +1102,7 @@ internal fun ScRackBody(
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                     Text(
-                        text = "完成",
+                        text = stringResource(R.string.eq_done),
                         fontSize = 11.sp,
                         color = ScColors.Primary,
                         modifier = Modifier
@@ -1113,7 +1116,7 @@ internal fun ScRackBody(
                     )
                 } else {
                     Text(
-                        text = "管理",
+                        text = stringResource(R.string.ss_manage),
                         fontSize = 10.sp,
                         color = ScColors.TextSub,
                         modifier = Modifier
@@ -1123,7 +1126,7 @@ internal fun ScRackBody(
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                     Text(
-                        text = if (libExpanded) "收起 ▲" else "展开 ▼",
+                        text = if (libExpanded) stringResource(R.string.ss_collapse) else stringResource(R.string.ss_expand),
                         fontSize = 10.sp,
                         color = ScColors.Primary,
                         modifier = Modifier
@@ -1148,7 +1151,7 @@ internal fun ScRackBody(
                     val groupId = if (isCustom) 1 else 0
                     if (groupId != lastGroup) {
                         lastGroup = groupId
-                        val groupName = if (isCustom) "自定义脚本" else "内置脚本"
+                        val groupName = if (isCustom) stringResource(R.string.ss_custom_scripts) else stringResource(R.string.ss_builtin_scripts)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1241,7 +1244,7 @@ internal fun ScRackBody(
                                 .padding(start = 10.dp),
                         ) {
                             Text(
-                                text = sample.title + if (active) "  ✓" else "",
+                                text = sampleTitle(sample) + if (active) "  ✓" else "",
                                 fontSize = 12.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                 color = ScColors.TextMain,
@@ -1250,9 +1253,9 @@ internal fun ScRackBody(
                             )
                             Text(
                                 text = when {
-                                    active -> "当前槽位脚本"
-                                    isCustom -> "自定义"
-                                    else -> "内置示例"
+                                    active -> stringResource(R.string.ss_tag_current_slot)
+                                    isCustom -> stringResource(R.string.ss_tag_custom)
+                                    else -> stringResource(R.string.ss_tag_builtin)
                                     },
                                     fontSize = 10.sp,
                                     color = ScColors.TextSub,
@@ -1290,12 +1293,12 @@ internal fun ScRackBody(
             ScCard {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
-                        text = "重命名槽位 ${renameLane + 1}",
+                        text = stringResource(R.string.ss_rename_slot, renameLane + 1),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "留空并保存 = 恢复自动摘要（脚本首行注释 / desc）",
+                        text = stringResource(R.string.ss_rename_hint),
                         fontSize = 10.sp,
                         color = ScColors.TextSub,
                         modifier = Modifier.padding(top = 4.dp),
@@ -1311,15 +1314,15 @@ internal fun ScRackBody(
                         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ScriptPill("保存", Modifier.weight(1f)) {
+                        ScriptPill(stringResource(R.string.common_save), Modifier.weight(1f)) {
                             viewModel.renameScriptLane(renameLane, renameText)
                             renameLane = -1
                         }
-                        ScriptPill("恢复自动", Modifier.weight(1f)) {
+                        ScriptPill(stringResource(R.string.ss_restore_auto), Modifier.weight(1f)) {
                             viewModel.renameScriptLane(renameLane, "")
                             renameLane = -1
                         }
-                        ScriptPill("取消", Modifier.weight(1f)) { renameLane = -1 }
+                        ScriptPill(stringResource(R.string.common_cancel), Modifier.weight(1f)) { renameLane = -1 }
                     }
                 }
             }
@@ -1331,9 +1334,9 @@ internal fun ScRackBody(
         Dialog(onDismissRequest = { sendTarget = null }) {
             ScCard {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text(sample.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(sampleTitle(sample), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        text = "发送到槽位",
+                        text = stringResource(R.string.ss_send_to_slot),
                         fontSize = 11.sp,
                         color = ScColors.TextSub,
                         modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
@@ -1354,20 +1357,20 @@ internal fun ScRackBody(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "槽位 ${i + 1}",
+                                text = stringResource(R.string.ss_slot_n, i + 1),
                                 fontSize = 13.sp,
                                 color = ScColors.TextMain,
                                 modifier = Modifier.weight(1f),
                             )
                             if (i == lane) {
                                 Text(
-                                    text = "当前  ",
+                                    text = stringResource(R.string.ss_current_tag),
                                     fontSize = 11.sp,
                                     color = ScColors.Primary,
                                 )
                             }
                             Text(
-                                text = if (occupied) "覆盖" else "空",
+                                text = if (occupied) stringResource(R.string.ss_overwrite) else stringResource(R.string.ss_empty),
                                 fontSize = 11.sp,
                                 color = ScColors.TextSub,
                             )
@@ -1376,7 +1379,7 @@ internal fun ScRackBody(
                     // 自定义脚本可删除（内置示例不可删）
                     if (ScriptSamples.none { it.code == sample.code }) {
                         Text(
-                            text = "删除此脚本",
+                            text = stringResource(R.string.ss_delete_script),
                             fontSize = 12.sp,
                             color = ScColors.DangerStrong,
                             modifier = Modifier
@@ -1390,7 +1393,7 @@ internal fun ScRackBody(
                         )
                     }
                     Text(
-                        text = "取消",
+                        text = stringResource(R.string.common_cancel),
                         fontSize = 12.sp,
                         color = ScColors.TextSub,
                         modifier = Modifier
@@ -1499,3 +1502,8 @@ private fun matchesScript(title: String, query: String): Boolean {
  * 脚本编辑器整页（按截图）：
  * 顶栏（返回 / 应用 / 撤销 / 菜单）+ 行号 + 深色代码区 + 状态栏 + 符号键行。
  */
+
+/** 脚本样例标题：内置用资源（跟随系统语言），自定义脚本无资源用原名。 */
+@Composable
+private fun sampleTitle(sample: ScriptSample): String =
+    if (sample.titleRes != 0) stringResource(sample.titleRes) else sample.title

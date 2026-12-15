@@ -741,8 +741,8 @@ internal fun ScBandMeterCanvas(
 }
 
 /** 混响预设显示名：native X-macro 单源下发（reverbPresetNames），越界回退 干声/预设 N。 */
-internal fun reverbName(preset: Int, names: Array<String>): String =
-    names.getOrNull(preset) ?: if (preset == 0) "干声" else "预设 $preset"
+internal fun reverbName(preset: Int, names: Array<String>, fallbackDry: String, fallbackPreset: String): String =
+    names.getOrNull(preset) ?: if (preset == 0) fallbackDry else fallbackPreset
 
 /**
  * 「ⓘ 说明」：把卡片里的长说明收进弹窗。
@@ -756,18 +756,20 @@ internal fun reverbName(preset: Int, names: Array<String>): String =
 @Composable
 internal fun ScInfoChip(
     body: String,
-    title: String = "说明",
-    label: String = "说明",
+    title: String? = null,
+    label: String? = null,
 ) {
+    val resolvedTitle = title ?: stringResource(R.string.info_title)
+    val resolvedLabel = label ?: stringResource(R.string.info_title)
     var open by rememberSaveable { mutableStateOf(false) }
     // 整行左对齐：放在卡片内容区的最后一行时，始终贴左下角
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-        ScAdvChip(text = "ⓘ $label", active = false) { open = true }
+        ScAdvChip(text = "ⓘ $resolvedLabel", active = false) { open = true }
     }
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },
-            title = { Text(title) },
+            title = { Text(resolvedTitle) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // 双换行分段落，单换行保留在同一段内（避免把列表拆散）

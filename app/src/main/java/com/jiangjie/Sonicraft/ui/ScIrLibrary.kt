@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import android.os.Build
@@ -132,6 +133,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.rememberCoroutineScope
 import android.media.AudioAttributes
 import androidx.compose.ui.platform.LocalContext
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.privilege.BackendKind
 import roro.stellar.StellarHelper
 import kotlinx.coroutines.Dispatchers
@@ -214,17 +216,17 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text(
-                    text = "脉冲库",
+                    text = stringResource(R.string.ir_title),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = ScColors.TextMain,
                 )
                 Text(
                     text = if (irLibrary.isEmpty()) {
-                        "尚无脉冲文件"
+                        stringResource(R.string.ir_no_files)
                     } else {
                         val totalMb = irLibrary.sumOf { it.sizeBytes } / 1048576.0
-                        "${irLibrary.size} 个文件 · %.1fMB · 点按装载".format(totalMb)
+                        stringResource(R.string.ir_summary, irLibrary.size, "%.1f".format(totalMb))
                     },
                     fontSize = 11.sp,
                     color = ScColors.TextSub,
@@ -250,7 +252,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                         Box {
                             if (irQuery.isEmpty()) {
                                 Text(
-                                    text = "检索脉冲文件…",
+                                    text = stringResource(R.string.ir_search_placeholder),
                                     fontSize = 13.sp,
                                     color = ScColors.TextSub,
                                 )
@@ -262,7 +264,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                 )
                 if (irQuery.isNotEmpty()) {
                     Text(
-                        text = "清除",
+                        text = stringResource(R.string.ir_clear),
                         fontSize = 11.sp,
                         color = ScColors.Primary,
                         modifier = Modifier
@@ -276,13 +278,13 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
         // U8p：清空库并入按钮行（原区块头右侧「一键清空」），四按钮统一凸面胶囊样式
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ScSoftButton(
-                text = "清空库",
+                text = stringResource(R.string.ir_clear_lib),
                 onClick = { viewModel.clearLibraryIr() },
                 danger = true,
                 modifier = Modifier.weight(1f),
             )
             ScSoftButton(
-                text = "导入文件",
+                text = stringResource(R.string.ir_import_files),
                 onClick = {
                     filesPicker.launch(
                         arrayOf("audio/wav", "audio/x-wav", "application/octet-stream", "*/*"),
@@ -291,7 +293,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                 modifier = Modifier.weight(1f),
             )
             ScSoftButton(
-                text = "导入压缩包",
+                text = stringResource(R.string.ir_import_zip),
                 onClick = {
                     zipPicker.launch(
                         arrayOf(
@@ -304,7 +306,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                 modifier = Modifier.weight(1f),
             )
             ScSoftButton(
-                text = "导出全部",
+                text = stringResource(R.string.ir_export_all),
                 onClick = { viewModel.exportAllToDownloads() },
                 modifier = Modifier.weight(1f),
             )
@@ -320,7 +322,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
             ) {
                 Text(
                     text = buildString {
-                        append("正在导入 ")
+                        append(stringResource(R.string.ir_importing))
                         if (irProgress.total > 0) append("${irProgress.done}/${irProgress.total}") else append("…")
                         if (irProgress.current.isNotBlank()) append("：${irProgress.current}")
                     },
@@ -356,13 +358,13 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "专用目录为空",
+                        text = stringResource(R.string.ir_dir_empty),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextSub,
                     )
                     Text(
-                        text = "用上方「导入文件 / 导入压缩包」装载脉冲响应（.wav / .irs / .zip）",
+                        text = stringResource(R.string.ir_dir_empty_hint),
                         fontSize = 11.sp,
                         color = ScColors.TextSub,
                     )
@@ -382,13 +384,13 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                             .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 2.dp),
                     ) {
                         Text(
-                            text = "全部文件 · ${irLibrary.size}",
+                            text = stringResource(R.string.ir_all_files, irLibrary.size),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         Text(
-                            text = if (irListShown) "收起 ▲" else "展开 ▼",
+                            text = if (irListShown) stringResource(R.string.ss_collapse) else stringResource(R.string.ss_expand),
                             fontSize = 10.sp,
                             color = ScColors.Primary,
                         )
@@ -475,8 +477,8 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                                     val risk = userIrAnalysis?.getOrNull(1038)?.toInt() ?: 0
                                     ScPill(
                                         text = when {
-                                            risk <= 0 -> "体检通过"
-                                            else -> "病态警示"
+                                            risk <= 0 -> stringResource(R.string.ir_check_ok)
+                                            else -> stringResource(R.string.ir_check_warn)
                                         },
                                         variant = when {
                                             risk <= 0 -> ScPillVariant.Good
@@ -499,7 +501,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
             }
             if (visibleIrLibrary.isEmpty()) {
                 Text(
-                    text = "无匹配「${irQuery.trim()}」的条目",
+                    text = stringResource(R.string.ir_no_match, irQuery.trim()),
                     fontSize = 12.sp,
                     color = ScColors.TextSub,
                     modifier = Modifier.padding(start = 2.dp),

@@ -28,12 +28,13 @@ object ScriptDefaults {
 }
 
 /** 示例库条目：点选后写入编辑器（不自动应用，便于先改再点「应用脚本」）。 */
-data class ScriptSample(val title: String, val code: String)
+data class ScriptSample(val title: String, @androidx.annotation.StringRes val titleRes: Int, val code: String)
 
 /** 内置示例库：覆盖 控件 / 内建 biquad / 内建延迟 / EEL 语法。 */
 val ScriptSamples: List<ScriptSample> = listOf(
     ScriptSample(
         "音量 + 静音开关",
+        R.string.sample_vol_mute,
         """
             // 音量控制 + 静音开关
             // slider1: 0.0, 2.0, 1.0
@@ -54,6 +55,7 @@ val ScriptSamples: List<ScriptSample> = listOf(
     ),
     ScriptSample(
         "软削波 + 驱动",
+        R.string.sample_softclip_drive,
         """
             // 软削波：g = 1 + slider1 作为驱动
             // slider1: 0.0, 8.0, 1.0
@@ -71,6 +73,7 @@ val ScriptSamples: List<ScriptSample> = listOf(
     ),
     ScriptSample(
         "双二阶低通（内建 bq_lp）",
+        R.string.sample_biquad_lp,
         """
             // 双二阶低通：内建 bq_lp(id, freq, q, x)
             // slider1: 20.0, 18000.0, 1000.0
@@ -86,6 +89,7 @@ val ScriptSamples: List<ScriptSample> = listOf(
     ),
     ScriptSample(
         "延迟混合（内建延迟线）",
+        R.string.sample_delay_mix,
         """
             // 延迟混合：dl_write / dl_read（4 条线，各 1 秒）
             // slider1: 1.0, 40000.0, 12000.0
@@ -103,6 +107,7 @@ val ScriptSamples: List<ScriptSample> = listOf(
     ),
     ScriptSample(
         "块卷积（内建 conv）",
+        R.string.sample_block_conv,
         """
             // 块卷积：2 抽头 FIR（0.5, 0.5），可换成自己的 IR
             // 需要 block() 段：conv_run 处理整块
@@ -120,6 +125,7 @@ val ScriptSamples: List<ScriptSample> = listOf(
     ),
     ScriptSample(
         "EEL 语法示例",
+        R.string.sample_eel,
         """
             desc:gain
             slider1:0.5<0<2>gain

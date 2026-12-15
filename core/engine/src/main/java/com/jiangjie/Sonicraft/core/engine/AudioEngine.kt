@@ -128,6 +128,9 @@ interface AudioEngine {
      */
     fun setBufferFrames(frames: Int) {}
 
+    /** 输出缓冲状态：[0] 可调性(-1 未知 / 0 设备固定 / 1 可调)，[1] 实际缓冲帧数。 */
+    fun bufferState(): IntArray = intArrayOf(-1, 0)
+
     /**
      * 加载外部 IR 文件（wav/.irs/.ir/pcm/fir；iir 递归系数不适用卷积架构会被拒绝）
      * 到卷积混响 slot 4（M4c.2）。非实时线程调用（调用方协程内）。

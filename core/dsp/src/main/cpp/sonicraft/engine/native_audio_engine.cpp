@@ -310,6 +310,7 @@ bool NativeAudioEngine::OpenAndStartStream() {
     const int user = desired_buffer_frames_.load(std::memory_order_relaxed);
     const int32_t want = (user > 0) ? user : ((burst > 0) ? (burst * 2) : 384);
     const int32_t got = AAudioStream_setBufferSizeInFrames(stream_, want);
+    if (got > 0) buffer_effective_frames_.store(got, std::memory_order_relaxed);
     __android_log_print(ANDROID_LOG_INFO, "SonicraftDSP",
                         "buffer: burst=%d want=%d got=%d user=%d", burst, want, got, user);
   }
@@ -964,16 +965,47 @@ aaudio_data_callback_result_t NativeAudioEngine::OnData(void* audio_data, int32_
   return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
+int NativeAudioEngine::BufferWritable() const {
+  return buffer_writable_.load(std::memory_order_relaxed);
+}
+
+int NativeAudioEngine::BufferEffectiveFrames() const {
+  return buffer_effective_frames_.load(std::memory_order_relaxed);
+}
+
 void NativeAudioEngine::SetBufferFrames(int frames) {
   desired_buffer_frames_.store(frames > 0 ? frames : 0, std::memory_order_relaxed);
   // 与 Start/Stop 互斥：stream_ 的读必须持锁（同 GetStats 的理由，避免 use-after-free）
   std::lock_guard<std::mutex> lock(restart_mutex_);
   if (stream_ == nullptr) return;
+
+  // 已知设备把缓冲钳死（got != want）→ 运行中再调 AAudioStream_setBufferSizeInFrames
+  // 只会反复打断当前输出流（xRun 飙升 → 可闻卡顿）。首次探测判定后直接跳过，
+  // 仅更新 desired 供下次开流时再试。
+  if (buffer_writable_.load(std::memory_order_relaxed) == 0) {
+    __android_log_print(ANDROID_LOG_INFO, "SonicraftDSP",
+                        "SetBufferFrames: skipped (device-fixed) frames=%d", frames);
+    return;
+  }
+
   const int32_t burst = AAudioStream_getFramesPerBurst(stream_);
   const int32_t want = (frames > 0) ? frames : ((burst > 0) ? burst * 2 : 384);
   const int32_t got = AAudioStream_setBufferSizeInFrames(stream_, want);
+  if (got > 0) buffer_effective_frames_.store(got, std::memory_order_relaxed);
+  // 判定口径：got != want 视为设备固定（不稳）：如蓝牙恒返 got=960=burst、want 384/1152 均无效。
+  const bool writable = (got == want);
+  buffer_writable_.store(writable ? 1 : 0, std::memory_order_relaxed);
   __android_log_print(ANDROID_LOG_INFO, "SonicraftDSP",
-                      "SetBufferFrames: want=%d got=%d", want, got);
+                      "SetBufferFrames: want=%d got=%d writable=%d", want, got, writable ? 1 : 0);
+  if (!writable && !diag_dir_.empty()) {
+    FILE* f = std::fopen((diag_dir_ + "/autostart_diag.txt").c_str(), "a");
+    if (f != nullptr) {
+      std::fprintf(f,
+                   "ts=%ld 输出缓冲: 设备固定 %d 帧（约 %.0fms），want=%d got=%d → 运行中不再调整\n",
+                   static_cast<long>(time(nullptr)), got, static_cast<double>(got) / 48.0, want, got);
+      std::fclose(f);
+    }
+  }
 }
 
 void NativeAudioEngine::GetStats(jlong* out, int n) {

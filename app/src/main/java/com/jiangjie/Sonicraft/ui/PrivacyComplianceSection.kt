@@ -57,6 +57,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
     var doc by remember { mutableStateOf<ComplianceDoc?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmRevoke by remember { mutableStateOf(false) }
+    var readmeOpen by remember { mutableStateOf(false) }
 
     val version = remember {
         runCatching {
@@ -74,29 +75,30 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
-                text = "隐私与合规",
+                text = stringResource(R.string.pv_title),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = ScColors.TextMain,
                 modifier = Modifier.padding(bottom = 4.dp),
             )
-            ComplianceRow("隐私政策", "全文 · 可随时查阅") { doc = ComplianceDoc.POLICY }
-            ComplianceRow("权限说明", "逐项用途 · 可跳转系统设置") { doc = ComplianceDoc.PERMISSION }
+            ComplianceRow(stringResource(R.string.pv_policy), stringResource(R.string.pv_policy_sub)) { doc = ComplianceDoc.POLICY }
+            ComplianceRow(stringResource(R.string.pv_permission), stringResource(R.string.pv_permission_sub)) { doc = ComplianceDoc.PERMISSION }
             Text(
-                text = "个人信息收集：无。不收集任何个人信息，不含统计/广告/推送等第三方 SDK。",
+                text = stringResource(R.string.pv_collect_none),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
-            ComplianceRow("开源许可", "GPL-3.0-only · 源码获取方式") { doc = ComplianceDoc.LICENSE }
-            ComplianceRow("清除诊断数据", "删除日志与音频样本，不动音效参数") {
+            ComplianceRow(stringResource(R.string.pv_license), stringResource(R.string.pv_license_sub)) { doc = ComplianceDoc.LICENSE }
+            ComplianceRow(stringResource(R.string.readme_row_title), stringResource(R.string.readme_sub)) { readmeOpen = true }
+            ComplianceRow(stringResource(R.string.pv_clear_data), stringResource(R.string.pv_clear_data_sub)) {
                 confirmClear = true
             }
-            ComplianceRow("撤回隐私同意", "立即停止音效处理，返回隐私页") {
+            ComplianceRow(stringResource(R.string.pv_revoke), stringResource(R.string.pv_revoke_sub)) {
                 confirmRevoke = true
             }
             Text(
-                text = "版本 $version",
+                text = stringResource(R.string.pv_version, version),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
@@ -106,9 +108,9 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
 
     // ---- 全文弹窗 ----
     val docTitle = when (doc) {
-        ComplianceDoc.POLICY -> "隐私政策"
-        ComplianceDoc.PERMISSION -> "权限说明"
-        ComplianceDoc.LICENSE -> "开源许可"
+        ComplianceDoc.POLICY -> stringResource(R.string.pv_policy)
+        ComplianceDoc.PERMISSION -> stringResource(R.string.pv_permission)
+        ComplianceDoc.LICENSE -> stringResource(R.string.pv_license)
         null -> ""
     }
     if (doc != null) {
@@ -124,8 +126,8 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                 ) {
                     when (doc) {
                         ComplianceDoc.POLICY -> {
-                            Text(text = PRIVACY_SUMMARY, fontSize = 12.sp)
-                            for ((t, b) in PRIVACY_SECTIONS) {
+                            Text(text = privacySummary(), fontSize = 12.sp)
+                            for ((t, b) in privacySections()) {
                                 Text(
                                     text = t,
                                     fontSize = 13.sp,
@@ -136,7 +138,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                         }
 
                         ComplianceDoc.PERMISSION -> {
-                            for ((name, why) in PERMISSION_ROWS) {
+                            for ((name, why) in permissionRows()) {
                                 Row(modifier = Modifier.fillMaxWidth()) {
                                     Text(
                                         text = "$name：",
@@ -147,8 +149,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                                 }
                             }
                             Text(
-                                text = "所有权限均可随时在系统设置中撤销。" +
-                                    "本应用未声明网络权限，不具备联网能力。",
+                                text = stringResource(R.string.pv_perm_note),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -163,40 +164,33 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                                         )
                                     }
                                 },
-                            ) { Text(text = "打开系统权限设置", fontSize = 12.sp) }
+                            ) { Text(text = stringResource(R.string.pv_open_settings), fontSize = 12.sp) }
                         }
 
                         ComplianceDoc.LICENSE -> {
                             Text(
-                                text = "本应用主体以 GNU General Public License v3.0 " +
-                                    "（GPL-3.0-only）分发，完整条款见仓库根 LICENSE 文件。",
+                                text = stringResource(R.string.pv_license_body1),
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
                             )
                             // 混合许可必须写清：Stellar 代码是 MPL-2.0，不能笼统说"全项目 GPL"
                             Text(
-                                text = "其中「Stellar 特权框架」相关代码（integration/stellar 下的 " +
-                                    "roro 与 stellar 包）以 Mozilla Public License 2.0 分发，" +
-                                    "条款见 licenses/MPL-2.0.txt；文件级 copyleft，不是 GPL。" +
-                                    "第三方组件完整归属见仓库 THIRD-PARTY-NOTICES.md。",
+                                text = stringResource(R.string.pv_license_body2),
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
                             )
                             Text(
-                                text = "根据 GPL 第 3 条，你在获得本应用二进制的同时有权获得对应" +
-                                    "源代码。获取方式：从下方源码仓库克隆，或提交 Issue 索取。",
+                                text = stringResource(R.string.pv_license_body3),
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
                             )
                             Text(
-                                text = "联系方式：GitHub Issues（github.com/jiangjie977/Sonicraft-DSP/issues）",
+                                text = stringResource(R.string.pv_license_contact),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "本应用不含任何第三方闭源 SDK；音频算法（FFT / 分区卷积 / " +
-                                    "EQ / 动态处理）均为本项目自行实现；native 层仅链接系统库 " +
-                                    "liblog 与 libaaudio。",
+                                text = stringResource(R.string.pv_license_footnote),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 lineHeight = 16.sp,
@@ -217,11 +211,10 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("清除诊断数据") },
+            title = { Text(stringResource(R.string.pv_clear_data)) },
             text = {
                 Text(
-                    text = "将删除应用私有目录下的诊断日志与音频样本（files/crash）。\n" +
-                        "不会删除你的音效参数、预设与导入的脉冲文件。",
+                    text = stringResource(R.string.pv_clear_msg),
                     fontSize = 12.sp,
                 )
             },
@@ -229,7 +222,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                 TextButton(onClick = {
                     confirmClear = false
                     viewModel.clearDiagnosticData()
-                }) { Text("清除") }
+                }) { Text(stringResource(R.string.pv_clear_confirm)) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.common_cancel)) }
@@ -241,11 +234,10 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
     if (confirmRevoke) {
         AlertDialog(
             onDismissRequest = { confirmRevoke = false },
-            title = { Text("撤回隐私同意") },
+            title = { Text(stringResource(R.string.pv_revoke)) },
             text = {
                 Text(
-                    text = "撤回后将立即停止音效处理并返回隐私政策页，下次使用需重新同意。\n" +
-                        "你的音效参数与预设会保留。",
+                    text = stringResource(R.string.pv_revoke_msg),
                     fontSize = 12.sp,
                 )
             },
@@ -255,10 +247,70 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                     viewModel.revokePrivacyConsent()
                     // 重建 Activity：门控开关用 remember（非 saveable），重建后会重新读 prefs
                     (ctx as? Activity)?.recreate()
-                }) { Text("确认撤回") }
+                }) { Text(stringResource(R.string.pv_revoke_confirm)) }
             },
             dismissButton = {
                 TextButton(onClick = { confirmRevoke = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
+    }
+
+    // ---- README（应用内说明）· 页内可切 简体中文 / English ----
+    if (readmeOpen) {
+        // 用 resources.configuration 判断当前生效语言（per-app locale 已应用到 Resources；
+        // LocalConfiguration 在本机取到的仍是系统语言，会把英文界面默认成中文）
+        val resLocales = ctx.resources.configuration.locales
+        val sysZh = resLocales[0]?.language?.startsWith("zh") == true
+        var readmeZh by remember { mutableStateOf(sysZh) }
+        val readmeScroll = rememberScrollState()
+        androidx.compose.runtime.LaunchedEffect(readmeZh) { readmeScroll.scrollTo(0) }
+        AlertDialog(
+            onDismissRequest = { readmeOpen = false },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.readme_title),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { readmeZh = true }) {
+                        Text(
+                            text = stringResource(R.string.readme_lang_zh),
+                            fontSize = 11.sp,
+                            fontWeight = if (readmeZh) FontWeight.Bold else FontWeight.Normal,
+                            color = if (readmeZh) ScColors.Primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    TextButton(onClick = { readmeZh = false }) {
+                        Text(
+                            text = stringResource(R.string.readme_lang_en),
+                            fontSize = 11.sp,
+                            fontWeight = if (readmeZh) FontWeight.Normal else FontWeight.Bold,
+                            color = if (readmeZh) MaterialTheme.colorScheme.onSurfaceVariant else ScColors.Primary,
+                        )
+                    }
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(readmeScroll),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val sections = if (readmeZh) README_SECTIONS_ZH else README_SECTIONS_EN
+                    for (sec in sections) {
+                        Text(text = sec.title, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text(text = sec.body, fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { readmeOpen = false }) { Text(stringResource(R.string.common_close)) }
             },
         )
     }

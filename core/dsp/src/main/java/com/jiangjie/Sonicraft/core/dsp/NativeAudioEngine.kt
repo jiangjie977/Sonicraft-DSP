@@ -212,6 +212,10 @@ class NativeAudioEngine private constructor(private var handle: Long) : AutoClos
         if (handle != 0L) nativeSetBufferFrames(handle, frames)
     }
 
+    /** 输出缓冲状态：[0]=可调性(-1 未知 / 0 设备固定 / 1 可调)，[1]=实际缓冲帧数。 */
+    fun bufferState(): IntArray =
+        if (handle != 0L) nativeGetBufferState(handle) else intArrayOf(-1, 0)
+
     fun stats(): NativeEngineStats {
         val raw = if (handle != 0L) nativeStats(handle) else null
         if (raw == null || raw.size < 6) return NativeEngineStats()
@@ -243,6 +247,7 @@ class NativeAudioEngine private constructor(private var handle: Long) : AutoClos
     }
 
     private external fun nativeSetBufferFrames(handle: Long, frames: Int)
+    private external fun nativeGetBufferState(handle: Long): IntArray
 
     private external fun nativeIsRunning(handle: Long): Boolean
     private external fun nativeStart(handle: Long): Boolean

@@ -5086,11 +5086,50 @@ class MainViewModel @Inject constructor(
     private val _bufferMs = MutableStateFlow(DEFAULT_BUFFER_MS)
     val bufferMs: StateFlow<Int> = _bufferMs.asStateFlow()
 
+    /** 输出缓冲可调性：-1 未知 / 0 设备固定（不可调） / 1 可调（native 回读，见 SetBufferFrames）。 */
+    private val _bufferWritable = MutableStateFlow(-1)
+    val bufferWritable: StateFlow<Int> = _bufferWritable.asStateFlow()
+
+    /** 设备实际生效的输出缓冲毫秒（native 回读 got，用于「设备固定 N ms」提示）。 */
+    private val _bufferEffectiveMs = MutableStateFlow(0)
+    val bufferEffectiveMs: StateFlow<Int> = _bufferEffectiveMs.asStateFlow()
+
+    private fun refreshBufferState() {
+        val st = runCatching { engine.bufferState() }.getOrNull() ?: return
+        _bufferWritable.value = st.getOrElse(0) { -1 }
+        val eff = st.getOrElse(1) { 0 }
+        val effMs = if (eff > 0) (eff + SAMPLE_RATE_KHZ / 2) / SAMPLE_RATE_KHZ else 0
+        _bufferEffectiveMs.value = effMs
+        // 设备固定（不可调）：UI 滑块对齐到实际生效值，并把 prefs 里的无效拖动值改回实际值，
+        // 避免出现「滑块停在拖动值、文字说设备固定另一值」的不一致。
+        if (_bufferWritable.value == 0 && effMs > 0 && _bufferMs.value != effMs) {
+            _bufferMs.value = effMs
+            prefs.edit().putInt(KEY_BUFFER_MS, effMs).apply()
+        }
+    }
+
+    /** 拖动中：只改 UI 显示值，不下发（避免每个 onValueChange 都调 AAudio 打断流）。 */
+    fun previewBufferMs(ms: Int) {
+        _bufferMs.value = ms.coerceIn(4, 24)
+    }
+
+    /** 松手提交：写 prefs + 下发一次 + 回读缓冲状态。 */
+    fun commitBufferMs() {
+        if (_bufferWritable.value == 0) return   // 设备固定：滑块已禁用，不提交无效值
+        setBufferMs(_bufferMs.value)
+    }
+
     fun setBufferMs(ms: Int) {
         val v = ms.coerceIn(4, 24)
+        // 已探测为设备固定（不可调）：不写 prefs、不下发，只把 UI 对齐到实际生效值。
+        if (_bufferWritable.value == 0) {
+            _bufferMs.value = _bufferEffectiveMs.value.takeIf { it > 0 } ?: _bufferMs.value
+            return
+        }
         prefs.edit().putInt(KEY_BUFFER_MS, v).apply()
         _bufferMs.value = v
         runCatching { engine.setBufferFrames(v * SAMPLE_RATE_KHZ) }
+        refreshBufferState()
         writeDiag("用户调整输出缓冲 → ${v}ms（${v * SAMPLE_RATE_KHZ} 帧）")
     }
 
@@ -5957,7 +5996,7 @@ class MainViewModel @Inject constructor(
         if (raw.isBlank()) return emptyList()
         return raw.split('\u0002').mapNotNull { entry ->
             val parts = entry.split('\u0001')
-            if (parts.size < 2) null else ScriptSample(parts[0], parts[1])
+            if (parts.size < 2) null else ScriptSample(parts[0], 0, parts[1])
         }
     }
 
@@ -6053,7 +6092,7 @@ class MainViewModel @Inject constructor(
         if (custom.isNotBlank()) return custom
         val key = if (lane == 0) "script_effect_source" else "script_effect_source_$lane"
         val src = prefs.getString(key, "") ?: ""
-        if (src.isBlank()) return "未选择脚本"
+        if (src.isBlank()) return context.getString(R.string.se_no_script)
         for (raw in src.lineSequence()) {
             val t = raw.trim()
             if (t.isEmpty()) continue
@@ -6624,6 +6663,7 @@ class MainViewModel @Inject constructor(
             val ms = prefs.getInt(KEY_BUFFER_MS, DEFAULT_BUFFER_MS).coerceIn(4, 24)
             _bufferMs.value = ms
             engine.setBufferFrames(ms * SAMPLE_RATE_KHZ)
+            refreshBufferState()
         }
         engine.setTrimSickHead(_trimSickHead.value)
         // 组总闸 && 子开关（PEQ 与 AutoEq 一起）
@@ -6859,8 +6899,12 @@ class MainViewModel @Inject constructor(
                 // 空载时实时线程跳过 ProcessInterleaved → DrainCommands 不消费，读回必然"未生效"。
                 // 因此不立即校验，而是**等首个有输入的块**（最多 15s）再校验，否则永远看不到真实结果。
                 var waited = 0
+                // 天花板：15s 内无输入即放弃校验（避免协程长期挂起占资源）。
+                // 超出：夜间待机等长场景，改事件驱动（首个有输入的块回调触发校验）。
                 while (waited < 15_000) {
                     val lvl = runCatching { engine.stats.value.inputLevel }.getOrDefault(0f)
+                    // 天花板：inputLevel < 0.001 视为数字静音（实测静音块恒 0.0）。
+                    // 超出：若静音但电平抖动被误判为"有输入"，改用 idleBypass 标志判定。
                     if (lvl >= 0.001f) break
                     kotlinx.coroutines.delay(500)
                     waited += 500
@@ -6870,6 +6914,8 @@ class MainViewModel @Inject constructor(
                     bypassResendPending = false
                     return@launch
                 }
+                // 天花板：假设实时线程在 300ms 内消费完积压命令（正常一块 4~8ms）。
+                // 超出：若实测仍不一致，改为读消费计数确认，不要继续加大延时。
                 kotlinx.coroutines.delay(300)   // 让首个有输入的块消费积压命令
                 val d1 = runCatching { engine.verifyBypass() }.getOrElse { emptyList() }
                 if (d1.isEmpty()) {

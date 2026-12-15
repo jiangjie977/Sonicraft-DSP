@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -58,6 +59,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
@@ -410,7 +412,7 @@ fun ScEffectCard(
                     ),
                 )
                 Text(
-                    text = if (comingSoon) "敬请期待" else subtitle,
+                    text = if (comingSoon) stringResource(R.string.effect_coming_soon) else subtitle,
                     fontSize = 10.sp,
                     color = ScColors.TextSub,
                     maxLines = 1,
@@ -430,7 +432,7 @@ fun ScEffectCard(
         } else if (comingSoon) {
             // U6：敬请期待橙 pill（设计稿 P1 低频增强卡右上角）
             ScPill(
-                text = "敬请期待",
+                text = stringResource(R.string.effect_coming_soon),
                 variant = ScPillVariant.Warn,
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp),
             )
@@ -739,9 +741,9 @@ fun ScTabBar(
 ) {
     // U8k：搜索 Tab 退役（脉冲库迁入卷积详情页），三页导航
     val tabs = listOf(
-        Triple("音效库", ScTabIconKind.GRID, "效果开关与信号链"),
-        Triple("预设", ScTabIconKind.HEART, "场景 · 预设 · 收藏"),
-        Triple("我的", ScTabIconKind.PERSON, "设备与设置"),
+        Triple(stringResource(R.string.tab_effects), ScTabIconKind.GRID, stringResource(R.string.tab_effects_sub)),
+        Triple(stringResource(R.string.tab_presets), ScTabIconKind.HEART, stringResource(R.string.tab_presets_sub)),
+        Triple(stringResource(R.string.tab_mine), ScTabIconKind.PERSON, stringResource(R.string.tab_mine_sub)),
     )
     val shape = RoundedCornerShape(ScRadius.Float)
     Row(

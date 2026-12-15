@@ -230,7 +230,7 @@ internal fun ScEffectDetailPage(
         }
         if (enabled == false) {
             Text(
-                text = "效果当前旁路——参数可预调，开启后生效。",
+                text = stringResource(R.string.eq_current_bypass),
                 fontSize = 11.sp,
                 color = ScColors.TextSub,
             )
@@ -257,8 +257,7 @@ internal fun ScEqDetailContent(viewModel: MainViewModel) {
         // 组总闸关闭 → 整页旁通（与压限器/低频管家同一套提示口径）
         if (!eqSectionEnabled) {
             Text(
-                text = "均衡器总开关已关闭——整体旁通。到音效库打开「均衡器」后，" +
-                    "两张卡按各自开关恢复。",
+                text = stringResource(R.string.eq_bypass_master_off),
                 fontSize = 11.sp,
                 color = ScColors.TextSub,
             )

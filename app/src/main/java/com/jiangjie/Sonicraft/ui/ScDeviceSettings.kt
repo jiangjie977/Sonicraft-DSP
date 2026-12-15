@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import android.os.Build
@@ -132,6 +133,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.rememberCoroutineScope
 import android.media.AudioAttributes
 import androidx.compose.ui.platform.LocalContext
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.privilege.BackendKind
 import roro.stellar.StellarHelper
 import kotlinx.coroutines.Dispatchers
@@ -219,14 +221,13 @@ fun ScProfileScreen(viewModel: MainViewModel) {
         ScCard {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "⚠ 内录机制说明",
+                    text = stringResource(R.string.dev_rec_tap_title),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = ScColors.TextMain,
                 )
                 Text(
-                    text = "内录只 tap 不拦截：处理后声音会与原声叠加产生\"双声\"，且存在 40–80 ms 延迟，" +
-                        "这是 Android 机制性结果，并非 bug。部分 App（如 Spotify、Chrome）默认禁止被内录。",
+                    text = stringResource(R.string.dev_rec_tap_msg),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -343,18 +344,22 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                 // U9c：引擎格式描述（真实引擎格式常量：全链路 float32 → 32 位）
                 val engineFmt = AudioFormat.STEREO_48K
                 ScTextOneLine(
-                    text = "${engineFmt.sampleRate / 1000}kHz · 32位 · " + when (engineFmt.channelCount) {
-                        1 -> "单声道"
-                        2 -> "立体声"
-                        else -> "多声道"
-                    },
+                    text = stringResource(
+                        R.string.home_engine_fmt,
+                        engineFmt.sampleRate / 1000,
+                        when (engineFmt.channelCount) {
+                            1 -> stringResource(R.string.home_ch_mono)
+                            2 -> stringResource(R.string.home_ch_stereo)
+                            else -> stringResource(R.string.home_ch_multi)
+                        },
+                    ),
                     fontSize = 11.sp,
                     color = ScColors.TextSub,
                 )
                 // ：当前输出设备角标——一眼看到「音效正往哪出」
                 val outLabel = viewModel.currentOutput.collectAsStateWithLifecycle().value.label
                 ScTextOneLine(
-                    text = "输出：$outLabel",
+                    text = stringResource(R.string.home_output, outLabel),
                     fontSize = 11.sp,
                     color = ScColors.TextSub,
                 )
@@ -384,7 +389,7 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                             // 用户要求改中文术语：LOOP → 系统回环、MP+DP → 录制授权。
                             // 只改 UI 文案，内部模式标识（"loopback" / MP / DP）一律不动。
                             engineState is EngineState.Running ->
-                                if (viewModel.isLoopbackMode()) "系统回环" else "录制授权"
+                                if (viewModel.isLoopbackMode()) stringResource(R.string.home_pill_loopback) else stringResource(R.string.home_pill_capture)
                             engineState is EngineState.Suspended -> "Suspended"
                             engineState is EngineState.Preparing -> "Loading"
                             engineState is EngineState.Ready -> "Ready"
@@ -420,13 +425,13 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                     privState.managerPackage?.contains("moe.shizuku", ignoreCase = true) == true ->
                         "Shizuku"
                     backend == BackendKind.STELLAR -> "Stellar"
-                    else -> "无后端"
+                    else -> stringResource(R.string.home_no_backend)
                 }
                 ScPill(
                     text = when {
-                        backendReady -> "$backendLabel 已配对"
-                        backendInstalled -> "$backendLabel 待授权"
-                        else -> "特权框架未就绪"
+                        backendReady -> stringResource(R.string.home_backend_paired, backendLabel)
+                        backendInstalled -> stringResource(R.string.home_backend_pending, backendLabel)
+                        else -> stringResource(R.string.home_backend_not_ready)
                     },
                     variant = when {
                         backendReady -> ScPillVariant.Good
@@ -493,20 +498,20 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             ScHealthCell(
                 value = "%.3fms".format(stats.lastProcessMs),
-                label = "单帧耗时",
+                label = stringResource(R.string.home_metric_frame),
                 color = ScColors.TextMain,
             )
             ScHealthCell(
                 value = "${stats.xrunCount}",
-                label = "xRun/欠载",
+                label = stringResource(R.string.home_metric_xrun),
                 color = if (stats.xrunCount == 0L) ScColors.Primary else ScColors.Danger,
             )
-            ScHealthCell(value = "${stats.waterMarkFrames}", label = "缓冲水位", color = ScColors.TextMain)
+            ScHealthCell(value = "${stats.waterMarkFrames}", label = stringResource(R.string.home_metric_buffer), color = ScColors.TextMain)
             ScHealthCell(
                 value = "%.0f%%".format(stats.dspCpuLoadPercent),
                 // 原名「CPU 载荷」歧义大：用户会以为手机 CPU 快跑满。
                 // 实际含义是「单帧 DSP 处理耗时 / 实时预算」＝DAW 里的 DSP load。
-                label = "DSP 负载",
+                label = stringResource(R.string.home_metric_dsp_load),
                     color = ScColors.TextMain,
                 )
             }
@@ -545,7 +550,7 @@ private fun ScDiagSection(viewModel: MainViewModel) {
                     modifier = Modifier.weight(1f).clickable { expanded = !expanded },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(text = "诊断与取证", style = MaterialTheme.typography.titleMedium)
+                    Text(text = stringResource(R.string.dev_diag_title), style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (expanded) "▾" else "▸",
@@ -556,15 +561,15 @@ private fun ScDiagSection(viewModel: MainViewModel) {
                 // 正式包不可 run-as、本机 logcat 又被 ROM 完全禁用，
                 // 必须给用户一条能把日志发出来的路径，否则线上报障无从排查
                 TextButton(onClick = { viewModel.exportDiagnostics() }) {
-                    Text("导出", fontSize = 13.sp)
+                    Text(stringResource(R.string.dev_export), fontSize = 13.sp)
                 }
             }
             // 收起态给一行摘要：不展开也能看出「有没有异常、要不要点进去」
             if (!expanded) {
                 val d0 = diag
                 Text(
-                    text = if (d0 == null) "展开可读取探针文件、抓 30s 取证、Loopback 探针"
-                    else "输出流重建 ${d0.streamErrorCount} 次 · 展开查看详情",
+                    text = if (d0 == null) stringResource(R.string.dev_diag_collapsed_empty)
+                    else stringResource(R.string.dev_diag_collapsed_count, d0.streamErrorCount),
                     fontSize = 11.sp,
                     color = ScColors.TextSub,
                 )
@@ -577,28 +582,28 @@ private fun ScDiagSection(viewModel: MainViewModel) {
             val d = diag
             if (d == null) {
                 Text(
-                    "点「刷新」读取 files/crash/ 探针文件（stream error 重建 / 捕获统计 / 水位欠载）",
+                    stringResource(R.string.dev_diag_hint_refresh),
                     style = MaterialTheme.typography.bodySmall,
                 )
             } else {
                 Text(
-                    "输出流 error/重建（近期）：${d.streamErrorCount} 次",
+                    stringResource(R.string.dev_diag_rebuild_recent, d.streamErrorCount),
                     fontSize = 13.sp,
                 )
                 if (d.rebuildRecent.isNotEmpty()) {
                     Text(d.rebuildRecent, fontSize = 11.sp)
                 }
-                Text("捕获累计（最新）：${d.captureLatest}", fontSize = 11.sp)
-                Text("水位欠载（最新）：${d.watermarkLatest}", fontSize = 11.sp)
+                Text(stringResource(R.string.dev_diag_capture_latest, d.captureLatest), fontSize = 11.sp)
+                Text(stringResource(R.string.dev_diag_watermark_latest, d.watermarkLatest), fontSize = 11.sp)
                 Text(
-                    "判定：error/重建 = 路由切换（微信来电/消息）；zeroReads/errorReads 恒 0 = 捕获健康；underrun/xRun 恒 0 = DSP 无欠载",
+                    stringResource(R.string.dev_diag_verdict),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 TextButton(onClick = { viewModel.captureAudioSample() }) {
-                    Text("抓 30s 输入/输出（取证）", fontSize = 13.sp)
+                    Text(stringResource(R.string.dev_diag_grab30), fontSize = 13.sp)
                 }
                 TextButton(onClick = { viewModel.clearCaptureBlocklist() }) {
-                    Text("清除禁抓名单", fontSize = 13.sp)
+                    Text(stringResource(R.string.dev_diag_clear_blocklist), fontSize = 13.sp)
                 }
 
                 // ---- Loopback 探针：AudioPolicy/AudioMix(LOOP_BACK) 路线验证 ----
@@ -606,14 +611,14 @@ private fun ScDiagSection(viewModel: MainViewModel) {
                 val lbLevel by viewModel.loopbackProbeLevel.collectAsStateWithLifecycle()
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { viewModel.startLoopbackProbe() }) {
-                        Text("Loopback 探针", fontSize = 13.sp)
+                        Text(stringResource(R.string.dev_diag_lb_probe), fontSize = 13.sp)
                     }
                     // P1：把 Loopback PCM 接进 DSP 引擎（验证链路出声；不做原声静音）
                     TextButton(onClick = { viewModel.startLoopbackCapture() }) {
-                        Text("Loopback 引擎", fontSize = 13.sp)
+                        Text(stringResource(R.string.dev_diag_lb_engine), fontSize = 13.sp)
                     }
                     TextButton(onClick = { viewModel.stopLoopbackProbe() }) {
-                        Text("停止", fontSize = 13.sp)
+                        Text(stringResource(R.string.common_stop), fontSize = 13.sp)
                     }
                 }
                 // 诊断卡不提供「DP 静音实验 / 按UID电平」：
@@ -630,8 +635,9 @@ private fun ScDiagSection(viewModel: MainViewModel) {
                     )
                 }
                 Text(
-                    "Loopback 电平：${"%.4f".format(lbLevel)}" +
-                        if (lbLevel > 0.001f) "（抓到流）" else "（静音）",
+                    stringResource(R.string.dev_diag_lb_level, "%.4f".format(lbLevel)) +
+                        if (lbLevel > 0.001f) stringResource(R.string.dev_diag_lb_level_live)
+                        else stringResource(R.string.dev_diag_lb_level_silent),
                     fontSize = 12.sp,
                     color = if (lbLevel > 0.001f) {
                         MaterialTheme.colorScheme.primary
@@ -668,7 +674,7 @@ private fun ScCapturePolicySection(viewModel: MainViewModel) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text = "Capture 策略（全机 APP）", style = MaterialTheme.typography.titleMedium)
+                Text(text = stringResource(R.string.dev_cap_policy_title), style = MaterialTheme.typography.titleMedium)
                 TextButton(onClick = {
                     if (scanning) return@TextButton
                     scanning = true
@@ -679,11 +685,11 @@ private fun ScCapturePolicySection(viewModel: MainViewModel) {
                         scanning = false
                     }
                 }) {
-                    Text(if (scanning) "扫描中…" else "扫描", fontSize = 13.sp)
+                    Text(if (scanning) stringResource(R.string.dev_cap_scanning) else stringResource(R.string.dev_cap_scan), fontSize = 13.sp)
                 }
             }
             Text(
-                "BY_ALL=内录可抓副本；BY_SYSTEM/BY_NONE=抓不到=播放恒零走自动直出",
+                stringResource(R.string.dev_cap_policy_explain),
                 style = MaterialTheme.typography.bodySmall,
             )
             error?.let {
@@ -692,7 +698,7 @@ private fun ScCapturePolicySection(viewModel: MainViewModel) {
             val r = rows
             if (r == null) {
                 Text(
-                    "点「扫描」读取全机第三方 APP 的投影抓取策略",
+                    stringResource(R.string.dev_cap_policy_hint),
                     style = MaterialTheme.typography.bodySmall,
                 )
             } else {
@@ -700,13 +706,13 @@ private fun ScCapturePolicySection(viewModel: MainViewModel) {
                 val ok = r.filter { it.policy == AudioAttributes.ALLOW_CAPTURE_BY_ALL }
                 if (error == null && blocked.isEmpty()) {
                     Text(
-                        "抓不到：无（全机第三方 APP 都可抓）",
+                        stringResource(R.string.dev_cap_policy_all_ok),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 } else if (blocked.isNotEmpty()) {
                     Text(
-                        "抓不到（${blocked.size} 个）——播放时内录恒零，会进自动直出名单：",
+                        stringResource(R.string.dev_cap_policy_blocked, blocked.size),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -721,7 +727,7 @@ private fun ScCapturePolicySection(viewModel: MainViewModel) {
                 }
                 TextButton(onClick = { showCapturable = !showCapturable }) {
                     Text(
-                        if (showCapturable) "收起可抓列表（${ok.size} 个）" else "展开可抓列表（${ok.size} 个）",
+                        if (showCapturable) stringResource(R.string.dev_cap_collapse_ok, ok.size) else stringResource(R.string.dev_cap_expand_ok, ok.size),
                         fontSize = 13.sp,
                     )
                 }
@@ -878,6 +884,8 @@ fun ScSettingsSection(viewModel: MainViewModel) {
     val engineState by viewModel.engineState.collectAsStateWithLifecycle()
     val audioMode by viewModel.audioMode.collectAsStateWithLifecycle()
     val bufferMs by viewModel.bufferMs.collectAsStateWithLifecycle()
+    val bufferWritable by viewModel.bufferWritable.collectAsStateWithLifecycle()
+    val bufferEffectiveMs by viewModel.bufferEffectiveMs.collectAsStateWithLifecycle()
     val deviceAdaptive by viewModel.deviceAdaptive.collectAsStateWithLifecycle()
     val currentOutput by viewModel.currentOutput.collectAsStateWithLifecycle()
     var testTone by remember { mutableStateOf(false) }
@@ -907,16 +915,15 @@ fun ScSettingsSection(viewModel: MainViewModel) {
     val autoScale = (minSideDp / 440f).coerceIn(0.85f, 1.3f)
     // 预览值：拖动时就按新倍率算，用户能看到「松手后会变成多少」
     val shownTotal = (autoScale * shownScale * shownFine).coerceIn(0.68f, 1.69f)
-    val totalHint = "总 ${(shownTotal * 100).roundToInt()}%" +
-        if (pendingScale != null || pendingFine != null) "（松手生效）" else ""
+    val totalHint = stringResource(R.string.dev_ui_total, (shownTotal * 100).roundToInt()) +
+        if (pendingScale != null || pendingFine != null) stringResource(R.string.dev_ui_release_to_apply) else ""
 
-    ScSectionTitle("界面缩放")
+    ScSectionTitle(stringResource(R.string.dev_ui_scale_section))
     ScCard {
         Column {
             ScSettingBlock(
-                title = "缩放倍率",
-                subtitle = "设计基准 440dp · 设备自动 ${(autoScale * 100).roundToInt()}% · " +
-                    "$totalHint",
+                title = stringResource(R.string.dev_ui_scale_rate),
+                subtitle = stringResource(R.string.dev_ui_scale_sub, (autoScale * 100).roundToInt(), totalHint),
             ) {
                 Slider(
                     value = shownScale.coerceIn(0.8f, 1.3f),
@@ -932,8 +939,8 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                 )
             }
             ScSettingBlock(
-                title = "微调",
-                subtitle = "在粗调基础上 ±10%，可细抠到 1% 一档",
+                title = stringResource(R.string.dev_ui_fine),
+                subtitle = stringResource(R.string.dev_ui_fine_sub),
                 showDivider = false,
             ) {
                 Column {
@@ -948,7 +955,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         Text(
-                            text = "重置微调",
+                            text = stringResource(R.string.dev_ui_reset_fine),
                             fontSize = 12.sp,
                             color = ScColors.Primary,
                             modifier = Modifier
@@ -973,11 +980,11 @@ fun ScSettingsSection(viewModel: MainViewModel) {
         }
     }
 
-    ScSectionTitle("音频链路")
+    ScSectionTitle(stringResource(R.string.dev_audio_section))
     ScCard {
         Column {
             ScSettingBlock(
-                title = "链路模式",
+                title = stringResource(R.string.dev_link_mode),
                 // 副标题去掉：两个 chip 本身已经写明了模式名，
                 // 下面再重复一行「Loopback（默认，无弹窗）」是冗余。
             ) {
@@ -1003,18 +1010,27 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                 }
             }
             ScSettingBlock(
-                title = "输出缓冲",
-                subtitle = "当前 ${bufferMs}ms" +
-                    if (bufferMs <= 6) "（低延迟，可能偶发爆音）"
-                    else if (bufferMs >= 16) "（最稳，延迟略高）"
-                    else "（推荐）",
+                title = stringResource(R.string.dev_buf_title),
+                subtitle = when {
+                    // 设备把缓冲钳死（native got != want）：滑块无效，明确提示并禁用，
+                    // 不再让「假可调」误导用户去拖它（拖一次会反复打断 AAudio 流 → xRun 飙升卡顿）。
+                    bufferWritable == 0 ->
+                        if (bufferEffectiveMs > 0) stringResource(R.string.settings_buffer_fixed, bufferEffectiveMs)
+                        else stringResource(R.string.settings_buffer_fixed_na)
+                    bufferMs <= 6 -> stringResource(R.string.dev_buf_low, bufferMs)
+                    bufferMs >= 16 -> stringResource(R.string.dev_buf_high, bufferMs)
+                    else -> stringResource(R.string.dev_buf_rec, bufferMs)
+                },
                 showDivider = false,
             ) {
                 Slider(
                     value = bufferMs.toFloat(),
-                    onValueChange = { viewModel.setBufferMs(it.roundToInt()) },
+                    // 拖动中只更新显示；松手才下发一次（避免每跳一次调 AAudio）
+                    onValueChange = { viewModel.previewBufferMs(it.roundToInt()) },
+                    onValueChangeFinished = { viewModel.commitBufferMs() },
                     valueRange = 4f..24f,
                     steps = 0,
+                    enabled = bufferWritable != 0,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -1022,13 +1038,13 @@ fun ScSettingsSection(viewModel: MainViewModel) {
     }
 
     // ============ 输出设备 ============
-    ScSectionTitle("输出设备")
+    ScSectionTitle(stringResource(R.string.dev_out_section))
     ScCard {
         Column {
             ScSettingRow(
-                title = "扬声器/耳机自适应",
-                subtitle = if (deviceAdaptive) "切换设备自动恢复该设备最近一次调好的参数"
-                else "关闭为聚合模式：所有设备共用当前配置",
+                title = stringResource(R.string.dev_out_adaptive),
+                subtitle = if (deviceAdaptive) stringResource(R.string.dev_out_adaptive_on)
+                else stringResource(R.string.dev_out_adaptive_off),
             ) {
                 ScSwitch(
                     checked = deviceAdaptive,
@@ -1036,8 +1052,8 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                 )
             }
             ScSettingRow(
-                title = "当前输出",
-                subtitle = "未绑定的设备沿用最近一次参数；同类型多台设备互不干扰",
+                title = stringResource(R.string.dev_out_current),
+                subtitle = stringResource(R.string.dev_out_current_sub),
                 showDivider = false,
             ) {
                 Text(text = currentOutput.label, fontSize = 12.sp, color = ScColors.Primary)
@@ -1047,13 +1063,13 @@ fun ScSettingsSection(viewModel: MainViewModel) {
 
     // ============ 应用接管（仅 Stellar + MP） ============
     if (audioMode == "stellar_mp") {
-        ScSectionTitle("应用接管")
+        ScSectionTitle(stringResource(R.string.dev_takeover_section))
         ScCard {
             Column {
                 ScSettingRow(
-                    title = "自动接管",
-                    subtitle = if (autoTakeover) "播放媒体的原声自动静音，由引擎替代"
-                    else "双声模式：原声与引擎输出同时出声",
+                    title = stringResource(R.string.dev_takeover_auto),
+                    subtitle = if (autoTakeover) stringResource(R.string.dev_takeover_auto_on)
+                    else stringResource(R.string.dev_takeover_auto_off),
                     showDivider = autoTakeover && takeoverPrivilegeError != null,
                 ) {
                     ScSwitch(
@@ -1064,18 +1080,18 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                 // 接管失效时的补救入口（不是常驻按钮，仅在出错时出现）
                 if (autoTakeover && takeoverPrivilegeError != null) {
                     ScSettingRow(
-                        title = "接管已失效",
+                        title = stringResource(R.string.dev_takeover_failed),
                         subtitle = takeoverPrivilegeError,
                         showDivider = true,
                         onClick = viewModel::requestStellarPermission,
                     ) {
-                        Text(text = "重新授权 ›", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                        Text(text = stringResource(R.string.dev_takeover_reauth), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                     }
                 }
                 ScSettingRow(
-                    title = "手动接管应用",
-                    subtitle = if (takeover.isEmpty()) "未选择"
-                    else "已接管 ${takeover.size} 个",
+                    title = stringResource(R.string.dev_takeover_manual),
+                    subtitle = if (takeover.isEmpty()) stringResource(R.string.dev_not_selected)
+                    else stringResource(R.string.dev_takeover_count, takeover.size),
                     showDivider = false,
                     onClick = { pickerMode = AppPickMode.TAKEOVER },
                 ) {
@@ -1086,24 +1102,24 @@ fun ScSettingsSection(viewModel: MainViewModel) {
     }
 
     // ============ 抓取控制（公共） ============
-    ScSectionTitle("抓取控制")
+    ScSectionTitle(stringResource(R.string.dev_capture_section))
     ScCard {
         Column {
             ScSettingRow(
-                title = "排除应用",
-                subtitle = if (excluded.isEmpty()) "未选择"
-                else "已排除 ${excluded.size} 个（这些 app 的播放不被捕获）",
+                title = stringResource(R.string.dev_exclude_apps),
+                subtitle = if (excluded.isEmpty()) stringResource(R.string.dev_not_selected)
+                else stringResource(R.string.dev_exclude_count, excluded.size),
                 onClick = { pickerMode = AppPickMode.EXCLUDE },
             ) {
                 Text(text = "›", fontSize = 18.sp, color = ScColors.TextSub)
             }
             ScSettingRow(
-                title = "静音门限",
-                subtitle = "见音效库噪声门滑条",
+                title = stringResource(R.string.dev_gate_title),
+                subtitle = stringResource(R.string.dev_gate_sub),
                 showDivider = false,
             ) {
                 Text(
-                    text = if (gateThreshold <= 0f) "禁用" else "%.4f RMS".format(gateThreshold),
+                    text = if (gateThreshold <= 0f) stringResource(R.string.dev_gate_disabled) else "%.4f RMS".format(gateThreshold),
                     fontSize = 12.sp,
                     color = ScColors.TextSub,
                 )
@@ -1112,14 +1128,14 @@ fun ScSettingsSection(viewModel: MainViewModel) {
     }
 
     // ============ 诊断与工具 ============
-    ScSectionTitle("诊断与工具")
+    ScSectionTitle(stringResource(R.string.dev_tools_section))
     ScCard {
         Column {
             ScSettingRow(
-                title = if (testTone) "停止测试正弦" else "测试正弦",
-                subtitle = if (testTone) "当前：440Hz 接管输出"
-                else if (!running) "需先启动引擎"
-                else "验证引擎输出通路",
+                title = if (testTone) stringResource(R.string.dev_tone_stop) else stringResource(R.string.dev_tone_start),
+                subtitle = if (testTone) stringResource(R.string.dev_tone_current)
+                else if (!running) stringResource(R.string.dev_tone_need_engine)
+                else stringResource(R.string.dev_tone_verify),
                 showDivider = false,
                 onClick = if (running) {
                     {
@@ -1129,7 +1145,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                 } else null,
             ) {
                 Text(
-                    text = if (testTone) "播放中" else "›",
+                    text = if (testTone) stringResource(R.string.dev_tone_playing) else "›",
                     fontSize = if (testTone) 12.sp else 18.sp,
                     color = if (testTone) ScColors.Primary else ScColors.TextSub,
                 )
@@ -1150,37 +1166,37 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                 if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
                     viewModel.importConfig(uri)
                         .onSuccess { r ->
-                            val sb = StringBuilder("已导入 ${r.written} 项配置。")
-                            if (r.migrated > 0) sb.append("\n· 其中 ${r.migrated} 项按新键名迁移")
-                            if (r.ignored > 0) sb.append("\n· 忽略 ${r.ignored} 项无法识别的内容")
+                            val sb = StringBuilder(ctx.getString(R.string.dev_import_ok, r.written))
+                            if (r.migrated > 0) sb.append(ctx.getString(R.string.dev_import_migrated, r.migrated))
+                            if (r.ignored > 0) sb.append(ctx.getString(R.string.dev_import_ignored, r.ignored))
                             if (r.missingIrFiles.isNotEmpty()) {
-                                sb.append("\n\n缺少 ${r.missingIrFiles.size} 个脉冲文件，")
-                                sb.append("需在「脉冲库」里重新导入：")
+                                sb.append(ctx.getString(R.string.dev_import_missing_ir, r.missingIrFiles.size))
+                                sb.append(ctx.getString(R.string.dev_import_reimport_hint))
                                 sb.append(r.missingIrFiles.take(3).joinToString("、"))
-                                if (r.missingIrFiles.size > 3) sb.append(" 等")
+                                if (r.missingIrFiles.size > 3) sb.append(ctx.getString(R.string.dev_import_etc))
                             }
-                            sb.append("\n\n重启应用后生效。")
+                            sb.append(ctx.getString(R.string.dev_import_restart))
                             backupMsg = sb.toString()
                             needRestart = true
                         }
-                        .onFailure { backupMsg = "导入失败：${it.message}" }
+                        .onFailure { backupMsg = ctx.getString(R.string.dev_import_failed, it.message ?: "") }
                 }
             }
 
             ScSettingRow(
-                title = "导出配置",
-                subtitle = "保存到「下载/Sonicraft」，卸载也不丢",
+                title = stringResource(R.string.dev_export_cfg),
+                subtitle = stringResource(R.string.dev_export_cfg_sub),
                 showDivider = true,
                 onClick = {
                     viewModel.exportConfigToDownloads()
-                        .onSuccess { path -> backupMsg = "已导出：\n$path" }
-                        .onFailure { backupMsg = "导出失败：${it.message}" }
+                        .onSuccess { path -> backupMsg = ctx.getString(R.string.dev_export_ok, path) }
+                        .onFailure { backupMsg = ctx.getString(R.string.dev_export_failed, it.message ?: "") }
                 },
                 trailing = { Text("›", fontSize = 18.sp, color = ScColors.TextSub) },
             )
             ScSettingRow(
-                title = "导入配置",
-                subtitle = "从「下载/Sonicraft」选择 JSON（需重启）",
+                title = stringResource(R.string.dev_import_cfg),
+                subtitle = stringResource(R.string.dev_import_cfg_sub),
                 showDivider = false,
                 onClick = {
                     val intent = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -1200,7 +1216,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
             backupMsg?.let { msg ->
                 AlertDialog(
                     onDismissRequest = { backupMsg = null },
-                    title = { Text(if (needRestart) "配置已导入" else "配置备份") },
+                    title = { Text(if (needRestart) stringResource(R.string.dev_imported_title) else stringResource(R.string.dev_backup_title)) },
                     text = { Text(msg) },
                     confirmButton = {
                         TextButton(onClick = {
@@ -1211,7 +1227,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                                 Runtime.getRuntime().exit(0)
                             }
                         }) {
-                            Text(if (needRestart) "立即重启" else "好")
+                            Text(if (needRestart) stringResource(R.string.dev_restart_now) else stringResource(R.string.common_ok))
                         }
                     },
                 )

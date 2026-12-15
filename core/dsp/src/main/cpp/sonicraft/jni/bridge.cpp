@@ -557,6 +557,21 @@ Java_com_jiangjie_Sonicraft_core_dsp_NativeAudioEngine_nativeSetBufferFrames(
   if (engine != nullptr) engine->SetBufferFrames(static_cast<int>(frames));
 }
 
+/** 返回 [可调性(-1未知/0设备固定/1可调), 实际缓冲帧数]；供设置页显示「设备固定 N ms / 不可调」。 */
+JNIEXPORT jintArray JNICALL
+Java_com_jiangjie_Sonicraft_core_dsp_NativeAudioEngine_nativeGetBufferState(
+    JNIEnv* env, jclass /*clazz*/, jlong handle) {
+  jint out[2] = {-1, 0};
+  auto* engine = reinterpret_cast<sonicraft::engine::NativeAudioEngine*>(handle);
+  if (engine != nullptr) {
+    out[0] = engine->BufferWritable();
+    out[1] = engine->BufferEffectiveFrames();
+  }
+  jintArray arr = env->NewIntArray(2);
+  if (arr != nullptr) env->SetIntArrayRegion(arr, 0, 2, out);
+  return arr;
+}
+
 JNIEXPORT void JNICALL
 Java_com_jiangjie_Sonicraft_core_dsp_NativeAudioEngine_nativeDestroy(
     JNIEnv* /*env*/, jclass /*clazz*/, jlong handle) {

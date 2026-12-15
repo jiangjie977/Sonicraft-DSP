@@ -395,6 +395,8 @@ class AudioChainManager @Inject constructor(
             scope.launch {
                 // 等首个有输入的块（最多 15s）再校验：空载时命令不被消费，读回无意义。
                 var waited = 0
+                // 天花板：15s 内无输入即放弃（headless 场景避免协程长期挂起）。
+                // 超出：需要更长的场景改事件驱动；空载阈值 <0.001 见前台同口径说明。
                 while (waited < 15_000) {
                     val lvl = runCatching { engine.stats.value.inputLevel }.getOrDefault(0f)
                     if (lvl >= 0.001f) break
@@ -406,6 +408,8 @@ class AudioChainManager @Inject constructor(
                     bypassVerifyPending = false
                     return@launch
                 }
+                // 天花板：400ms 覆盖实时线程消费积压（比前台多留 100ms，headless 建链更慢）。
+                // 超出：仍不一致时先看 diag 的 "param queue FULL" 计数，再决定是否加长。
                 kotlinx.coroutines.delay(400)
                 val d1 = runCatching { engine.verifyBypass() }.getOrElse { emptyList() }
                 if (d1.isEmpty()) {

@@ -187,6 +187,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
  */
 @Composable
 internal fun ScVsDetailContent(viewModel: MainViewModel) {
+    val vsCtx = LocalContext.current
     val vsEnabled by viewModel.vsEnabled.collectAsStateWithLifecycle()
     val vsMode by viewModel.vsMode.collectAsStateWithLifecycle()
     val s71Enabled by viewModel.s71Enabled.collectAsStateWithLifecycle()
@@ -235,7 +236,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
     vsReport?.let { report ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { vsReport = null },
-            title = { Text("声像定位自检", fontSize = 14.sp) },
+            title = { Text(stringResource(R.string.sur_selftest_title), fontSize = 14.sp) },
             text = {
                 Text(
                     text = report,
@@ -255,7 +256,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
     ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             ScSlotHeader(
-                title = "解码器：经典环绕",
+                title = stringResource(R.string.sur_dec_classic),
                 checked = vsEnabled,
                 onCheckedChange = { viewModel.setVsEnabled(!vsEnabled) },
                 switchEnabled = true,
@@ -273,21 +274,21 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         VsButtonToggle(
-                            label = "BS.775 等响",
+                            label = stringResource(R.string.sur_bs775),
                             checked = vsBs775,
                             enabled = vsEnabled,
                             modifier = Modifier.weight(1f),
                             onCheckedChange = { viewModel.setVsBs775(it) },
                         )
                         VsButtonToggle(
-                            label = "瞬态保护",
+                            label = stringResource(R.string.sur_transient),
                             checked = vsTransProtect,
                             enabled = vsEnabled,
                             modifier = Modifier.weight(1f),
                             onCheckedChange = { viewModel.setVsTransProtect(it) },
                         )
                         VsButtonToggle(
-                            label = "二级解码",
+                            label = stringResource(R.string.sur_second_decode),
                             checked = vsEncodeStrength > 0.01f,
                             enabled = vsEnabled,
                             modifier = Modifier.weight(1f),
@@ -296,13 +297,13 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     }
 
                     Text(
-                        text = "声场模式",
+                        text = stringResource(R.string.sur_sound_mode),
                         fontSize = 12.sp,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
                     )
                     VsChoiceRow(
-                        options = listOf("全景声", "LCRS", "立体声", "单声道"),
+                        options = listOf(stringResource(R.string.sur_mode_atmos), "LCRS", stringResource(R.string.sur_mode_stereo), stringResource(R.string.sur_mode_mono)),
                         selected = vsMode,
                         enabled = vsEnabled,
                         onSelect = viewModel::setVsMode,
@@ -320,7 +321,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         ScKnob(
-                            label = "距离",
+                            label = stringResource(R.string.sur_distance),
                             value = vsDistance,
                             min = 0f,
                             max = 1f,
@@ -331,7 +332,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             onValueChange = viewModel::setVsDistance,
                         )
                         ScKnob(
-                            label = "高度感",
+                            label = stringResource(R.string.sur_height),
                             value = vsHeight,
                             min = 0f,
                             max = 1f,
@@ -342,7 +343,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             onValueChange = viewModel::setVsHeight,
                         )
                         ScKnob(
-                            label = "空间感",
+                            label = stringResource(R.string.sur_space),
                             value = vsRearSpace,
                             min = 0f,
                             max = 1f,
@@ -357,7 +358,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     // （二级解码开关已并入顶部按钮排）
                     if (vsEncodeStrength > 0.01f) {
                         VsGainRow(
-                            label = "下混编码强度",
+                            label = stringResource(R.string.sur_downmix),
                             value = vsEncodeStrength,
                             range = 0f..1f,
                             suffix = "",
@@ -381,7 +382,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
     ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             ScSlotHeader(
-                title = "解码器：Ambisonic",
+                title = stringResource(R.string.sur_dec_ambisonic),
                 checked = vsAmbisonic,
                 onCheckedChange = { viewModel.setAmbisonicEnabled(it) },
                 switchEnabled = true,
@@ -395,12 +396,12 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                 ) {
                     // 解码方式：同一组 12 只虚拟扬声器，两种算法
                     Text(
-                        text = "解码方式",
+                        text = stringResource(R.string.sur_decode_type),
                         fontSize = 11.5.sp,
                         color = ScColors.TextSub,
                     )
                     VsChoiceRow(
-                        options = listOf("HOA（球谐）", "VBAP（摆位）"),
+                        options = listOf(stringResource(R.string.sur_hoa), stringResource(R.string.sur_vbap)),
                         selected = if (vsAmbiDecoder == 2) 1 else 0,
                         enabled = vsAmbisonic,
                         onSelect = { viewModel.setVsAmbiDecoder(if (it == 1) 2 else 1) },
@@ -415,7 +416,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         ) {
                             // VBAP 只点亮 2 只扬声器，加一点扩散能减轻"硬点"
                             AmbiKnob(
-                                label = "VBAP 扩散",
+                                label = stringResource(R.string.sur_vbap_spread),
                                 value = vsVbapSpread,
                                 max = 1f,
                                 modifier = Modifier.weight(1f),
@@ -423,7 +424,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                                 onChange = { viewModel.setVsVbapSpread(it) },
                             )
                             AmbiKnob(
-                                label = "前向聚焦",
+                                label = stringResource(R.string.sur_focus),
                                 value = vsAmbiFocus,
                                 max = 1f,
                                 modifier = Modifier.weight(1f),
@@ -436,7 +437,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             horizontalArrangement = Arrangement.SpaceEvenly,
                         ) {
                             AmbiKnob(
-                                label = "高度强度",
+                                label = stringResource(R.string.sur_height_strength),
                                 value = vsHeight,
                                 max = 1f,
                                 modifier = Modifier.weight(1f),
@@ -444,7 +445,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                                 onChange = { viewModel.setVsHeight(it) },
                             )
                             AmbiKnob(
-                                label = "环绕声扩展",
+                                label = stringResource(R.string.sur_spread),
                                 value = vsRearSpace,
                                 max = 2f,
                                 modifier = Modifier.weight(1f),
@@ -458,21 +459,21 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             horizontalArrangement = Arrangement.SpaceEvenly,
                         ) {
                             AmbiKnob(
-                                label = "前向聚焦",
+                                label = stringResource(R.string.sur_focus),
                                 value = vsAmbiFocus,
                                 max = 1f,
                                 modifier = Modifier.weight(1f),
                                 onChange = { viewModel.setAmbiFocus(it) },
                             )
                             AmbiKnob(
-                                label = "高度强度",
+                                label = stringResource(R.string.sur_height_strength),
                                 value = vsHeight,
                                 max = 1f,
                                 modifier = Modifier.weight(1f),
                                 onChange = { viewModel.setVsHeight(it) },
                             )
                             AmbiKnob(
-                                label = "环绕声扩展",
+                                label = stringResource(R.string.sur_spread),
                                 value = vsRearSpace,
                                 max = 2f,
                                 modifier = Modifier.weight(1f),
@@ -480,8 +481,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             )
                         }
                     }
-                    ScInfoChip(body = "二阶球谐（9 通道）编码 → 12 虚拟扬声器解码，最大 rE 加窗压制旁瓣。" +
-                            "与「经典环绕」互斥：两者共用同一渲染节点，只是解码方式不同。", title = stringResource(R.string.effect_surround))
+                    ScInfoChip(body = stringResource(R.string.sur_ambi_info), title = stringResource(R.string.effect_surround))
                     // 同上：说明按钮与卡片下边框之间留出呼吸
                     Spacer(modifier = Modifier.height(6.dp))
                 }
@@ -496,7 +496,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
     ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             ScSlotHeader(
-                title = "解码器：7.1 环绕",
+                title = stringResource(R.string.sur_dec_71),
                 checked = s71Enabled,
                 onCheckedChange = { viewModel.setS71Enabled(it) },
                 switchEnabled = true,
@@ -515,7 +515,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         ScKnob(
-                            label = "上混强度",
+                            label = stringResource(R.string.sur_upmix),
                             value = s71Upmix,
                             min = 0f,
                             max = 1f,
@@ -526,7 +526,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             onValueChange = viewModel::setS71Upmix,
                         )
                         ScKnob(
-                            label = "外部化",
+                            label = stringResource(R.string.sur_externalize),
                             value = s71Externalize,
                             min = 0f,
                             max = 1f,
@@ -537,7 +537,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             onValueChange = viewModel::setS71Externalize,
                         )
                         ScKnob(
-                            label = "后方延迟",
+                            label = stringResource(R.string.sur_rear_delay),
                             value = s71RearDelay,
                             min = 0f,
                             max = 20f,
@@ -550,15 +550,14 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     }
                     Text(
                         text = if (s71Enabled) {
-                            "当前生效：7.1 环绕（经典环绕已自动关闭）"
+                            stringResource(R.string.sur_71_active)
                         } else {
-                            "当前未启用"
+                            stringResource(R.string.sur_not_enabled)
                         },
                         fontSize = 11.sp,
                         color = if (s71Enabled) ScColors.Primary else ScColors.TextSub,
                     )
-                    ScInfoChip(body = "立体声 → 7.1 上混 → HRTF 双耳化。算法与参数参考开源项目 Surround71，"
-                            + "与上方「经典环绕」互斥（开启任一后另一个自动关闭）。", title = stringResource(R.string.effect_surround))
+                    ScInfoChip(body = stringResource(R.string.sur_71_info), title = stringResource(R.string.effect_surround))
                 }
             }
         }
@@ -570,7 +569,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
     ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             ScSlotHeader(
-                title = "公共接口",
+                title = stringResource(R.string.sur_public_title),
                 checked = false,
                 onCheckedChange = {},
                 switchEnabled = false,
@@ -582,7 +581,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     // ---- HRTF 模型（影响两个环绕引擎的双耳渲染）----
                     // 0 = 参数化（低算力）；1..5 = 实测 HRIR，557 tap 卷积
                     Text(
-                        text = "HRTF 模型（耳机渲染）",
+                        text = stringResource(R.string.sur_hrtf_model),
                         fontSize = 12.sp,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 4.dp),
@@ -594,8 +593,13 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     // 按钮高 40dp，默认间距下两行几乎贴在一起，手指容易点到相邻行。
                     // HRTF 模型：下拉选择（8 个选项，按钮墙太占空间）
                     val hrtfModelNames = listOf(
-                        "参数化", "KEMAR", "K-Hannover", "CIPIC",
-                        "参数化+", "SADIE", "万象HRTF",
+                        stringResource(R.string.sur_hrtf_param),
+                        "KEMAR",
+                        "K-Hannover",
+                        "CIPIC",
+                        stringResource(R.string.sur_hrtf_param_plus),
+                        "SADIE",
+                        stringResource(R.string.sur_hrtf_wanxiang),
                     )
                     var hrtfMenu by remember { mutableStateOf(false) }
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -610,7 +614,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = hrtfModelNames.getOrElse(vsHrtfModel) { "参数化" },
+                                text = hrtfModelNames.getOrElse(vsHrtfModel) { stringResource(R.string.sur_hrtf_param) },
                                 fontSize = 13.sp,
                                 color = ScColors.TextMain,
                             )
@@ -637,13 +641,13 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
 
                     // ---- HRTF 方位密度（仅实测模型生效；参数化模型忽略）----
                     Text(
-                        text = "HRTF 方位密度",
+                        text = stringResource(R.string.sur_hrtf_density),
                         fontSize = 12.sp,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     VsChoiceRow(
-                        options = listOf("8 方位（默认）", "高密度"),
+                        options = listOf(stringResource(R.string.sur_density_8), stringResource(R.string.sur_density_high)),
                         selected = vsHrtfDensity,
                         enabled = surroundActive && vsHrtfModel in 1..5,
                         onSelect = { viewModel.setVsHrtfDensity(it == 1) },
@@ -651,13 +655,13 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
 
                     // ---- 房间（RIR 卷积，预设名与卷积器一致：小房间/客厅/音乐厅/大教堂）----
                     Text(
-                        text = "环境声场",
+                        text = stringResource(R.string.sur_room),
                         fontSize = 12.sp,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     VsChoiceRow(
-                        options = listOf("关", "小房间", "客厅", "音乐厅", "大教堂"),
+                        options = listOf(stringResource(R.string.common_off), stringResource(R.string.sur_room_small), stringResource(R.string.sur_room_living), stringResource(R.string.sur_room_hall), stringResource(R.string.sur_room_cathedral)),
                         selected = vsRoomSize,
                         enabled = surroundActive,
                         onSelect = viewModel::setVsRoomSize,
@@ -665,7 +669,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
 
                     // ---- 中置模式（关 / 前中置 / 混入前置）----
                     Text(
-                        text = "中置模式",
+                        text = stringResource(R.string.sur_center_mode),
                         fontSize = 12.sp,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 4.dp),
@@ -676,8 +680,11 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         // 三态轮切：关闭 → 前中置 → 混入前置 → 关闭（单击循环）
-                        val centerModeName = listOf("关闭", "前中置", "混入前置")
-                            .getOrElse(vsCenterMode) { "关闭" }
+                        val centerModeName = listOf(
+                            stringResource(R.string.sur_center_off),
+                            stringResource(R.string.sur_center_front),
+                            stringResource(R.string.sur_center_mix),
+                        ).getOrElse(vsCenterMode) { stringResource(R.string.sur_center_off) }
                         // 关闭=灰；前中置=主色；混入前置=80% 橙（语义上更"重"，与前两者区分）
                         val centerActive = vsCenterMode != 0
                         val centerBg = when {
@@ -718,7 +725,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         // 7.1 环绕没有「后中置」这一路 —— 该模式下隐藏此开关
                         if (!s71Enabled) {
                             VsButtonToggle(
-                                label = "后中置",
+                                label = stringResource(R.string.sur_rear_center),
                                 checked = vsRearCenter,
                                 enabled = surroundActive,
                                 modifier = Modifier.weight(1f),
@@ -730,13 +737,13 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     // ---- 低音增强（对数域谐波）：滑条改为最下方旋钮 ----
 
                     Text(
-                        text = "低音增强获取通道",
+                        text = stringResource(R.string.sur_lfe_source),
                         fontSize = 12.sp,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     VsChoiceRow(
-                        options = listOf("取自 LFE", "取自前置"),
+                        options = listOf(stringResource(R.string.sur_lfe_from_lfe), stringResource(R.string.sur_lfe_from_front)),
                         selected = vsBassEnhMode,
                         enabled = surroundActive,
                         onSelect = viewModel::setVsBassEnhMode,
@@ -744,7 +751,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
 
                     // ---- 其他控制：声道 Trim（折叠）/ 声像定位自检 ----
                     Text(
-                        text = "其他控制",
+                        text = stringResource(R.string.sur_other_controls),
                         fontSize = 12.sp,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 14.dp),
@@ -767,7 +774,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                "声道 Trim",
+                                stringResource(R.string.sur_channel_trim),
                                 fontSize = 12.sp,
                                 color = if (vsTrimOpen) Color.White else ScColors.TextMain,
                             )
@@ -794,9 +801,9 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                                                 // 不保证触发重组，弹窗不会出现（实测踩坑）。
                                                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                                                     res.onSuccess {
-                                                        vsReport = it.ifBlank { "引擎未就绪，无法自检" }
+                                                        vsReport = it.ifBlank { vsCtx.getString(R.string.sur_selftest_not_ready) }
                                                     }.onFailure {
-                                                        vsReport = "自检异常: ${it.javaClass.simpleName}: ${it.message}"
+                                                        vsReport = vsCtx.getString(R.string.sur_selftest_error, it.javaClass.simpleName, it.message ?: "")
                                                     }
                                                     vsTesting = false
                                                 }
@@ -807,7 +814,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                if (vsTesting) "自检中…" else "声像定位",
+                                if (vsTesting) stringResource(R.string.sur_selftest_running) else stringResource(R.string.sur_selftest_btn),
                                 fontSize = 12.sp,
                                 color = ScColors.TextMain,
                             )
@@ -838,7 +845,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                                 .padding(8.dp),
                         ) {
                             ScKnob(
-                                label = "混响量",
+                                label = stringResource(R.string.sur_reverb_amount),
                                 value = vsRoomWet,
                                 min = 0f,
                                 max = 1f,
@@ -852,7 +859,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     }
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         ScKnob(
-                            label = "对话清晰度",
+                            label = stringResource(R.string.sur_dialog_clarity),
                             value = vsDialog,
                             min = -6f,
                             max = 6f,
@@ -866,7 +873,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     }
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         ScKnob(
-                            label = "低音增强",
+                            label = stringResource(R.string.lows_section_boost),
                             value = vsBassEnh,
                             min = 0f,
                             max = 1f,
@@ -888,7 +895,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     ScKnob(
-                        label = "LFE 电平",
+                        label = stringResource(R.string.sur_lfe_level),
                         value = s71BassBoost,
                         min = 0f,
                         max = 12f,
@@ -899,7 +906,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         onValueChange = viewModel::setS71BassBoost,
                     )
                     ScKnob(
-                        label = "低音管理",
+                        label = stringResource(R.string.sur_bass_mgmt),
                         value = s71BassMgmt,
                         min = 0f,
                         max = 1f,
@@ -913,7 +920,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
 
                     if (vsRearCenter && !s71Enabled) {
                         VsGainRow(
-                            label = "后中置延迟",
+                            label = stringResource(R.string.sur_rear_center_delay),
                             value = vsRearDelay,
                             range = 0f..15f,
                             suffix = " ms",
@@ -978,7 +985,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                                                 TextButton(onClick = {
                                                     if (s71Enabled && !vsEnabled) viewModel.resetS71Trims() else viewModel.resetVsTrims()
                                                 }) {
-                                                    Text("还原默认值", fontSize = 12.sp)
+                                                    Text(stringResource(R.string.sur_reset_defaults), fontSize = 12.sp)
                                                 }
                                             }
                         
@@ -987,7 +994,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
                                                 Text(
-                                                    text = "仅解码测试（旁通其余环节）",
+                                                    text = stringResource(R.string.sur_decode_only),
                                                     fontSize = 12.sp,
                                                     color = ScColors.TextMain,
                                                     modifier = Modifier.weight(1f),
@@ -998,15 +1005,12 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                                                 )
                                             }
                                             Text(
-                                                text = "← 左右滑动查看更多声道 →",
+                                                text = stringResource(R.string.sur_scroll_channels),
                                                 fontSize = 10.sp,
                                                 color = ScColors.TextSub,
                                                 modifier = Modifier.padding(bottom = 4.dp),
                                             )
-                                            ScInfoChip(body = "逐声道校验：把某一路拉到 +12 dB 或静音，即可确认该声道是否真的在工作。" +
-                                                    "LFE 不走双耳渲染，直接混入双耳。\n" +
-                                                    "打开「仅解码测试」后链路只剩：解码 → 声道 trim → 双耳渲染，" +
-                                                    "编解码往返、后处理与房间全部旁通。", title = stringResource(R.string.effect_surround))
+                                            ScInfoChip(body = stringResource(R.string.sur_trim_info), title = stringResource(R.string.effect_surround))
                                         }
                                     }
                     }
@@ -1014,8 +1018,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                ScInfoChip(body = "以下参数对「所有」环绕模式生效，新增模式无需重复实现。" +
-                        "声道 Trim 与声像定位自检同属公共能力（见下方两卡）。", title = stringResource(R.string.effect_surround))
+                ScInfoChip(body = stringResource(R.string.sur_public_info), title = stringResource(R.string.effect_surround))
                 // 公共接口块没有内层 Column 的底部内边距，这里补一段，避免说明按钮贴住卡片下边框
                 Spacer(modifier = Modifier.height(18.dp))
             }
@@ -1075,31 +1078,31 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Spatial3DReadout("方位", "%.0f°".format(spatial3DAzimuth), Modifier.weight(1f))
-                        Spatial3DReadout("高度", "%.0f°".format(spatial3DElevation), Modifier.weight(1f))
+                        Spatial3DReadout(stringResource(R.string.sur_azimuth), "%.0f°".format(spatial3DAzimuth), Modifier.weight(1f))
+                        Spatial3DReadout(stringResource(R.string.sur_elevation), "%.0f°".format(spatial3DElevation), Modifier.weight(1f))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Spatial3DReadout("ITD 估算", "$itdUs µs", Modifier.weight(1f))
-                        Spatial3DReadout("ILD 估算", "%.1f dB".format(ildDb), Modifier.weight(1f))
+                        Spatial3DReadout(stringResource(R.string.sur_itd_est), "$itdUs µs", Modifier.weight(1f))
+                        Spatial3DReadout(stringResource(R.string.sur_ild_est), "%.1f dB".format(ildDb), Modifier.weight(1f))
                     }
                     // 四个运行方式按钮（2x2）
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Spatial3DModeButton("固定方位", 0, spatial3DMode, Modifier.weight(1f)) {
+                            Spatial3DModeButton(stringResource(R.string.sur_mode_fixed), 0, spatial3DMode, Modifier.weight(1f)) {
                                 viewModel.setSpatial3DMode(0)
                             }
-                            Spatial3DModeButton("顺时针旋转", 1, spatial3DMode, Modifier.weight(1f)) {
+                            Spatial3DModeButton(stringResource(R.string.sur_mode_cw), 1, spatial3DMode, Modifier.weight(1f)) {
                                 viewModel.setSpatial3DMode(1)
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Spatial3DModeButton("逆时针旋转", 2, spatial3DMode, Modifier.weight(1f)) {
+                            Spatial3DModeButton(stringResource(R.string.sur_mode_ccw), 2, spatial3DMode, Modifier.weight(1f)) {
                                 viewModel.setSpatial3DMode(2)
                             }
-                            Spatial3DModeButton("无序随机", 3, spatial3DMode, Modifier.weight(1f)) {
+                            Spatial3DModeButton(stringResource(R.string.sur_mode_random), 3, spatial3DMode, Modifier.weight(1f)) {
                                 viewModel.setSpatial3DMode(3)
                             }
                         }
@@ -1110,8 +1113,8 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("前后方位增强", fontSize = 11.sp, color = ScColors.TextMain)
-                        Text("（后方 8k 陷波加深）", fontSize = 10.sp, color = ScColors.TextSub)
+                        Text(stringResource(R.string.sur_fb_enhance), fontSize = 11.sp, color = ScColors.TextMain)
+                        Text(stringResource(R.string.sur_fb_note), fontSize = 10.sp, color = ScColors.TextSub)
                         Spacer(modifier = Modifier.weight(1f))
                         ScTinySwitch(
                             checked = spatial3DFrontBack,
@@ -1125,7 +1128,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text("速度", fontSize = 11.sp, color = ScColors.TextMain)
+                            Text(stringResource(R.string.sur_speed), fontSize = 11.sp, color = ScColors.TextMain)
                             androidx.compose.material3.Slider(
                                 value = spatial3DSpeed,
                                 onValueChange = { viewModel.setSpatial3DSpeed(it) },
@@ -1136,10 +1139,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         ScInfoChip(
-                            body = "独立效果器：立体声 → 双耳 HRTF（SADIE II 真人数据，19 仰角层 × 828 IR、" +
-                            "64-tap 最小相位 + 独立 ITD）。与经典环绕 / Ambisonic / 7.1 四选一互斥；" +
-                            "关闭时整节点旁路，不影响其他音效。方位盘可拖锚点；固定方位下手绘，" +
-                            "旋转/随机模式按速度自动运动。",
+                            body = stringResource(R.string.sur_3d_info),
                             title = stringResource(R.string.effect_spatial3d),
                         )
                     }
@@ -1176,7 +1176,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
-                        text = "右声道延迟：${"%.1f".format(diffSurroundDelayMs)}ms · 0=原样，越大声像越偏左",
+                        text = stringResource(R.string.sur_diff_delay, "%.1f".format(diffSurroundDelayMs)),
                         fontSize = 11.sp,
                         color = ScColors.TextSub,
                     )
@@ -1326,17 +1326,17 @@ private fun Spatial3DStage(
                 style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f))
         }
         // 方位/高度标签
-        Text("前 0°", fontSize = 10.sp, color = ScColors.TextSub,
+        Text(stringResource(R.string.sur_deg_front), fontSize = 10.sp, color = ScColors.TextSub,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
-        Text("后 180°", fontSize = 10.sp, color = ScColors.TextSub,
+        Text(stringResource(R.string.sur_deg_back), fontSize = 10.sp, color = ScColors.TextSub,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
-        Text("左 -90°", fontSize = 10.sp, color = ScColors.TextSub,
+        Text(stringResource(R.string.sur_deg_left), fontSize = 10.sp, color = ScColors.TextSub,
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp))
-        Text("右 90°", fontSize = 10.sp, color = ScColors.TextSub,
+        Text(stringResource(R.string.sur_deg_right), fontSize = 10.sp, color = ScColors.TextSub,
             modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
-        Text("上 +90°", fontSize = 9.sp, color = ScColors.TextSub.copy(alpha = 0.75f),
+        Text(stringResource(R.string.sur_deg_up), fontSize = 9.sp, color = ScColors.TextSub.copy(alpha = 0.75f),
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 22.dp))
-        Text("下 -90°", fontSize = 9.sp, color = ScColors.TextSub.copy(alpha = 0.75f),
+        Text(stringResource(R.string.sur_deg_down), fontSize = 9.sp, color = ScColors.TextSub.copy(alpha = 0.75f),
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp))
     }
 }
@@ -1432,7 +1432,7 @@ private fun VsTrimColumn(
             )
         }
         Text(
-            text = if (muted) "静音" else "%.1f".format(value),
+            text = if (muted) stringResource(R.string.sur_muted) else "%.1f".format(value),
             fontSize = 10.sp,
             color = if (muted) ScColors.TextSub else ScColors.TextMain,
         )

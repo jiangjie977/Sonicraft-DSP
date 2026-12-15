@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.theme.ScColors
 
 /**
@@ -106,7 +108,7 @@ fun PrivacyConsentScreen(
             ) {
                 SummaryNote()
 
-                PRIVACY_SECTIONS.forEachIndexed { index, (title, body) ->
+                privacySections().forEachIndexed { index, (title, body) ->
                     if (index == 0) {
                         Spacer(Modifier.height(16.dp))
                     } else {
@@ -121,7 +123,7 @@ fun PrivacyConsentScreen(
 
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "完整版本见「我的 → 隐私与合规」，或仓库根目录的 PRIVACY_POLICY.md",
+                    text = stringResource(R.string.pv_full_where),
                     fontSize = 10.5.sp,
                     lineHeight = 16.sp,
                     color = ScColors.TextSub.copy(alpha = 0.85f),
@@ -142,7 +144,7 @@ fun PrivacyConsentScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Text(
-                text = "点击「同意并继续」，表示你已阅读并同意上述全部条款",
+                text = stringResource(R.string.pv_agree_note),
                 modifier = Modifier.fillMaxWidth(),
                 fontSize = 10.5.sp,
                 lineHeight = 15.sp,
@@ -162,7 +164,7 @@ fun PrivacyConsentScreen(
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(0.dp),
                 ) {
-                    Text(text = "不同意并退出", fontSize = 13.sp, color = ScColors.TextSub)
+                    Text(text = stringResource(R.string.pv_decline), fontSize = 13.sp, color = ScColors.TextSub)
                 }
                 Button(
                     onClick = onAgree,
@@ -174,7 +176,7 @@ fun PrivacyConsentScreen(
                     contentPadding = PaddingValues(0.dp),
                 ) {
                     Text(
-                        text = "同意并继续",
+                        text = stringResource(R.string.pv_agree),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -204,7 +206,7 @@ private fun PrivacyHeader() {
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "隐私政策与用户协议",
+            text = stringResource(R.string.pv_header_title),
             fontSize = 19.sp,
             fontWeight = FontWeight.ExtraBold,
             color = ScColors.TextMain,
@@ -212,7 +214,7 @@ private fun PrivacyHeader() {
         )
         Spacer(Modifier.height(5.dp))
         Text(
-            text = "Sonicraft · 本地音频处理工具 · 不联网",
+            text = stringResource(R.string.pv_header_sub),
             fontSize = 11.5.sp,
             color = ScColors.TextSub,
             textAlign = TextAlign.Center,
@@ -237,7 +239,7 @@ private fun SummaryNote() {
                 .background(ScColors.Primary.copy(alpha = 0.65f)),
         )
         Text(
-            text = PRIVACY_SUMMARY,
+            text = privacySummary(),
             modifier = Modifier.padding(start = 11.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
             fontSize = 12.5.sp,
             lineHeight = 19.sp,

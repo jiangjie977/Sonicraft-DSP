@@ -188,22 +188,22 @@ internal fun ScFdnDetailContent(viewModel: MainViewModel) {
     // 这个函数现在是混响组详情页里的**槽卡内容**，外层槽卡已经有白卡外壳（描边 + 阴影），
     // 里面再包一层 ScCard 就成了卡片套卡片 —— 滑块四周会多出一圈描边和一圈内缩。
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(text = "房间尺寸：${"%.2f".format(fdnRoomSize)}", fontSize = 12.sp, color = ScColors.TextMain)
+            Text(text = stringResource(R.string.lows_fdn_room, "%.2f".format(fdnRoomSize)), fontSize = 12.sp, color = ScColors.TextMain)
             Slider(value = fdnRoomSize, onValueChange = viewModel::setFdnRoomSize, valueRange = 0f..1f)
             // 标签从「湿度/阻尼」改为「高频阻尼」：natively
             // `damp = 0.9 - humidity * 0.65`，数值越大 → 阻尼越强 → 高频衰减越快、尾巴越暗。
             // 叫「湿度」在物理上是反的（湿度大应该更"湿"、尾巴更长），而且和右侧已有的
             // 「湿声 / 干声」两个混音比例混在一起，用户会以为是同一类东西。
-            Text(text = "高频阻尼：${"%.2f".format(fdnHumidity)}（越大尾巴越暗）", fontSize = 12.sp, color = ScColors.TextMain)
+            Text(text = stringResource(R.string.lows_fdn_humidity, "%.2f".format(fdnHumidity)), fontSize = 12.sp, color = ScColors.TextMain)
             Slider(value = fdnHumidity, onValueChange = viewModel::setFdnHumidity, valueRange = 0f..1f)
-            Text(text = "混响宽度：${"%.2f".format(fdnStereoWidth)}", fontSize = 12.sp, color = ScColors.TextMain)
+            Text(text = stringResource(R.string.lows_fdn_width, "%.2f".format(fdnStereoWidth)), fontSize = 12.sp, color = ScColors.TextMain)
             Slider(value = fdnStereoWidth, onValueChange = viewModel::setFdnStereoWidth, valueRange = 0f..1f)
-            Text(text = "混响：${"%.2f".format(fdnWet)}", fontSize = 12.sp, color = ScColors.TextMain)
+            Text(text = stringResource(R.string.lows_fdn_wet, "%.2f".format(fdnWet)), fontSize = 12.sp, color = ScColors.TextMain)
             Slider(value = fdnWet, onValueChange = viewModel::setFdnWet, valueRange = 0f..1f)
-            Text(text = "干声：${"%.2f".format(fdnDry)}", fontSize = 12.sp, color = ScColors.TextMain)
+            Text(text = stringResource(R.string.lows_fdn_dry, "%.2f".format(fdnDry)), fontSize = 12.sp, color = ScColors.TextMain)
             Slider(value = fdnDry, onValueChange = viewModel::setFdnDry, valueRange = 0f..1f)
             Text(
-                text = "拓扑档位：${if (fdnMode >= 0.5f) "轻量 4+2" else "全规格 8+4"}",
+                text = stringResource(R.string.lows_fdn_topo, if (fdnMode >= 0.5f) stringResource(R.string.lows_fdn_lite) else stringResource(R.string.lows_fdn_full)),
                 fontSize = 12.sp,
                 color = ScColors.TextMain,
             )
@@ -213,8 +213,7 @@ internal fun ScFdnDetailContent(viewModel: MainViewModel) {
             //      「梳状（comb）」是 Schroeder 混响结构的说法，混用会误导懂行的人。
             //   ② 「LFO 拍频打散」：不是标准表述。标准说法是「LFO 调制延迟长度、
             //      抑制金属声（metallic artifacts）」，作用是打散模态共振，与"拍频"无关。
-            ScInfoChip(body = "反馈延迟网络（FDN）：每声道 8 条延迟线 + 4 级全通扩散（轻量档 4+2），" +
-                    "配分数延迟插值、高频阻尼、DC 阻断，并以 LFO 微调延迟长度抑制金属声。", title = stringResource(R.string.effect_lowfreq))
+            ScInfoChip(body = stringResource(R.string.lows_fdn_info), title = stringResource(R.string.effect_lowfreq))
     }
 }
 
@@ -256,7 +255,7 @@ internal fun ScDynamicBassDetailContent(viewModel: MainViewModel) {
             // 对应的 prefs 键与 DSP 参数**保留不动**（老用户的值不丢，
             // 未来若要把增强做起来也不必迁移）。
             ScKnob(
-                label = "低音频率",
+                label = stringResource(R.string.lows_bass_freq),
                 value = focus,
                 min = 40f, max = 150f,
                 signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
@@ -265,7 +264,7 @@ internal fun ScDynamicBassDetailContent(viewModel: MainViewModel) {
                 onValueChange = { viewModel.setDynamicBassFocus(it) },
             )
             ScKnob(
-                label = "保护",
+                label = stringResource(R.string.lows_protect),
                 value = protect * 100f,
                 min = 0f, max = 100f,
                 signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
@@ -281,20 +280,18 @@ internal fun ScDynamicBassDetailContent(viewModel: MainViewModel) {
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("次低频清理", fontSize = 11.sp, color = ScColors.TextSub)
+            Text(stringResource(R.string.lows_subsonic_clean), fontSize = 11.sp, color = ScColors.TextSub)
             Spacer(modifier = Modifier.width(6.dp))
             for (hz in listOf(0f, 30f, 40f, 50f)) {
                 ScAdvChip(
-                    text = if (hz == 0f) "关" else "%.0f".format(hz),
+                    text = if (hz == 0f) stringResource(R.string.common_off) else "%.0f".format(hz),
                     active = kotlin.math.abs(subsonic - hz) < 0.5f,
                 ) { viewModel.setDynamicBassSubsonic(hz) }
                 Spacer(modifier = Modifier.width(4.dp))
             }
         }
 
-        ScInfoChip(body = "本效果器不做增强，只做两件事：① 次低频清理 —— 切掉耳机/喇叭放不出的" +
-                "极低频，把单元行程留给听得到的频段；② 峰值保护 —— 分频点以下的低频超过阈值" +
-                "时压住，防止小尺寸单元机械过载。要「听得出低音变多」请用低音增强。", title = stringResource(R.string.effect_lowfreq))
+        ScInfoChip(body = stringResource(R.string.lows_protect_info), title = stringResource(R.string.effect_lowfreq))
     }
 }
 
@@ -332,14 +329,14 @@ internal fun ScBassEnhanceDetailContent(viewModel: MainViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ScAdvChip(
-                text = "经典",
+                text = stringResource(R.string.lows_mode_classic),
                 active = isClassic,
                 onClick = {
                     viewModel.setBassEnhanceMode(AudioEngine.BASS_ENHANCE_MODE_CLASSIC)
                 },
             )
             ScAdvChip(
-                text = "动态",
+                text = stringResource(R.string.lows_mode_dynamic),
                 active = !isClassic,
                 onClick = {
                     viewModel.setBassEnhanceMode(AudioEngine.BASS_ENHANCE_MODE_DYNAMIC)
@@ -363,7 +360,7 @@ internal fun ScBassEnhanceDetailContent(viewModel: MainViewModel) {
                     onValueChange = { viewModel.setBassEnhanceClassicGain(it) },
                 )
                 ScKnob(
-                    label = "频率",
+                    label = stringResource(R.string.lows_freq),
                     value = classicCenter,
                     min = 30f, max = 120f,
                     signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
@@ -381,9 +378,7 @@ internal fun ScBassEnhanceDetailContent(viewModel: MainViewModel) {
                     onValueChange = { viewModel.setBassEnhanceClassicQ(it) },
                 )
             }
-            ScInfoChip(body = "经典模式：把「频率」以下的低频单独滤出来，按「增益」叠加回原信号。" +
-                    "做法朴素直接，低频厚实、略带糊感。Q 越高，截止点附近越「鼓」。" +
-                    "这三个参数与动态模式完全独立，切换不会互相覆盖。", title = stringResource(R.string.effect_lowfreq))
+            ScInfoChip(body = stringResource(R.string.lows_classic_info), title = stringResource(R.string.effect_lowfreq))
         } else {
             // ---- 动态模式：三个旋钮（强度 / 下潜 / 冲击）----
             Row(
@@ -391,7 +386,7 @@ internal fun ScBassEnhanceDetailContent(viewModel: MainViewModel) {
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 ScKnob(
-                    label = "强度",
+                    label = stringResource(R.string.lows_intensity),
                     value = amount * 100f,
                     min = 0f, max = 100f,
                     signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
@@ -400,7 +395,7 @@ internal fun ScBassEnhanceDetailContent(viewModel: MainViewModel) {
                     onValueChange = { viewModel.setBassEnhanceAmount(it / 100f) },
                 )
                 ScKnob(
-                    label = "下潜",
+                    label = stringResource(R.string.lows_depth),
                     value = deep * 100f,
                     min = 0f, max = 100f,
                     signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
@@ -409,7 +404,7 @@ internal fun ScBassEnhanceDetailContent(viewModel: MainViewModel) {
                     onValueChange = { viewModel.setBassEnhanceDeep(it / 100f) },
                 )
                 ScKnob(
-                    label = "冲击",
+                    label = stringResource(R.string.lows_punch),
                     value = punch * 100f,
                     min = 0f, max = 100f,
                     signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
@@ -418,9 +413,7 @@ internal fun ScBassEnhanceDetailContent(viewModel: MainViewModel) {
                     onValueChange = { viewModel.setBassEnhancePunch(it / 100f) },
                 )
             }
-            ScInfoChip(body = "动态模式：低频 EQ（60Hz 搁架 + 45Hz 钟形）叠加动态补偿 —— 音量越小" +
-                    "补得越多、越大几乎不动。下潜额外生成低八度次谐波，冲击放大瞬态沿" +
-                    "让鼓点更「实」。只叠加增量、不替换原信号，中高频基本不动。", title = stringResource(R.string.effect_lowfreq))
+            ScInfoChip(body = stringResource(R.string.lows_dynamic_info), title = stringResource(R.string.effect_lowfreq))
         }
     }
 }
@@ -454,7 +447,7 @@ internal fun ScVirtualBassDetailContent(viewModel: MainViewModel) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     ScKnob(
-                        label = "强度",
+                        label = stringResource(R.string.lows_intensity),
                         value = amount * 100f,
                         min = 0f, max = 100f,
                         signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
@@ -466,7 +459,7 @@ internal fun ScVirtualBassDetailContent(viewModel: MainViewModel) {
                     // 于是左/右列中心精确落在 1/6 与 5/6，与上方三旋钮的第 1、3 只对齐
                     Spacer(Modifier.width(83.dp))
                     ScKnob(
-                        label = "谐波量",
+                        label = stringResource(R.string.lows_harmonic),
                         value = harmonic * 100f,
                         min = 0f, max = 200f,
                         signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
@@ -480,7 +473,7 @@ internal fun ScVirtualBassDetailContent(viewModel: MainViewModel) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     ScKnob(
-                        label = "中频直通",
+                        label = stringResource(R.string.lows_mid_passthrough),
                         value = midGain * 100f,
                         min = 0f, max = 100f,
                         signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
@@ -490,7 +483,7 @@ internal fun ScVirtualBassDetailContent(viewModel: MainViewModel) {
                     )
                     Spacer(Modifier.width(83.dp))
                     ScKnob(
-                        label = "高频直通",
+                        label = stringResource(R.string.lows_high_passthrough),
                         value = highGain * 100f,
                         min = 0f, max = 100f,
                         signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
@@ -502,7 +495,7 @@ internal fun ScVirtualBassDetailContent(viewModel: MainViewModel) {
             }
             // 中心：跟随速度（速率参数，视觉上作为这一组的枢纽）
             ScKnob(
-                label = "跟随速度",
+                label = stringResource(R.string.lows_follow_speed),
                 value = envRate,
                 min = 5f, max = 150f,
                 signed = false, sizeDp = 86, textScale = 0.5f, labelSize = 14f,
@@ -514,9 +507,7 @@ internal fun ScVirtualBassDetailContent(viewModel: MainViewModel) {
         }
 
 
-        ScInfoChip(body = "把外放放不出的 80~150Hz 翻译成能放出的 160~300Hz 谐波，让大脑" +
-                "「补」出低频。强度是干湿比：0 = 纯原声、100% = 只留谐波。" +
-                "中/高频直通量控制原声中段与高段保留多少。", title = stringResource(R.string.effect_lowfreq))
+        ScInfoChip(body = stringResource(R.string.lows_vbass_info), title = stringResource(R.string.effect_lowfreq))
     }
 }
 
@@ -571,7 +562,7 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
                 // （1~3dB），所以它**不是低音增强器**，叫"动态低音"名不副实。
                 // 设备无关（分频重构 + 保护，与耳机/外放无关）。
                 ScSlotHeader(
-                    title = "低音保护",
+                    title = stringResource(R.string.lows_section_protect),
                     checked = dynamicBassEnabled && sectionEnabled,
                     onCheckedChange = { viewModel.setDynamicBassEnabled(!dynamicBassEnabled) },
                     switchEnabled = sectionEnabled,
@@ -581,14 +572,13 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
                 if (dynExpanded) {
                     if (!sectionEnabled) {
                         Text(
-                            text = "低频管家总开关已关闭——整体旁通。到音效库打开后，" +
-                                "两张卡按各自开关恢复。",
+                            text = stringResource(R.string.lows_master_off_full),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                         )
                     } else if (!dynamicBassEnabled) {
                         Text(
-                            text = "当前旁路——参数可预调，开启后生效。",
+                            text = stringResource(R.string.hint_bypassed),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                         )
@@ -614,7 +604,7 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 ScSlotHeader(
-                    title = "低音增强",
+                    title = stringResource(R.string.lows_section_boost),
                     checked = bassEnhanceEnabled && sectionEnabled,
                     onCheckedChange = { viewModel.setBassEnhanceEnabled(!bassEnhanceEnabled) },
                     switchEnabled = sectionEnabled,
@@ -624,13 +614,13 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
                 if (beExpanded) {
                     if (!sectionEnabled) {
                         Text(
-                            text = "低频管家总开关已关闭——整体旁通。",
+                            text = stringResource(R.string.lows_master_off_short),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                         )
                     } else if (!bassEnhanceEnabled) {
                         Text(
-                            text = "当前旁路——参数可预调，开启后生效。",
+                            text = stringResource(R.string.hint_bypassed),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                         )
@@ -656,7 +646,7 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 ScSlotHeader(
-                    title = "虚拟低音 · 外放",
+                    title = stringResource(R.string.lows_section_vbass),
                     checked = virtualBassEnabled && sectionEnabled,
                     onCheckedChange = {
                         if (virtualBassEnabled) {
@@ -678,13 +668,13 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
                 if (vbExpanded) {
                     if (!sectionEnabled) {
                         Text(
-                            text = "低频管家总开关已关闭——整体旁通。",
+                            text = stringResource(R.string.lows_master_off_short),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                         )
                     } else if (!virtualBassEnabled) {
                         Text(
-                            text = "当前旁路——参数可预调，开启后生效。",
+                            text = stringResource(R.string.hint_bypassed),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                         )
@@ -700,10 +690,9 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
     if (showHeadphoneWarning) {
         AlertDialog(
             onDismissRequest = { showHeadphoneWarning = false },   // 点外部 = 取消，不开启
-            title = { Text("虚拟低音更适合外放", fontSize = 16.sp) },
+            title = { Text(stringResource(R.string.lows_vbass_warn_title), fontSize = 16.sp) },
             text = {
-                ScInfoChip(body = "该算法通过心理声学模拟增强低频效果，更适合小型扬声器外放。" +
-                        "耳机使用时易出现低频浑浊、失真，耳机模式请尽量关闭此功能。", title = stringResource(R.string.effect_lowfreq))
+                ScInfoChip(body = stringResource(R.string.lows_vbass_warn_body), title = stringResource(R.string.effect_lowfreq))
             },
             confirmButton = {
                 TextButton(
@@ -711,7 +700,7 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
                         viewModel.setVirtualBassEnabled(true)
                         showHeadphoneWarning = false
                     },
-                ) { Text("继续使用") }
+                ) { Text(stringResource(R.string.lows_continue)) }
             },
             dismissButton = {
                 TextButton(
@@ -723,7 +712,7 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
                         // 文案叫「关闭提醒」，实际作用是取消这次操作。
                         showHeadphoneWarning = false
                     },
-                ) { Text("关闭提醒") }
+                ) { Text(stringResource(R.string.lows_close_warn)) }
             },
         )
     }

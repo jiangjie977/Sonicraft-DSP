@@ -194,11 +194,10 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     restoreLabel?.let { label ->
         AlertDialog(
             onDismissRequest = { restoreLabel = null },
-            title = { Text("发现配置备份") },
+            title = { Text(stringResource(R.string.home_restore_title)) },
             text = {
                 Text(
-                    "当前没有任何自定义配置，检测到 $label 的自动备份。\n" +
-                        "是否恢复到该备份？（恢复后需要重启应用）",
+                    stringResource(R.string.home_restore_msg, label),
                 )
             },
             confirmButton = {
@@ -209,10 +208,10 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             ?.let { context.startActivity(it) }
                         Runtime.getRuntime().exit(0)
                     }
-                }) { Text("恢复并重启") }
+                }) { Text(stringResource(R.string.home_restore_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { restoreLabel = null }) { Text("不用") }
+                TextButton(onClick = { restoreLabel = null }) { Text(stringResource(R.string.home_restore_decline)) }
             },
         )
     }
@@ -389,12 +388,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     // 两个开关并列在各自的卡片上，语义更直白）。
                     // 因此这里不再传 enabled / onEnabledChange —— 页头不渲染开关。
                     title = stringResource(R.string.effect_compressor),
-                    subtitle = "多段压限 + 单段压缩器（互斥联动）",
+                    subtitle = stringResource(R.string.home_sub_compressor),
                     onBack = { bandOpen = false },
                 ) { ScBandDetailContent(viewModel) }
                 widthOpen -> ScEffectDetailPage(
                     title = stringResource(R.string.effect_width),
-                    subtitle = "M/S 矩阵 · 0 单声道 / 1 原样 / 2 加倍",
+                    subtitle = stringResource(R.string.home_sub_width),
                     enabled = stereoWidthEnabled,
                     onEnabledChange = viewModel::setStereoWidthEnabled,
                     onBack = { widthOpen = false },
@@ -407,7 +406,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 ) { ScVsDetailContent(viewModel) }
                 limiterOpen -> ScEffectDetailPage(
                     title = stringResource(R.string.effect_limiter),
-                    subtitle = "末级防削波安全网 · 输出上限钳位",
+                    subtitle = stringResource(R.string.home_sub_limiter),
                     enabled = limiterEnabled,
                     onEnabledChange = viewModel::setLimiterEnabled,
                     onBack = { limiterOpen = false },
@@ -417,14 +416,14 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 // 页头**不再有总开关** —— 总闸在音效库卡片上，与压限器/混响一致。
                 dynBassOpen -> ScEffectDetailPage(
                     title = stringResource(R.string.effect_lowfreq),
-                    subtitle = "三种低频方案 · 可叠加",
+                    subtitle = stringResource(R.string.home_sub_lowfreq),
                     onBack = { dynBassOpen = false },
                 ) { ScLowfreqGroupDetail(viewModel) }
                 // 机架：脚本机架从设置页迁来这里，页头不放开关
                 // （总闸在音效库「机架」卡片上，与压限器/混响一致）
                 rackOpen -> ScEffectDetailPage(
                     title = stringResource(R.string.effect_rack),
-                    subtitle = "脚本槽位 ×3 · SCVM（类 C / EEL 子集）",
+                    subtitle = stringResource(R.string.home_sub_rack),
                     enabled = scriptEnabled,
                     onEnabledChange = viewModel::setScriptEffectEnabled,
                     onBack = { rackOpen = false },
@@ -445,7 +444,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 // 页头不放开关（与压限器一致）—— 总闸在音效库的「混响」卡片上
                 else -> ScEffectDetailPage(
                     title = stringResource(R.string.effect_reverb),
-                    subtitle = "卷积混响 + 算法混响（可叠加）",
+                    subtitle = stringResource(R.string.home_sub_reverb),
                     onBack = { reverbOpen = false },
                 ) { ScReverbGroupDetail(viewModel) }
             }
@@ -503,9 +502,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 Column {
                     Text(
                         text = when (page) {
-                            0 -> "音效库"
-                            1 -> "预设与收藏"
-                            else -> "我的"
+                            0 -> stringResource(R.string.home_page_effects)
+                            1 -> stringResource(R.string.home_page_presets)
+                            else -> stringResource(R.string.home_page_mine)
                         },
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
@@ -517,9 +516,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         // 页面里实际是设置/隐私/Capture/诊断；首页那个用了半角句点，与其它两页
                         // 的「·」分隔符不一致，一并统一。
                         text = when (page) {
-                            0 -> "深度适配 · 定制 DSP 引擎"
-                            1 -> "场景组合 · EQ 预设 · 收藏脉冲"
-                            else -> "设置 · 隐私 · 诊断"
+                            0 -> stringResource(R.string.home_page_effects_sub)
+                            1 -> stringResource(R.string.home_page_presets_sub)
+                            else -> stringResource(R.string.home_page_mine_sub)
                         },
                         fontSize = 12.sp,
                         color = ScColors.TextSub,
@@ -527,7 +526,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 }
                 // U8x：Z 徽章退役；仅「我的」页在此位显示「星云 AIOS 深度适配」胶囊（自 ScCardHeader 迁入）
                 if (page == 2) {
-                    ScPill(text = "${SysInfo.romName} 深度适配", variant = ScPillVariant.Teal)
+                    ScPill(text = stringResource(R.string.home_badge_adapt, SysInfo.romName), variant = ScPillVariant.Teal)
                 }
             }
 
@@ -556,7 +555,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             viewModel.clearCaptureBrokenWarning()
                             startAudioByMode()
                         }) {
-                            Text("重新授权", fontSize = 13.sp, color = ScColors.Primary)
+                            Text(stringResource(R.string.home_reauth), fontSize = 13.sp, color = ScColors.Primary)
                         }
                     }
                 }
@@ -584,7 +583,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             color = ScColors.Warn,
                         )
                         TextButton(onClick = { viewModel.clearSelfAudioWarning() }) {
-                            Text("知道了", fontSize = 13.sp, color = ScColors.Primary)
+                            Text(stringResource(R.string.common_got_it), fontSize = 13.sp, color = ScColors.Primary)
                         }
                     }
                 }
@@ -619,16 +618,16 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             lbUnsupported?.let { msg ->
                 AlertDialog(
                     onDismissRequest = { viewModel.dismissLoopbackUnsupported() },
-                    title = { Text("Loopback 模式不可用") },
+                    title = { Text(stringResource(R.string.home_loopback_unavailable)) },
                     text = { Text(msg, style = MaterialTheme.typography.bodySmall) },
                     confirmButton = {
                         TextButton(onClick = { viewModel.confirmUseMpMode() }) {
-                            Text("切换到 Stellar+MP")
+                            Text(stringResource(R.string.home_switch_to_mp))
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { viewModel.dismissLoopbackUnsupported() }) {
-                            Text("暂不切换")
+                            Text(stringResource(R.string.home_not_now))
                         }
                     },
                 )
@@ -641,12 +640,10 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             if (!batteryIgnored && !batteryDlgDismissed) {
                 AlertDialog(
                     onDismissRequest = { batteryDlgDismissed = true },
-                    title = { Text("电池优化未豁免") },
+                    title = { Text(stringResource(R.string.home_battery_title)) },
                     text = {
                         Text(
-                            text = "未豁免时厂商省电策略可能在夜间冻结/终止本应用。" +
-                                "建议一键豁免，并在系统「电池 → 后台耗电管理」中允许本应用后台运行、" +
-                                "在最近任务中锁定后台卡片。",
+                            text = stringResource(R.string.home_battery_msg),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     },
@@ -654,10 +651,10 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         TextButton(onClick = {
                             batteryDlgDismissed = true
                             viewModel.requestIgnoreBatteryOptimization()
-                        }) { Text("一键豁免") }
+                        }) { Text(stringResource(R.string.home_battery_exempt)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { batteryDlgDismissed = true }) { Text("稍后再说") }
+                        TextButton(onClick = { batteryDlgDismissed = true }) { Text(stringResource(R.string.home_battery_later)) }
                     },
                 )
             }
@@ -697,7 +694,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     if (engineState is EngineState.Failed) {
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "⚠ 启动失败：常见为 RECORD_AUDIO / Stellar PROJECT_MEDIA / MediaProjection 未授予，失败原因见日志",
+                                text = stringResource(R.string.home_start_fail),
                                 modifier = Modifier.padding(14.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
@@ -762,7 +759,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = "知道了",
+                        text = stringResource(R.string.common_got_it),
                         fontSize = 12.sp,
                         color = ScColors.Primary,
                         modifier = Modifier
@@ -789,6 +786,7 @@ private fun P1LibrarySection(
     onOpenRack: () -> Unit,
     onOpenVs: () -> Unit,
 ) {
+    val context = LocalContext.current
     // U4：原「设置」区整体迁 P5 我的屏（ScSettingsSection）；U9m gateThreshold 亦迁限幅器详情页
     val takeoverError by viewModel.takeoverError.collectAsStateWithLifecycle()
     val engineState by viewModel.engineState.collectAsStateWithLifecycle()
@@ -840,7 +838,7 @@ private fun P1LibrarySection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                 ScKnob(
-                    label = "输入增益",
+                    label = stringResource(R.string.home_knob_input_gain),
                     value = inputGain,
                     min = 0f,
                     max = 2f,
@@ -854,7 +852,7 @@ private fun P1LibrarySection(
                     onValueChange = viewModel::setInputGain,
                 )
                 ScKnob(
-                    label = "输出增益",
+                    label = stringResource(R.string.home_knob_output_gain),
                     value = outputGain,
                     min = 0f,
                     // 0~2×：叠加输出级内建的 +1 dB 基准（AudioEngine.OUTPUT_MAKEUP_DB）
@@ -874,7 +872,7 @@ private fun P1LibrarySection(
                 // 声道平衡：左右标签贴弧条末端（U8f，弧 -225°/45° 端点在左下/右下）
                 Box(modifier = Modifier.padding(horizontal = 2.dp)) {
                     ScKnob(
-                        label = "声道平衡",
+                        label = stringResource(R.string.home_knob_balance),
                         value = balance,
                         min = -1f,
                         max = 1f,
@@ -883,16 +881,16 @@ private fun P1LibrarySection(
                         textScale = 0.6f,
                         format = { bal ->
                             when {
-                                bal < -0.05f -> "左 %.0f%%".format(-bal * 100)
-                                bal > 0.05f -> "右 %.0f%%".format(bal * 100)
-                                else -> "居中"
+                                bal < -0.05f -> context.getString(R.string.home_balance_left, -bal * 100)
+                                bal > 0.05f -> context.getString(R.string.home_balance_right, bal * 100)
+                                else -> context.getString(R.string.home_balance_center)
                             }
                         },
                         onDoubleTap = { viewModel.setBalance(0f) },
                         onValueChange = viewModel::setBalance,
                     )
                     Text(
-                        text = "左",
+                        text = stringResource(R.string.home_side_left),
                         fontSize = 10.sp,
                         color = ScColors.TextSub,
                         modifier = Modifier
@@ -900,7 +898,7 @@ private fun P1LibrarySection(
                             .padding(start = 10.dp, bottom = 19.dp),
                     )
                     Text(
-                        text = "右",
+                        text = stringResource(R.string.home_side_right),
                         fontSize = 10.sp,
                         color = ScColors.TextSub,
                         modifier = Modifier
@@ -914,7 +912,7 @@ private fun P1LibrarySection(
 
         // U4：效果预设按钮行退役——场景组合卡（P4 收藏屏）承载「内置+自定义快照+保存当前」
         // ---- 音效：参量均衡器 ----
-        Text(text = "音效", style = MaterialTheme.typography.titleSmall)
+        Text(text = stringResource(R.string.home_section_effects), style = MaterialTheme.typography.titleSmall)
         // （U9l：U6 信号链条退役——效果启停状态各卡片开关已表达，单帧耗时首卡健康格已有）
         // ---- 卡片顺序：压限器 → 限幅器 → 混响 → 立体声宽度 → 低频管家 → 参量均衡 → 机架 ----
         // 两列网格后自然成三组语义：动态类（压/限）、空间类（混响/宽度）、频率类（低频/均衡）。
@@ -923,7 +921,7 @@ private fun P1LibrarySection(
             // 压限器：标题从「多频段压限」改来，开关为组总闸
             ScEffectCard(
                 title = stringResource(R.string.effect_compressor),
-                subtitle = "多段 + 单段压缩",
+                subtitle = stringResource(R.string.home_card_compressor_sub),
                 icon = ScEffectIconKind.BURST,
                 enabled = sectionEnabled,
                 onClick = onOpenBand,
@@ -932,7 +930,7 @@ private fun P1LibrarySection(
             )
             ScEffectCard(
                 title = stringResource(R.string.effect_limiter),
-                subtitle = "防削波安全网",
+                subtitle = stringResource(R.string.home_card_limiter_sub),
                 icon = ScEffectIconKind.LIMITER,
                 enabled = limiterEnabled,
                 onClick = onOpenLimiter,
@@ -946,7 +944,7 @@ private fun P1LibrarySection(
                 title = stringResource(R.string.effect_reverb),
                 // 副标题压到 8 字：半宽卡放不下「卷积 + 算法 · 自定义 IR」，
                 // 自定义 IR 的名字在详情页里能看到，不必挤在卡上
-                subtitle = "卷积 + 算法",
+                subtitle = stringResource(R.string.home_card_reverb_sub),
                 icon = ScEffectIconKind.RINGS,
                 enabled = reverbSectionEnabled,
                 onClick = onOpenReverb,
@@ -955,7 +953,7 @@ private fun P1LibrarySection(
             )
             ScEffectCard(
                 title = stringResource(R.string.effect_width),
-                subtitle = "M/S 矩阵",
+                subtitle = stringResource(R.string.home_card_width_sub),
                 icon = ScEffectIconKind.PULSE,
                 enabled = stereoWidthEnabled,
                 onClick = onOpenWidth,
@@ -967,7 +965,7 @@ private fun P1LibrarySection(
             // 低频管家：内含动态低音（耳机）+ 虚拟低音（外放）两张槽卡，开关是**总闸**
             ScEffectCard(
                 title = stringResource(R.string.effect_lowfreq),
-                subtitle = "耳机 / 外放",
+                subtitle = stringResource(R.string.home_card_lowfreq_sub),
                 icon = ScEffectIconKind.BASS,
                 enabled = lowfreqSectionEnabled,
                 onClick = onOpenDynBass,
@@ -976,7 +974,7 @@ private fun P1LibrarySection(
             )
             ScEffectCard(
                 title = stringResource(R.string.effect_eq),
-                subtitle = "多段曲线校正",
+                subtitle = stringResource(R.string.home_card_eq_sub),
                 icon = ScEffectIconKind.EQ,
                 // 库卡片 = **组总闸**（与压限器/低频管家一致）；PEQ 与 AutoEq 是它的两张子卡
                 enabled = eqSectionEnabled,
@@ -998,7 +996,7 @@ private fun P1LibrarySection(
             // 副标题压到 8 字以内：半宽卡放不下原来那句「7 声道虚拟布局 · 双耳 HRTF 渲染」
             ScEffectCard(
                 title = stringResource(R.string.effect_surround),
-                subtitle = "耳机虚拟环绕",
+                subtitle = stringResource(R.string.home_card_surround_sub),
                 icon = ScEffectIconKind.WAVE,
                 enabled = surroundMaster,
                 onClick = onOpenVs,
@@ -1012,7 +1010,7 @@ private fun P1LibrarySection(
             // 机架：脚本机架自设置页迁来；开关为整机总闸
             ScEffectCard(
                 title = stringResource(R.string.effect_rack),
-                subtitle = "脚本槽位 ×3",
+                subtitle = stringResource(R.string.home_card_rack_sub),
                 icon = ScEffectIconKind.RACK,
                 enabled = scriptEnabled,
                 onClick = onOpenRack,
@@ -1069,13 +1067,13 @@ internal fun AppPickDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (mode == AppPickMode.TAKEOVER) "选择要接管（静音原声）的应用"
-                else "选择要排除（不捕获）的应用",
+                if (mode == AppPickMode.TAKEOVER) stringResource(R.string.home_pick_takeover_title)
+                else stringResource(R.string.home_pick_exclude_title),
             )
         },
         text = {
             if (apps.isEmpty()) {
-                Text("未找到可选择的第三方应用")
+                Text(stringResource(R.string.home_pick_empty))
             } else {
                 LazyColumn(modifier = Modifier.height(360.dp)) {
                     items(apps, key = { it.second }) { (label, pkg) ->
@@ -1095,7 +1093,13 @@ internal fun AppPickDialog(
                                 Text(label, fontSize = 14.sp)
                                 if (conflict) {
                                     Text(
-                                        text = "已${if (mode == AppPickMode.TAKEOVER) "在排除清单（勾选将自动移除）" else "在接管清单（勾选将自动移除）"}",
+                                        text = stringResource(
+                                            R.string.home_pick_conflict,
+                                            stringResource(
+                                                if (mode == AppPickMode.TAKEOVER) R.string.home_pick_conflict_exclude
+                                                else R.string.home_pick_conflict_takeover,
+                                            ),
+                                        ),
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.tertiary,
                                     )
@@ -1108,7 +1112,7 @@ internal fun AppPickDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text(if (mode == AppPickMode.TAKEOVER) "完成（实时生效）" else "完成（重启内录后生效）")
+                Text(stringResource(if (mode == AppPickMode.TAKEOVER) R.string.home_pick_done_takeover else R.string.home_pick_done_exclude))
             }
         },
     )

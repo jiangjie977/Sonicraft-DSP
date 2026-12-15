@@ -398,6 +398,9 @@ class DefaultAudioEngine @Inject constructor() : AudioEngine {
         withNative { it.setBufferFrames(frames) }
     }
 
+    override fun bufferState(): IntArray =
+        withNative { it.bufferState() } ?: intArrayOf(-1, 0)
+
     override fun vsSelfTest(): String =
         withNative { it.runVsSelfTest() } ?: "engine not ready"
 

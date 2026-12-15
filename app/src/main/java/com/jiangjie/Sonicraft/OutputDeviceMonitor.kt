@@ -5,6 +5,7 @@
 
 package com.jiangjie.Sonicraft
 
+import com.jiangjie.Sonicraft.R
 import android.content.Context
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -59,7 +60,7 @@ class OutputDeviceMonitor @Inject constructor(
      */
     data class CurrentOutput(val key: String, val label: String)
 
-    private val _current = MutableStateFlow(CurrentOutput(DEVICE_KEY_SPEAKER, LABEL_SPEAKER_CN))
+    private val _current = MutableStateFlow(CurrentOutput(DEVICE_KEY_SPEAKER, context.getString(R.string.output_speaker)))
 
     /** 当前输出（键+名，原子）——业务逻辑统一收这一个流 */
     val current: StateFlow<CurrentOutput> = _current.asStateFlow()
@@ -114,8 +115,8 @@ class OutputDeviceMonitor @Inject constructor(
         _current.value = CurrentOutput(
             key = key,
             label = when {
-                key == DEVICE_KEY_SPEAKER -> LABEL_SPEAKER_CN
-                else -> info?.productName?.toString()?.takeIf { it.isNotBlank() } ?: LABEL_HEADPHONE_CN
+                key == DEVICE_KEY_SPEAKER -> context.getString(R.string.output_speaker)
+                else -> info?.productName?.toString()?.takeIf { it.isNotBlank() } ?: context.getString(R.string.output_headphone)
             },
         )
     }
@@ -181,9 +182,6 @@ class OutputDeviceMonitor @Inject constructor(
         const val DEVICE_KEY_SPEAKER = "speaker"
         const val DEVICE_KEY_HEADPHONE = "headphone"
 
-        /*** 展示名（UI 角标用，不走 sanitize） */
-        const val LABEL_SPEAKER_CN = "扬声器"
-        const val LABEL_HEADPHONE_CN = "耳机"
 
         // BLE 两个类型 API 31+，此处用字面量避免 minSdk 更低时的 NewApi 告警
         const val TYPE_BLE_HEADSET_INT = 26

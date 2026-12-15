@@ -154,6 +154,8 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         val flags = debugCtx.applicationInfo.flags
         (flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
     }
+    val eqLegendIn = stringResource(R.string.eq_before)
+    val eqLegendOut = stringResource(R.string.eq_after)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // （U9p：锁定手绘+档位行下沉并入段数行——锁改小锁字符，省一整行）
         // 段数行（对齐 早期定制版 Bands 数字框 + 段增删）：段数任意 1~31（改段数
@@ -169,14 +171,14 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "段数 $eqMode",
+                text = stringResource(R.string.eq_bands_count, eqMode),
                 fontSize = 12.sp,
                 modifier = Modifier
                     .clickable { numEditValue = eqMode.toString(); numEditField = "bands" }
                     .padding(vertical = 4.dp),
             )
             Text(
-                text = "＋段",
+                text = stringResource(R.string.eq_add_band),
                 fontSize = 12.sp,
                 color = if (eqMode < 31) Color.Unspecified else ScPalette.Gray,
                 modifier = Modifier
@@ -187,7 +189,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     .padding(vertical = 4.dp),
             )
             Text(
-                text = "－段",
+                text = stringResource(R.string.eq_remove_band),
                 fontSize = 12.sp,
                 color = if (eqMode > 1) Color.Unspecified else ScPalette.Gray,
                 modifier = Modifier
@@ -199,7 +201,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             // 水平 padding 12dp 加宽点击区与胶囊底
             Icon(
                 imageVector = if (eqLocked) Icons.Filled.Lock else Icons.Filled.LockOpen,
-                contentDescription = if (eqLocked) "手绘已锁" else "锁定手绘",
+                contentDescription = if (eqLocked) stringResource(R.string.eq_lock_locked) else stringResource(R.string.eq_lock_unlock),
                 tint = if (eqLocked) ScStatus.Error else ScPalette.TextFaint,
                 modifier = Modifier
                     .clickable { eqLocked = !eqLocked }
@@ -223,7 +225,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 )
             }
             Text(
-                text = "选中段 ${selectedBand + 1}",
+                text = stringResource(R.string.eq_selected_band, selectedBand + 1),
                 fontSize = 12.sp,
                 modifier = Modifier.clickable(enabled = debuggable) {
                     axisTapCount++
@@ -341,7 +343,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             drawEqEditor(
                 size.width, size.height, freqs, eqBandGains, draggingBand,
                 eqBandQs, eqPreGainDb, eqBandTypes,
-                selectedBand, specIn, specOut,
+                selectedBand, specIn, specOut, eqLegendIn, eqLegendOut,
             )
         }
         // 对数频率刻度（20~20k 十档；曲线/滑条墙/频谱衬底共用同一真实轴）
@@ -412,12 +414,12 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         ) {
                 val bandColor = kBandColors[selectedBand % kBandColors.size]
                 ScKnob(
-                    "Q (点按输入)", eqBandQs.getOrElse(selectedBand) { 1f }, 0.1f, 8f, signed = false,
+                    stringResource(R.string.eq_knob_q), eqBandQs.getOrElse(selectedBand) { 1f }, 0.1f, 8f, signed = false,
                     modifier = Modifier.weight(1f), sizeDp = 88,
                     onLabelTap = { numEditValue = "%.2f".format(eqBandQs.getOrElse(selectedBand) { 1f }); numEditField = "q" },
                 ) { viewModel.setEqBandQ(selectedBand, it) }
                 ScKnob(
-                    "G (点按输入)", eqBandGains.getOrElse(selectedBand) { 0f }, -12f, 12f,
+                    stringResource(R.string.eq_knob_g), eqBandGains.getOrElse(selectedBand) { 0f }, -12f, 12f,
                     modifier = Modifier.weight(1.2f), sizeDp = 118,
                     onLabelTap = { numEditValue = "%.1f".format(eqBandGains.getOrElse(selectedBand) { 0f }); numEditField = "bandgain" },
                 ) { viewModel.setEqBandGain(selectedBand, it) }
@@ -433,7 +435,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     20000f
                 }
                 ScKnob(
-                    "F (点按输入)", freqs.getOrElse(selectedBand) { 1000f },
+                    stringResource(R.string.eq_knob_f), freqs.getOrElse(selectedBand) { 1000f },
                     fLo.coerceAtMost(fHi), fHi.coerceAtLeast(fLo),
                     modifier = Modifier.weight(1f), log = true, sizeDp = 88,
                     onLabelTap = { numEditValue = "%.0f".format(freqs.getOrElse(selectedBand) { 1000f }); numEditField = "freq" },
@@ -445,7 +447,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         val selType = eqBandTypes.getOrElse(selectedBand) { 0 }
         // 段类型（对齐 早期定制版 PK/LSC/HSC 下拉）：PK=钟形峰、LSC=低架、HSC=高架
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(text = "类型：", fontSize = 13.sp)
+            Text(text = stringResource(R.string.eq_type), fontSize = 13.sp)
             listOf(0 to "PK", 1 to "LSC", 2 to "HSC").forEach { (t, name) ->
                 TextButton(onClick = { viewModel.setEqBandType(selectedBand, t) }) {
                     Text(
@@ -459,13 +461,13 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         }
         if (selType != 0) {
             Text(
-                text = "shelf 类型（LSC/HSC）Q 不生效（RBJ S=1 口径）",
+                text = stringResource(R.string.eq_shelf_note),
                 fontSize = 11.sp,
                 color = ScPalette.TextFaint,
             )
         }
         Row {
-            Text(text = "预设", fontSize = 13.sp)
+            Text(text = stringResource(R.string.eq_presets), fontSize = 13.sp)
             Spacer(modifier = Modifier.weight(1f))
         }
         // 内置预设：10 个一行铺不下（人声之后被截断）→ U9p5 改横向可滑动。
@@ -483,10 +485,10 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         }
         // 自定义预设（关键帧：完整快照=模式+增益+Q+频率）
         Row(modifier = Modifier.fillMaxWidth()) {
-            Text(text = "\u81ea\u5b9a\u4e49\u9884\u8bbe", fontSize = 13.sp)
+            Text(text = stringResource(R.string.eq_custom_presets), fontSize = 13.sp)
             Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = { presetName = ""; showSaveDialog = true }) {
-                Text(text = "\u4fdd\u5b58\u5f53\u524d", fontSize = 12.sp)
+                Text(text = stringResource(R.string.eq_save_current_btn), fontSize = 12.sp)
             }
         }
         // 自定义预设列表：同样横向可滑动（U9p5，与内置预设行一致）
@@ -513,18 +515,18 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     TextButton(onClick = {
                         viewModel.saveEqUserPreset(presetName)
                         showSaveDialog = false
-                    }) { Text(text = "\u4fdd\u5b58") }
+                    }) { Text(text = stringResource(R.string.common_save)) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showSaveDialog = false }) { Text(text = "\u53d6\u6d88") }
+                    TextButton(onClick = { showSaveDialog = false }) { Text(text = stringResource(R.string.common_cancel)) }
                 },
-                title = { Text(text = "\u4fdd\u5b58\u4e3a\u81ea\u5b9a\u4e49\u9884\u8bbe") },
+                title = { Text(text = stringResource(R.string.eq_save_preset_title)) },
                 text = {
                     androidx.compose.material3.OutlinedTextField(
                         value = presetName,
                         onValueChange = { presetName = it },
                         singleLine = true,
-                        placeholder = { Text(text = "\u7559\u7a7a\u81ea\u52a8\u547d\u540d\u4e3a\u300c\u9884\u8bbe N\u300d") },
+                        placeholder = { Text(text = stringResource(R.string.eq_save_preset_placeholder)) },
                     )
                 },
             )
@@ -533,10 +535,10 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         // 的 clamp 精确输入。解析失败静默关闭=不改值）
         numEditField?.let { field ->
             val (title, hint) = when (field) {
-                "q" -> "输入 Q 值（段 ${selectedBand + 1}）" to "0.3 ~ 8.0"
-                "bandgain" -> "输入增益 dB（段 ${selectedBand + 1}）" to "-12.0 ~ 12.0"
-                "freq" -> "输入频率 Hz（段 ${selectedBand + 1}）" to "20 ~ 20000"
-                else -> "输入段数（重置为默认平直）" to "1 ~ 31"
+                "q" -> stringResource(R.string.eq_input_q, selectedBand + 1) to "0.3 ~ 8.0"
+                "bandgain" -> stringResource(R.string.eq_input_gain_db, selectedBand + 1) to "-12.0 ~ 12.0"
+                "freq" -> stringResource(R.string.eq_input_freq_hz, selectedBand + 1) to "20 ~ 20000"
+                else -> stringResource(R.string.eq_input_band_count) to "1 ~ 31"
             }
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { numEditField = null },
@@ -558,7 +560,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 title = { Text(text = title) },
                 text = {
                     Column {
-                        Text(text = "范围：$hint", fontSize = 12.sp, color = ScPalette.TextFaint)
+                        Text(text = stringResource(R.string.eq_range, hint), fontSize = 12.sp, color = ScPalette.TextFaint)
                         androidx.compose.material3.OutlinedTextField(
                             value = numEditValue,
                             onValueChange = { numEditValue = it },
@@ -708,6 +710,8 @@ private fun DrawScope.drawEqEditor(
     selectedBand: Int,
     spectrumIn: FloatArray,
     spectrumOut: FloatArray,
+    legendIn: String,
+    legendOut: String,
 ) {
     val n = freqs.size
     fun fx(f: Float): Float = freqToX(f, w)
@@ -731,8 +735,8 @@ private fun DrawScope.drawEqEditor(
         val p = android.graphics.Paint().apply {
             color = 0xFF8A8A8A.toInt(); textSize = 18f; isAntiAlias = true
         }
-        c.nativeCanvas.drawText("EQ前", lgx + 18f, 13f, p)
-        c.nativeCanvas.drawText("EQ后", lgx + 102f, 13f, p)
+        c.nativeCanvas.drawText(legendIn, lgx + 18f, 13f, p)
+        c.nativeCanvas.drawText(legendOut, lgx + 102f, 13f, p)
     }
     // ---- 横向网格：1dB 细格（淡）+ 3dB 主格（较深）+ 左缘 dB 标签 ----
     for (dbv in -rangeDb..rangeDb) {
@@ -973,7 +977,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
             }.getOrNull()
             val name = displayNameOf(uri).substringBeforeLast('.').ifBlank { "AutoEq" }
             if (txt.isNullOrBlank()) {
-                importError = "读取文件失败：可能不是文本文件，或编码不受支持（请用 UTF-8）"
+                importError = autoEqCtx.getString(R.string.eq_read_failed)
             } else {
                 autoEqFileName = name
                 val res = viewModel.applyAutoEq(txt, saveAsPreset = name)
@@ -1005,7 +1009,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                 }.getOrNull()
                                 val base = entryName.substringAfterLast('/').substringBeforeLast('.')
                                 if (text.isNullOrBlank()) {
-                                    fails.add("$entryName：读取失败")
+                                    fails.add(autoEqCtx.getString(R.string.eq_entry_read_failed, entryName))
                                 } else {
                                     val res = viewModel.applyAutoEq(text, saveAsPreset = base)
                                     if (res.ok) okNames.add(base) else fails.add("$entryName：${res.message}")
@@ -1016,21 +1020,21 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         }
                     }
                 }
-            }.onFailure { fails.add("压缩包读取失败：${it.message ?: "未知错误"}") }
+            }.onFailure { fails.add(autoEqCtx.getString(R.string.eq_zip_read_failed, it.message ?: autoEqCtx.getString(R.string.eq_unknown_error))) }
 
             if (okNames.isEmpty() && fails.isEmpty()) {
-                importError = "压缩包里没有 .txt / .csv 文件"
+                importError = autoEqCtx.getString(R.string.eq_zip_no_files)
             } else {
                 // 批量导入后把**第一条**设为当前（一次只能有一条生效）
                 if (okNames.isNotEmpty()) viewModel.applyAutoEqCurve(okNames.first())
                 val sb = StringBuilder()
-                sb.append("批量导入完成：成功 ${okNames.size} 条")
-                if (fails.isNotEmpty()) sb.append("，失败 ${fails.size} 条")
-                if (okNames.isNotEmpty()) sb.append("\n当前生效：${okNames.first()}")
+                sb.append(autoEqCtx.getString(R.string.eq_batch_done, okNames.size))
+                if (fails.isNotEmpty()) sb.append(autoEqCtx.getString(R.string.eq_batch_failed, fails.size))
+                if (okNames.isNotEmpty()) sb.append(autoEqCtx.getString(R.string.eq_batch_active, okNames.first()))
                 if (fails.isNotEmpty()) {
-                    sb.append("\n\n失败明细：")
+                    sb.append(autoEqCtx.getString(R.string.eq_batch_fail_detail))
                     fails.take(8).forEach { sb.append("\n· $it") }
-                    if (fails.size > 8) sb.append("\n· …还有 ${fails.size - 8} 条")
+                    if (fails.size > 8) sb.append(autoEqCtx.getString(R.string.eq_batch_more_fails, fails.size - 8))
                 }
                 zipSummary = sb.toString()
             }
@@ -1044,7 +1048,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             // 与其他详情页共用同一个卡头组件
             ScSlotHeader(
-                title = "AutoEq 校正",
+                title = stringResource(R.string.eq_autoeq_title),
                 checked = autoEqGate,
                 onCheckedChange = { viewModel.setAutoEqEnabled(!enabled) },
                 switchEnabled = sectionEnabled,
@@ -1064,13 +1068,13 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "实际频响曲线",
+                    text = stringResource(R.string.eq_actual_response),
                     fontSize = 12.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     color = ScColors.TextMain,
                 )
                 Text(
-                    text = if (enabled) "PEQ + AutoEq" else "仅 PEQ（AutoEq 关）",
+                    text = if (enabled) "PEQ + AutoEq" else stringResource(R.string.eq_peq_only),
                     fontSize = 10.sp,
                     color = ScColors.TextSub,
                 )
@@ -1086,13 +1090,13 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                     .height(150.dp),
             )
             Text(
-                text = "20 Hz — 20 kHz · PEQ 与 AutoEq 两级串联（dB 相加）· 不含预增益",
+                text = stringResource(R.string.eq_curve_note),
                 fontSize = 10.sp,
                 color = ScColors.TextSub,
             )
             // ---- 导入（下移到曲线下方；按钮样式，标签在上）----
             Text(
-                text = "导入 AutoEq 结果",
+                text = stringResource(R.string.eq_import_autoeq),
                 fontSize = 12.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 color = ScColors.TextMain,
@@ -1118,7 +1122,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         horizontal = 6.dp, vertical = 6.dp,
                     ),
                 ) {
-                    Text("从文件导入", fontSize = 12.sp, maxLines = 1)
+                    Text(stringResource(R.string.eq_import_file), fontSize = 12.sp, maxLines = 1)
                 }
                 androidx.compose.material3.OutlinedButton(
                     onClick = {
@@ -1136,7 +1140,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         horizontal = 6.dp, vertical = 6.dp,
                     ),
                 ) {
-                    Text("批量 ZIP", fontSize = 12.sp, maxLines = 1)
+                    Text(stringResource(R.string.eq_import_zip), fontSize = 12.sp, maxLines = 1)
                 }
                 androidx.compose.material3.OutlinedButton(
                     onClick = {
@@ -1151,7 +1155,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         horizontal = 6.dp, vertical = 6.dp,
                     ),
                 ) {
-                    Text("粘贴导入", fontSize = 12.sp, maxLines = 1)
+                    Text(stringResource(R.string.eq_import_paste), fontSize = 12.sp, maxLines = 1)
                 }
             }
             autoEqMsg?.let {
@@ -1176,11 +1180,11 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = if (libSelectMode) "已选 ${libSelected.size} 项" else
-                                "库 · ${library.size} 条" +
-                                    (if (libQuery.isNotBlank()) " · 匹配 ${libFiltered.size}" else "") +
-                                    " · 点按装载" +
-                                    (if (libFiltered.size > 5) " · 上下滑动" else ""),
+                            text = if (libSelectMode) stringResource(R.string.eq_selected_count, libSelected.size) else
+                                stringResource(R.string.eq_lib_count, library.size) +
+                                    (if (libQuery.isNotBlank()) stringResource(R.string.eq_lib_match, libFiltered.size) else "") +
+                                    stringResource(R.string.eq_lib_tap_load) +
+                                    (if (libFiltered.size > 5) stringResource(R.string.eq_lib_scroll) else ""),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                         )
@@ -1193,7 +1197,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                     Spacer(Modifier.weight(1f))
                     if (libSelectMode) {
                         Text(
-                            text = "删除所选",
+                            text = stringResource(R.string.eq_delete_selected),
                             fontSize = 11.sp,
                             color = ScColors.DangerStrong,
                             modifier = Modifier
@@ -1206,7 +1210,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                         Text(
-                            text = "完成",
+                            text = stringResource(R.string.eq_done),
                             fontSize = 11.sp,
                             color = ScColors.Primary,
                             modifier = Modifier
@@ -1219,7 +1223,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         )
                     } else {
                         Text(
-                            text = "多选",
+                            text = stringResource(R.string.eq_multi_select),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                             modifier = Modifier
@@ -1231,7 +1235,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                 .padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                         Text(
-                            text = "存当前入库",
+                            text = stringResource(R.string.eq_save_current),
                             fontSize = 11.sp,
                             color = ScColors.Primary,
                             modifier = Modifier
@@ -1249,7 +1253,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         singleLine = true,
                         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp),
                         placeholder = {
-                            Text("搜索耳机型号", fontSize = 12.sp, color = ScColors.TextSub)
+                            Text(stringResource(R.string.eq_search_placeholder), fontSize = 12.sp, color = ScColors.TextSub)
                         },
                         trailingIcon = {
                             if (libQuery.isNotEmpty()) {
@@ -1277,7 +1281,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                     ) {
                 if (libFiltered.isEmpty() && libQuery.isNotBlank()) {
                     Text(
-                        text = "没有匹配「$libQuery」的条目",
+                        text = stringResource(R.string.eq_no_match, libQuery),
                         fontSize = 11.sp,
                         color = ScColors.TextSub,
                         modifier = Modifier.padding(vertical = 6.dp),
@@ -1322,15 +1326,15 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                 color = ScColors.TextMain,
                             )
                             Text(
-                                text = "${item.mode} 段 · preamp ${"%+.1f".format(item.preampDb)} dB" +
-                                    if (item.name == source) " · 当前" else "",
+                                text = stringResource(R.string.eq_item_meta, item.mode, "%+.1f".format(item.preampDb)) +
+                                    if (item.name == source) stringResource(R.string.eq_item_active) else "",
                                 fontSize = 10.sp,
                                 color = ScColors.TextSub,
                             )
                         }
                         if (!libSelectMode) {
                             Text(
-                                text = "改名",
+                                text = stringResource(R.string.eq_rename),
                                 fontSize = 11.sp,
                                 color = ScColors.Primary,
                                 modifier = Modifier
@@ -1343,7 +1347,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                     .padding(horizontal = 6.dp, vertical = 3.dp),
                             )
                             Text(
-                                text = "删除",
+                                text = stringResource(R.string.common_delete),
                                 fontSize = 11.sp,
                                 color = ScColors.DangerStrong,
                                 modifier = Modifier
@@ -1360,7 +1364,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
             if (importError != null) {
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { importError = null },
-                    title = { Text("导入失败", fontSize = 14.sp) },
+                    title = { Text(stringResource(R.string.eq_import_failed), fontSize = 14.sp) },
                     text = {
                         Text(
                             text = importError ?: "",
@@ -1376,7 +1380,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
             if (zipSummary != null) {
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { zipSummary = null },
-                    title = { Text("批量导入结果", fontSize = 14.sp) },
+                    title = { Text(stringResource(R.string.eq_batch_result_title), fontSize = 14.sp) },
                     text = {
                         Text(
                             text = zipSummary ?: "",
@@ -1395,7 +1399,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         renameTarget = null
                         renameErr = null
                     },
-                    title = { Text("重命名预设", fontSize = 14.sp) },
+                    title = { Text(stringResource(R.string.eq_rename_title), fontSize = 14.sp) },
                     text = {
                         Column {
                             androidx.compose.material3.OutlinedTextField(
@@ -1456,7 +1460,8 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                     },
                     title = {
                         Text(
-                            text = autoEqFileName?.let { "AutoEq 导入 · $it" } ?: "粘贴 AutoEq ParametricEQ.txt",
+                            text = autoEqFileName?.let { stringResource(R.string.eq_autoeq_import_with_name, it) }
+                                ?: stringResource(R.string.eq_paste_autoeq_placeholder),
                             fontSize = 15.sp,
                         )
                     },
@@ -1472,10 +1477,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                 onValueChange = { autoEqText = it },
                                 placeholder = {
                                     Text(
-                                        text = "支持三种 AutoEq 导出：\n" +
-                                            "· ParametricEQ.txt —— Filter 1: ON PK Fc 31 Hz Gain 2.5 dB Q 0.70\n" +
-                                            "· GraphicEQ.txt —— GraphicEQ: 20 -0.2; 21 -0.2; …\n" +
-                                            "· 结果 CSV —— 取其中 equalization 列",
+                                        text = stringResource(R.string.eq_autoeq_supported),
                                         fontSize = 11.sp,
                                     )
                                 },
@@ -1486,9 +1488,9 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                             val previewInfo = remember(autoEqText, autoEqFreqs) {
                                 val p = com.jiangjie.Sonicraft.AutoEqParser.parse(autoEqText)
                                 if (p != null) {
-                                    "预览：${p.bands.size} 段（参数化）" +
+                                    autoEqCtx.getString(R.string.eq_preview_parametric, p.bands.size) +
                                         " · preamp ${"%+.1f".format(p.preampDb)} dB" +
-                                        if (p.skipped > 0) " · 跳过 ${p.skipped} 段" else ""
+                                        if (p.skipped > 0) autoEqCtx.getString(R.string.eq_preview_skipped, p.skipped) else ""
                                 } else {
                                     val curve = com.jiangjie.Sonicraft.AutoEqParser.parseGraphic(autoEqText)
                                         ?: com.jiangjie.Sonicraft.AutoEqParser.parseCsvCurve(autoEqText)
@@ -1507,7 +1509,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                             }
                                         val peak = curve.maxOfOrNull { it.second } ?: 0f
                                         val pre = if (peak > 0f) -peak else 0f
-                                        "预览：曲线拟合到 ${bands.size} 段（最小二乘）" +
+                                        autoEqCtx.getString(R.string.eq_preview_fit, bands.size) +
                                             " · preamp ${"%+.1f".format(pre)} dB"
                                     }
                                 }
@@ -1516,7 +1518,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                 Text(text = previewInfo, fontSize = 11.sp, color = ScColors.TextSub)
                             } else if (autoEqText.isNotBlank()) {
                                 Text(
-                                    text = "未识别到 AutoEq 格式 —— 支持 ParametricEQ.txt、GraphicEQ.txt 与结果 CSV",
+                                    text = stringResource(R.string.eq_autoeq_unrecognized),
                                     fontSize = 11.sp,
                                     color = ScStatus.Error,
                                 )

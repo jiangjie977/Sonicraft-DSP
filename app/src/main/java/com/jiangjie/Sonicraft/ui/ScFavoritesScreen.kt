@@ -195,13 +195,17 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         ScCardHeader(
-            title = "预设与收藏",
+            title = stringResource(R.string.fav_title),
             trailing = {
                 Text(
                     // 统计口径：内置场景也算"组合"（否则有 4 个内置时仍显示 "0 个组合"），
                     // 同时补上 IR 收藏数 —— 页面的三类内容都要能一眼看到数量
-                    text = "${viewModel.builtinPresets.size + userPresets.size} 个组合 · " +
-                        "${eqPresets.size} 个 EQ 预设 · ${favEntries.size} 个脉冲",
+                    text = stringResource(
+                        R.string.fav_header_count,
+                        viewModel.builtinPresets.size + userPresets.size,
+                        eqPresets.size,
+                        favEntries.size,
+                    ),
                     fontSize = 12.sp,
                     color = ScColors.TextSub,
                 )
@@ -225,13 +229,13 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "场景组合",
+                        text = stringResource(R.string.fav_section_combos),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
                     )
                     TextButton(onClick = { showSaveDialog = true }) {
-                        Text("＋保存当前", fontSize = 12.sp)
+                        Text(stringResource(R.string.fav_save_current), fontSize = 12.sp)
                     }
                 }
                 userPresets.forEach { preset ->
@@ -245,8 +249,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                 // 空态引导：没有自定义组合时，用户不知道「＋保存当前」能干什么
                 if (userPresets.isEmpty()) {
                     Text(
-                        text = "还没有自己的组合 —— 点右上「＋ 保存当前」，把当前整套效果" +
-                            "（增益 / 压限 / 限幅 / 混响 / 宽度 / 低频管家）存成一组，以后一键切回。",
+                        text = stringResource(R.string.fav_empty_user),
                         fontSize = 11.sp,
                         color = ScColors.TextSub,
                     )
@@ -260,19 +263,19 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "内置场景 ×${viewModel.builtinPresets.size}",
+                        text = stringResource(R.string.fav_builtin_count, viewModel.builtinPresets.size),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
                     )
                     Text(
-                        text = "  只读预设，可一键套用",
+                        text = stringResource(R.string.fav_builtin_ro),
                         fontSize = 11.sp,
                         color = ScColors.TextSub,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
-                        text = if (builtinExpanded) "收起 ▴" else "展开 ▾",
+                        text = if (builtinExpanded) stringResource(R.string.fav_collapse) else stringResource(R.string.fav_expand),
                         fontSize = 12.sp,
                         color = ScColors.Primary,
                     )
@@ -291,9 +294,9 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ScPill(text = "参数快照一键应用", variant = ScPillVariant.Teal)
+                    ScPill(text = stringResource(R.string.fav_snapshot_pill), variant = ScPillVariant.Teal)
                     Text(
-                        text = "一键切换整组效果参数（EQ/压限/限幅/混响/宽度/噪声门）",
+                        text = stringResource(R.string.fav_snapshot_desc),
                         fontSize = 11.sp,
                         color = ScColors.TextSub,
                     )
@@ -303,12 +306,12 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
         if (showSaveDialog) {
             AlertDialog(
                 onDismissRequest = { showSaveDialog = false },
-                title = { Text("保存当前参数为预设") },
+                title = { Text(stringResource(R.string.fav_save_preset_title)) },
                 text = {
                     TextField(
                         value = presetName,
                         onValueChange = { presetName = it },
-                        placeholder = { Text("预设名称") },
+                        placeholder = { Text(stringResource(R.string.fav_preset_name)) },
                         singleLine = true,
                     )
                 },
@@ -339,7 +342,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "我的 EQ 预设",
+                        text = stringResource(R.string.fav_eq_section),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
@@ -348,15 +351,14 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                     // 历史 bug：此处曾连到 onGoToLibrary = { reverbOpen = true }，
                     // 点它会打开「混响」页，与 AutoEq 毫无关系。
                     TextButton(onClick = onOpenEq) {
-                        Text("AutoEq 导入", fontSize = 12.sp)
+                        Text(stringResource(R.string.fav_autoeq_import), fontSize = 12.sp)
                     }
                 }
                 if (eqPresets.isEmpty()) {
                     Text(
                         // 文案与行为对齐：applyAutoEq 只改写「当前 EQ 段」，
                         // 不会自动生成预设条目（要进这个列表必须先「保存当前」）
-                        text = "还没有自定义 EQ 预设 —— 在「均衡器」里点「保存当前」才会出现在这里；" +
-                            "直接粘贴 AutoEq 曲线只改当前 EQ，不会自动存成预设。",
+                        text = stringResource(R.string.fav_eq_empty),
                         fontSize = 12.sp,
                         color = ScColors.TextSub,
                     )
@@ -393,7 +395,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                                     maxLines = 1,
                                 )
                                 Text(
-                                    text = "${preset.gains.size} 段" +
+                                    text = stringResource(R.string.fav_band_count, preset.gains.size) +
                                         (if (preset.freqs.isNotEmpty()) {
                                             " · ${"%.0f".format(preset.freqs.first())}Hz~${"%.1f".format(preset.freqs.last() / 1000f)}kHz"
                                         } else ""),
@@ -402,7 +404,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                                 )
                             }
                             TextButton(onClick = { viewModel.applyEqUserPreset(preset) }) {
-                                Text("应用", fontSize = 12.sp)
+                                Text(stringResource(R.string.common_apply), fontSize = 12.sp)
                             }
                         }
                     }
@@ -422,19 +424,18 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "我的 AutoEq 预设",
+                        text = stringResource(R.string.fav_autoeq_section),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
                     )
                     TextButton(onClick = onOpenEq) {
-                        Text("去导入", fontSize = 12.sp)
+                        Text(stringResource(R.string.fav_go_import), fontSize = 12.sp)
                     }
                 }
                 if (autoEqLibrary.isEmpty()) {
                     Text(
-                        text = "还没有 AutoEq 预设 —— 在「均衡器」页导入 ParametricEQ / FixedBandEQ / " +
-                            "GraphicEQ / 结果 CSV 后会自动出现在这里。",
+                        text = stringResource(R.string.fav_autoeq_empty),
                         fontSize = 12.sp,
                         color = ScColors.TextSub,
                     )
@@ -465,23 +466,23 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                                     .padding(start = 10.dp),
                             ) {
                                 Text(
-                                    text = curve.name + if (isActive) "  · 当前" else "",
+                                    text = curve.name + if (isActive) stringResource(R.string.fav_current_tag) else "",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isActive) ScColors.Primary else ScColors.TextMain,
                                     maxLines = 1,
                                 )
                                 Text(
-                                    text = "${curve.mode} 段 · preamp ${"%+.1f".format(curve.preampDb)} dB",
+                                    text = stringResource(R.string.fav_eq_meta, curve.mode, "%+.1f".format(curve.preampDb)),
                                     fontSize = 10.sp,
                                     color = ScColors.TextSub,
                                 )
                             }
                             TextButton(onClick = { viewModel.applyAutoEqCurve(curve.name) }) {
-                                Text("应用", fontSize = 12.sp)
+                                Text(stringResource(R.string.common_apply), fontSize = 12.sp)
                             }
                             TextButton(onClick = { viewModel.deleteAutoEqCurve(curve.name) }) {
-                                Text("删除", fontSize = 12.sp, color = ScColors.DangerStrong)
+                                Text(stringResource(R.string.common_delete), fontSize = 12.sp, color = ScColors.DangerStrong)
                             }
                         }
                     }
@@ -501,20 +502,20 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "收藏的脉冲",
+                        text = stringResource(R.string.fav_irs_section),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
                     )
                     Text(
-                        text = "${favEntries.size} 项",
+                        text = stringResource(R.string.fav_items, favEntries.size),
                         fontSize = 11.sp,
                         color = ScColors.TextSub,
                     )
                 }
                 if (favEntries.isEmpty()) {
                     Text(
-                        text = "暂无收藏——在卷积混响详情页的脉冲库列表行点 ☆ 收藏常用脉冲，这里可一键装载。",
+                        text = stringResource(R.string.fav_empty_irs),
                         fontSize = 12.sp,
                         color = ScColors.TextSub,
                     )
@@ -557,7 +558,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                                     maxLines = 1,
                                 )
                                 if (isActive) {
-                                    Text(text = "使用中", fontSize = 10.sp, color = ScColors.Primary)
+                                    Text(text = stringResource(R.string.fav_in_use), fontSize = 10.sp, color = ScColors.Primary)
                                 }
                             }
                             Box(
@@ -612,7 +613,7 @@ private fun ScSceneCard(
                 )
                 if (isUser) {
                     Text(
-                        text = "删除",
+                        text = stringResource(R.string.common_delete),
                         fontSize = 11.sp,
                         color = Color.White.copy(alpha = 0.75f),
                         modifier = Modifier
@@ -623,7 +624,7 @@ private fun ScSceneCard(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                presetSceneChips(preset).forEach { chip ->
+                presetSceneChips(preset, LocalContext.current).forEach { chip ->
                     Text(
                         text = chip,
                         fontSize = 10.sp,
@@ -641,12 +642,12 @@ private fun ScSceneCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (preset.builtin) "内置场景" else "自定义快照",
+                    text = if (preset.builtin) stringResource(R.string.fav_scene_builtin) else stringResource(R.string.fav_scene_user),
                     fontSize = 10.sp,
                     color = Color.White.copy(alpha = 0.7f),
                 )
                 Text(
-                    text = "一键应用",
+                    text = stringResource(R.string.fav_apply_one),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = ScColors.Primary,
@@ -662,16 +663,16 @@ private fun ScSceneCard(
 }
 
 /** 预设参数 → 场景卡 chips（只列开启的效果，全关显示「直通」） */
-private fun presetSceneChips(preset: MainViewModel.EffectPreset): List<String> {
+private fun presetSceneChips(preset: MainViewModel.EffectPreset, ctx: android.content.Context): List<String> {
     val p = preset.params
     val chips = mutableListOf<String>()
     if ((p["eq_enabled"] ?: 0f) == 1f) chips.add("EQ")
-    if ((p["compressor_enabled"] ?: 0f) == 1f) chips.add("压限")
-    if ((p["limiter_enabled"] ?: 0f) == 1f) chips.add("限幅")
-    if ((p["reverb_enabled"] ?: 0f) == 1f) chips.add("混响")
+    if ((p["compressor_enabled"] ?: 0f) == 1f) chips.add(ctx.getString(R.string.fav_chip_comp))
+    if ((p["limiter_enabled"] ?: 0f) == 1f) chips.add(ctx.getString(R.string.fav_chip_limiter))
+    if ((p["reverb_enabled"] ?: 0f) == 1f) chips.add(ctx.getString(R.string.fav_chip_reverb))
     if ((p["stereo_width_enabled"] ?: 0f) == 1f) {
-        chips.add("宽 ${(p["stereo_width"]?.times(100))?.toInt() ?: 100}%")
+        chips.add(ctx.getString(R.string.fav_chip_width, (p["stereo_width"]?.times(100))?.toInt() ?: 100))
     }
-    if ((p["gate_threshold"] ?: 0f) > 0f) chips.add("噪声门")
-    return if (chips.isEmpty()) listOf("直通") else chips
+    if ((p["gate_threshold"] ?: 0f) > 0f) chips.add(ctx.getString(R.string.fav_chip_gate))
+    return if (chips.isEmpty()) listOf(ctx.getString(R.string.fav_chip_bypass)) else chips
 }

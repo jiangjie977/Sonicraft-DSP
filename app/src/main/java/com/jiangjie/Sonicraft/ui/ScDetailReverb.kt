@@ -197,10 +197,10 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("去直流", fontSize = 11.sp, color = ScColors.TextSub)
+                    Text(stringResource(R.string.rev_dc_block), fontSize = 11.sp, color = ScColors.TextSub)
                     Spacer(modifier = Modifier.width(8.dp))
                     ScAdvChip(
-                        text = if (dcBlock) "开" else "关",
+                        text = if (dcBlock) stringResource(R.string.common_on) else stringResource(R.string.common_off),
                         active = dcBlock,
                     ) { viewModel.setLimiterDcBlock(!dcBlock) }
                 }
@@ -210,7 +210,7 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     ScKnob(
-                        label = "输出上限",
+                        label = stringResource(R.string.rev_limiter_ceiling),
                         value = limiterCeiling,
                         min = -12f,
                         max = 0f,
@@ -221,7 +221,7 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
                         onValueChange = viewModel::setLimiterCeiling,
                     )
                     ScKnob(
-                        label = "低频",
+                        label = stringResource(R.string.rev_low),
                         value = gateLow,
                         min = -12f,
                         max = 0f,
@@ -237,7 +237,7 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     ScKnob(
-                        label = "中频",
+                        label = stringResource(R.string.rev_mid),
                         value = gateMid,
                         min = -12f,
                         max = 0f,
@@ -248,7 +248,7 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
                         onValueChange = { viewModel.setLimiterGate(1, it) },
                     )
                     ScKnob(
-                        label = "高频",
+                        label = stringResource(R.string.rev_high),
                         value = gateHigh,
                         min = -12f,
                         max = 0f,
@@ -260,15 +260,8 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
                     )
                 }
                 ScInfoChip(
-                    body = "输出上限：超过上限的采样被硬钳制到天花板，杜绝削波爆音。" +
-                        "与压缩器分层工作——压缩器先压平动态范围，限幅器只兜瞬时峰值。\n\n" +
-                        "分段限幅：信号先分成三段各自限幅再求和，低频峰值不会再压掉高频，" +
-                        "大增益下听感是「响」而不是「闷」。分频点固定 100 / 600 Hz，" +
-                        "前瞻 2.5 ms（增益在峰值到来之前就算好），末级再压到上面的输出上限。\n\n" +
-                        "门限：三条旋钮都是「相对输出上限的偏移」，数值越低留的余量越大。" +
-                        "默认 低 −5 / 中 −5 / 高 −2 dB——低频压太狠鼓点会发软，高频只需轻收峰。\n\n" +
-                        "去直流：限幅会累积直流偏移，直流占掉的余量表现为莫名削顶，一般保持开启。",
-                    title = "限幅器说明",
+                    body = stringResource(R.string.rev_limiter_info),
+                    title = stringResource(R.string.rev_limiter_info_title),
                 )
             }
         
@@ -279,7 +272,7 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
     ScCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = "静音门限：${if (gateThreshold <= 0f) "禁用（推荐）" else "%.4f RMS".format(gateThreshold)}",
+                text = stringResource(R.string.rev_gate_line, if (gateThreshold <= 0f) stringResource(R.string.rev_gate_disabled) else "%.4f RMS".format(gateThreshold)),
                 fontSize = 12.sp,
                 color = ScColors.TextMain,
             )
@@ -289,8 +282,7 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
                 valueRange = 0f..0.05f,
                 enabled = true,
             )
-            ScInfoChip(body = "输入电平低于门限时输出平滑静音。注意：流媒体源（抖音等）弱电平人声段常低于门限被切断，" +
-                    "与混响叠加会形成「干声断了尾巴还在」的断裂听感——一般保持禁用，仅在源底噪明显时小幅启用。", title = stringResource(R.string.effect_reverb))
+            ScInfoChip(body = stringResource(R.string.rev_gate_info), title = stringResource(R.string.effect_reverb))
         }
     }
 }
@@ -331,7 +323,7 @@ internal fun ScReverbGroupDetail(viewModel: MainViewModel) {
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 ScSlotHeader(
-                    title = "卷积混响",
+                    title = stringResource(R.string.rev_conv_title),
                     checked = reverbEnabled && sectionEnabled,
                     onCheckedChange = { viewModel.setReverbEnabled(!reverbEnabled) },
                     switchEnabled = sectionEnabled,
@@ -341,14 +333,13 @@ internal fun ScReverbGroupDetail(viewModel: MainViewModel) {
                 if (convExpanded) {
                     if (!sectionEnabled) {
                         Text(
-                            text = "混响总开关已关闭——整体旁通。到音效库打开「混响」后，" +
-                                "两张卡按各自开关恢复。",
+                            text = stringResource(R.string.rev_master_off_conv),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                         )
                     } else if (!reverbEnabled) {
                         Text(
-                            text = "当前旁路——参数可预调，开启后生效。",
+                            text = stringResource(R.string.hint_bypassed),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                         )
@@ -374,7 +365,7 @@ internal fun ScReverbGroupDetail(viewModel: MainViewModel) {
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 ScSlotHeader(
-                    title = "算法混响",
+                    title = stringResource(R.string.rev_fdn_title),
                     checked = fdnEnabled && sectionEnabled,
                     onCheckedChange = { viewModel.setFdnEnabled(!fdnEnabled) },
                     switchEnabled = sectionEnabled,
@@ -384,7 +375,7 @@ internal fun ScReverbGroupDetail(viewModel: MainViewModel) {
                 if (fdnExpanded) {
                     if (!sectionEnabled) {
                         Text(
-                            text = "混响总开关已关闭——整体旁通。",
+                            text = stringResource(R.string.rev_master_off_short),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                         )
@@ -423,6 +414,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
     val reverbPresetNames = viewModel.reverbPresetNames
     val irChannelCount = userIrAnalysis?.getOrNull(1027)?.toInt() ?: 0
     val pillShape = RoundedCornerShape(99.dp)
+    val revCtx = LocalContext.current
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
@@ -432,7 +424,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
         // 脉冲预设卡（U8r：预设一行等宽 + 自定义 IR 第二行全宽，替代横滑参差排布；选中=青绿渐变白字，未选=凹面灰字）
         ScCard(modifier = Modifier.fillMaxWidth(), elevated = false) {
             Column {
-                ScCardHeader(title = "脉冲预设")
+                ScCardHeader(title = stringResource(R.string.rev_preset_title))
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
@@ -442,7 +434,12 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     for (preset in 1..4) {
                         val selected = reverbPreset == preset && reverbEnabled
                         Text(
-                            text = reverbName(preset, reverbPresetNames),
+                            text = reverbName(
+                                preset,
+                                reverbPresetNames,
+                                stringResource(R.string.label_dry),
+                                stringResource(R.string.rev_preset_fallback, preset),
+                            ),
                             fontSize = 12.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             color = if (selected) Color.White else ScColors.TextSub,
@@ -467,7 +464,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                 }
                 val customSelected = reverbPreset == 5 && reverbEnabled
                 Text(
-                    text = if (customSelected) "自定义 IR ✓" else "自定义 IR",
+                    text = if (customSelected) stringResource(R.string.rev_custom_ir_sel) else stringResource(R.string.rev_custom_ir),
                     fontSize = 12.sp,
                     fontWeight = if (customSelected) FontWeight.Bold else FontWeight.Normal,
                     color = if (customSelected) Color.White else ScColors.TextSub,
@@ -496,7 +493,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
             Column(modifier = Modifier.padding(14.dp)) {
                 // U6 header；U8t：「平滑斜坡」提示徽章退役（纯实现细节无操作价值，用户拍板不暴露）
                 Text(
-                    text = "参数",
+                    text = stringResource(R.string.rev_params),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = ScColors.TextMain,
@@ -517,7 +514,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     // U8w：盘面数值字号压小（textScale 0.75，旋钮撑大后默认字号过大）
                     KnobSlot(modifier = Modifier.weight(1f)) { size ->
                         ScKnob(
-                            label = "湿声电平",
+                            label = stringResource(R.string.rev_wet_gain),
                             value = userWetGain,
                             min = 0f,
                             max = 2f,
@@ -533,7 +530,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     }
                     KnobSlot(modifier = Modifier.weight(1f)) { size ->
                         ScKnob(
-                            label = "干声电平",
+                            label = stringResource(R.string.rev_dry_gain),
                             value = reverbDry,
                             min = 0f,
                             max = 1.2f,
@@ -550,7 +547,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     val lowCutIdx = lowCutSteps.indexOfLast { it <= reverbLowCut + 0.5f }.coerceAtLeast(0)
                     KnobSlot(modifier = Modifier.weight(1f)) { size ->
                         ScKnob(
-                            label = "湿声低切",
+                            label = stringResource(R.string.rev_wet_lowcut),
                             value = lowCutIdx.toFloat(),
                             min = 0f,
                             max = 6f,
@@ -562,7 +559,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                             resetValue = 0f,
                             format = { v ->
                                 val i = v.toInt().coerceIn(0, 6)
-                                if (i == 0) "关" else "${lowCutSteps[i].toInt()}Hz"
+                                if (i == 0) revCtx.getString(R.string.common_off) else "${lowCutSteps[i].toInt()}Hz"
                             },
                             onValueChange = { idx ->
                                 viewModel.setReverbLowCut(lowCutSteps[idx.toInt().coerceIn(0, 6)])
@@ -601,9 +598,9 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 ) {
-                    Text(text = "干声", fontSize = 10.sp, color = ScColors.TextSub)
-                    Text(text = "混合", fontSize = 10.sp, color = ScColors.TextSub)
-                    Text(text = "湿声", fontSize = 10.sp, color = ScColors.TextSub)
+                    Text(text = stringResource(R.string.label_dry), fontSize = 10.sp, color = ScColors.TextSub)
+                    Text(text = stringResource(R.string.rev_mix), fontSize = 10.sp, color = ScColors.TextSub)
+                    Text(text = stringResource(R.string.rev_wet), fontSize = 10.sp, color = ScColors.TextSub)
                 }
             }
         }
@@ -615,16 +612,16 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "自动校准",
+                                text = stringResource(R.string.rev_auto_cal),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ScColors.TextMain,
                                 modifier = Modifier.weight(1f),
                             )
-                            ScPill(text = "已按脉冲建议 ×%.2f".format(sug), variant = ScPillVariant.Teal)
+                            ScPill(text = stringResource(R.string.rev_auto_cal_pill, "%.2f".format(sug)), variant = ScPillVariant.Teal)
                         }
                         Text(
-                            text = "湿声电平已按当前 IR 的波峰因数自动建议（脉冲型增湿 / 扩散型收敛）；拖动旋钮即手动覆盖本建议。",
+                            text = stringResource(R.string.rev_auto_cal_note),
                             fontSize = 11.sp,
                             color = ScColors.TextSub,
                         )
@@ -638,13 +635,13 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
             val analysis = userIrAnalysis!!
             ScCard(modifier = Modifier.fillMaxWidth(), elevated = false) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ScCardHeader(title = "脉冲诊断")
+                    ScCardHeader(title = stringResource(R.string.rev_diag_title))
                     // ---- 已自动对齐横幅（方案 A：脏前置 >30ms 装载时自动裁除） ----
                     if (analysis.getOrNull(1028)?.toInt() ?: 0 >= 4) {
                         val trimmed = analysis.getOrNull(1041) ?: 0f
                         if (trimmed > 0.5f) {
                             Text(
-                                text = "已自动对齐：裁除前置残留 %.0f ms（湿声不再迟到、双声消除；仅裁内存副本，原文件未改）".format(trimmed),
+                                text = stringResource(R.string.rev_auto_aligned, "%.0f".format(trimmed)),
                                 fontSize = 11.sp,
                                 color = ScColors.Primary,
                             )
@@ -663,28 +660,29 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                             val eRatio = analysis[1032]
                             val preNoise = analysis.getOrNull(1040) ?: -100f
                             val lines = buildList {
-                                add("前置静音 %.0f ms、主脉冲 @%.0f ms——湿声将迟到同样时长（>30ms 与干声分离成「双声」）。建议换用无前置静音的 IR 或先行修形".format(pre, pulse))
+                                add(stringResource(R.string.rev_warn_pre_delay, "%.0f".format(pre), "%.0f".format(pulse)))
                                 if (preNoise > -96f) {
-                                    add("前置段含 %.0f dB 噪声底——更像导出残留而非设计预延迟，卷积会把它垫进湿声背景，不建议忽略本提示".format(preNoise))
+                                    add(stringResource(R.string.rev_warn_pre_noise, "%.0f".format(preNoise)))
                                 } else {
-                                    add("前置静音为纯数字零——更像刻意的预延迟/延迟混响设计；开启「病态 IR 自动对齐」可自动裁除对齐干湿")
+                                    add(stringResource(R.string.rev_warn_pre_zero))
                                 }
                                 if (nanN > 0 || infN > 0) {
-                                    add("文件含脏样本：NaN %d 个、Inf %d 个（已自动置零）".format(nanN, infN))
+                                    add(stringResource(R.string.rev_warn_nan, nanN, infN))
                                 }
                                 if (clip > 0.0005f) {
-                                    add("削波样本占 %.2f%%——IR 波形已削平，混响会发硬".format(clip * 100))
+                                    add(stringResource(R.string.rev_warn_clip, "%.2f".format(clip * 100)))
                                 }
                                 if (irChannelCount >= 2 && abs(skew) > 5f) {
-                                    add("左右主脉冲错位 %.0f ms——声像先到一侧".format(skew))
+                                    add(stringResource(R.string.rev_warn_skew, "%.0f".format(skew)))
                                 }
                                 if (irChannelCount >= 2 && abs(eRatio) > 6f) {
-                                    add("左右能量差 %.1f dB——声像偏向一侧".format(eRatio))
+                                    add(stringResource(R.string.rev_warn_eratio, "%.1f".format(eRatio)))
                                 }
                             }
                             Text(
-                                text = "病态 IR 警示（风险「%s」）：\n%s".format(
-                                    if (risk >= 2) "严重" else "可闻",
+                                text = stringResource(
+                                    R.string.rev_sick_head_warn,
+                                    if (risk >= 2) stringResource(R.string.rev_risk_severe) else stringResource(R.string.rev_risk_audible),
                                     lines.joinToString("\n"),
                                 ),
                                 fontSize = 11.sp,
@@ -735,7 +733,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
-                            Text(text = "左声道能量", fontSize = 11.sp, color = ScColors.TextSub)
+                            Text(text = stringResource(R.string.rev_left_energy), fontSize = 11.sp, color = ScColors.TextSub)
                             Text(
                                 text = "%.5f".format(analysis[0]),
                                 fontSize = 12.sp,
@@ -744,10 +742,10 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(text = "右声道能量", fontSize = 11.sp, color = ScColors.TextSub)
+                            Text(text = stringResource(R.string.rev_right_energy), fontSize = 11.sp, color = ScColors.TextSub)
                             if (isMonoIr) {
                                 Text(
-                                    text = "—（单声道文件）",
+                                    text = stringResource(R.string.rev_mono_file),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = ScColors.TextMain,
@@ -775,7 +773,8 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                             )
                             val chNames = listOf("L", "R", "CH3", "CH4")
                             Text(
-                                text = "频谱（%d 声道：%s；源 %d Hz，纵轴 dB，峰=0dB/底-100dB）".format(
+                                text = stringResource(
+                                    R.string.rev_spec_title,
                                     specN,
                                     chNames.take(specN).joinToString("/"),
                                     srcRate,
@@ -840,16 +839,16 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "病态 IR 自动对齐",
+                                text = stringResource(R.string.rev_align_sick),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ScColors.TextMain,
                             )
                             Text(
                                 text = if (trimSickHead) {
-                                    "病态一律校正：裁除前置残留/延迟，干湿同步"
+                                    stringResource(R.string.rev_align_on)
                                 } else {
-                                    "保持 IR 原样装载"
+                                    stringResource(R.string.rev_align_off)
                                 },
                                 fontSize = 10.sp,
                                 color = ScColors.TextSub,
@@ -860,16 +859,16 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "湿声电平自动校准",
+                                text = stringResource(R.string.rev_wet_autocal),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ScColors.TextMain,
                             )
                             Text(
                                 text = if (wetAutoCal) {
-                                    "换 IR 时按形态波峰因数校准湿声电平"
+                                    stringResource(R.string.rev_wet_autocal_on)
                                 } else {
-                                    "湿声电平全手动"
+                                    stringResource(R.string.rev_wet_autocal_off)
                                 },
                                 fontSize = 10.sp,
                                 color = ScColors.TextSub,
@@ -877,9 +876,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                         }
                         ScSwitch(checked = wetAutoCal, onCheckedChange = { viewModel.setWetAutoCal(!wetAutoCal) })
                     }
-                    ScInfoChip(body = "卷积混响（两阶段分区：head 时域 + tail 频域批处理）。内置 4 预设或加载 WAV/.irs 文件" +
-                            "（PCM16/24/32/float，1-4 声道，自动重采样，超 2731ms 尾音截断）。" +
-                            "4 声道 HRTF/交叉 IR 走完整 2×2 交叉卷积（湿声含对侧串扰，空间感成立）。", title = stringResource(R.string.effect_reverb))
+                    ScInfoChip(body = stringResource(R.string.rev_info), title = stringResource(R.string.effect_reverb))
                 }
             }
         }

@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import android.os.Build
@@ -132,6 +133,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.rememberCoroutineScope
 import android.media.AudioAttributes
 import androidx.compose.ui.platform.LocalContext
+import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.privilege.BackendKind
 import roro.stellar.StellarHelper
 import kotlinx.coroutines.Dispatchers
@@ -181,6 +183,7 @@ internal fun ScScriptEditorPage(
     startBlank: Boolean = false,
     onBack: () -> Unit,
 ) {
+    val edCtx = LocalContext.current
     val lane by viewModel.scriptLane.collectAsStateWithLifecycle()
     val sources by viewModel.scriptLaneSources.collectAsStateWithLifecycle()
     val labels by viewModel.scriptLaneLabels.collectAsStateWithLifecycle()
@@ -224,7 +227,7 @@ internal fun ScScriptEditorPage(
         ) {
             EditorBarIcon(glyph = "←", color = ScColors.TextMain, enabled = true) { onBack() }
             Text(
-                text = if (startBlank) "新建脚本" else "脚本编辑器",
+                text = if (startBlank) stringResource(R.string.se_new_script) else stringResource(R.string.se_editor_title),
                 fontSize = 15.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -268,7 +271,7 @@ internal fun ScScriptEditorPage(
             }
             // 保存 / 查找 提到顶栏（原来是 ⋮ 菜单里的二级入口）
             Text(
-                text = "保存",
+                text = stringResource(R.string.common_save),
                 fontSize = 11.sp,
                 color = ScColors.Primary,
                 modifier = Modifier
@@ -282,7 +285,7 @@ internal fun ScScriptEditorPage(
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
             Text(
-                text = "查找",
+                text = stringResource(R.string.common_search),
                 fontSize = 11.sp,
                 color = ScColors.Primary,
                 modifier = Modifier
@@ -298,14 +301,14 @@ internal fun ScScriptEditorPage(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("文字大小", fontSize = 13.sp) },
+                        text = { Text(stringResource(R.string.se_font_size), fontSize = 13.sp) },
                         onClick = {
                             menuOpen = false
                             fontOpen = true
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("帮助", fontSize = 13.sp) },
+                        text = { Text(stringResource(R.string.se_help), fontSize = 13.sp) },
                         onClick = {
                             menuOpen = false
                             helpOpen = true
@@ -394,7 +397,7 @@ internal fun ScScriptEditorPage(
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "关闭",
+                    text = stringResource(R.string.common_close),
                     fontSize = 12.sp,
                     color = ScColors.DangerStrong,
                     modifier = Modifier
@@ -415,7 +418,7 @@ internal fun ScScriptEditorPage(
             }
             Popup(alignment = Alignment.Center) {
                 Text(
-                    text = "脚本已保存",
+                    text = stringResource(R.string.se_saved_toast),
                     fontSize = 12.sp,
                     color = Color.White,
                     modifier = Modifier
@@ -432,12 +435,12 @@ internal fun ScScriptEditorPage(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = labels.getOrElse(lane) { "未选择脚本" },
+                text = labels.getOrElse(lane) { stringResource(R.string.se_no_script) },
                 fontSize = 11.sp,
                 color = ScColors.TextSub,
             )
             Spacer(modifier = Modifier.weight(1f))
-            Text(text = "$lineCount 行 · ${codeSp}sp", fontSize = 11.sp, color = ScColors.TextSub)
+            Text(text = stringResource(R.string.se_status, lineCount, codeSp), fontSize = 11.sp, color = ScColors.TextSub)
         }
 
         // ---- 符号键行 ----
@@ -474,12 +477,12 @@ internal fun ScScriptEditorPage(
         Dialog(onDismissRequest = { findOpen = false }) {
             ScCard {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text("查找 / 替换", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.se_find_replace_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = findText,
                         onValueChange = { findText = it; findMsg = "" },
                         singleLine = true,
-                        label = { Text("查找", fontSize = 11.sp) },
+                        label = { Text(stringResource(R.string.common_search), fontSize = 11.sp) },
                         textStyle = TextStyle(fontSize = 13.sp),
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
@@ -487,7 +490,7 @@ internal fun ScScriptEditorPage(
                         value = replText,
                         onValueChange = { replText = it },
                         singleLine = true,
-                        label = { Text("替换为", fontSize = 11.sp) },
+                        label = { Text(stringResource(R.string.se_replace_with), fontSize = 11.sp) },
                         textStyle = TextStyle(fontSize = 13.sp),
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     )
@@ -503,23 +506,23 @@ internal fun ScScriptEditorPage(
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ScriptPill("查找", Modifier.weight(1f)) {
+                        ScriptPill(stringResource(R.string.common_search), Modifier.weight(1f)) {
                             findMsg = if (findText.isEmpty()) {
-                                "请输入查找内容"
+                                edCtx.getString(R.string.se_enter_find)
                             } else {
                                 val n = Regex(Regex.escape(findText), RegexOption.IGNORE_CASE)
                                     .findAll(draft).count()
-                                "共找到 $n 处"
+                                edCtx.getString(R.string.se_found_count, n)
                             }
                         }
-                        ScriptPill("替换", Modifier.weight(1f)) {
+                        ScriptPill(stringResource(R.string.se_replace), Modifier.weight(1f)) {
                             if (findText.isNotEmpty()) {
                                 history.push(draft); historyVersion++
                                 draft = draft.replaceFirst(findText, replText, ignoreCase = true)
-                                findMsg = "已替换第 1 处"
+                                findMsg = edCtx.getString(R.string.se_replaced_first)
                             }
                         }
-                        ScriptPill("全部替换", Modifier.weight(1f)) {
+                        ScriptPill(stringResource(R.string.se_replace_all), Modifier.weight(1f)) {
                             if (findText.isNotEmpty()) {
                                 history.push(draft); historyVersion++
                                 val n = Regex(Regex.escape(findText), RegexOption.IGNORE_CASE)
@@ -528,12 +531,12 @@ internal fun ScScriptEditorPage(
                                     Regex(Regex.escape(findText), RegexOption.IGNORE_CASE),
                                     replText,
                                 )
-                                findMsg = "已替换 $n 处"
+                                findMsg = edCtx.getString(R.string.se_replaced_count, n)
                             }
                         }
                     }
                     Text(
-                        text = "关闭",
+                        text = stringResource(R.string.common_close),
                         fontSize = 12.sp,
                         color = ScColors.Primary,
                         modifier = Modifier
@@ -553,9 +556,9 @@ internal fun ScScriptEditorPage(
         Dialog(onDismissRequest = { fontOpen = false }) {
             ScCard {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text("文字大小", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.se_font_size), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        text = "当前 ${codeSp}sp",
+                        text = stringResource(R.string.se_current_size, codeSp),
                         fontSize = 12.sp,
                         color = ScColors.TextSub,
                         modifier = Modifier.padding(top = 4.dp),
@@ -568,7 +571,7 @@ internal fun ScScriptEditorPage(
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
                     Text(
-                        text = "关闭",
+                        text = stringResource(R.string.common_close),
                         fontSize = 12.sp,
                         color = ScColors.Primary,
                         modifier = Modifier
@@ -593,16 +596,16 @@ internal fun ScScriptEditorPage(
                         .heightIn(max = 520.dp)
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    Text("脚本帮助", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.se_help_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        text = SCRIPT_HELP_TEXT,
+                        text = stringResource(R.string.script_help_text),
                         fontSize = 11.sp,
                         lineHeight = 17.sp,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                     Text(
-                        text = "关闭",
+                        text = stringResource(R.string.common_close),
                         fontSize = 12.sp,
                         color = ScColors.Primary,
                         modifier = Modifier
@@ -618,48 +621,6 @@ internal fun ScScriptEditorPage(
     }
 }
 
-/** 帮助正文（真内容，随语法更新）。 */
-private val SCRIPT_HELP_TEXT = """
-【基本结构】
-  void init()   { … }   装载时执行一次（可预计算）
-  void sample() { … }   每个样本执行一次（实时）
-  void block()  { … }   每块执行一次（块处理，配合 blk_/conv/fft）
-
-【样本变量】
-  spl0 / spl1   左右声道当前样本，读入处理后写回
-  srate         采样率（48000）
-
-【参数声明】（写在脚本头部注释里，UI 自动生成控件）
-  // slider1: 0.0, 8.0, 1.0    范围 + 可选默认值
-  // toggle1: 静音, default=0
-  // select1: 曲线 = 线性|硬削波, default=0
-  // list1: 频段 = 低频|中频|高频, default=3   （位掩码）
-  // button1: 重置               （按下仅一个样本为 1）
-
-【语法】
-  变量/数组：float x = 1.0;  float buf[4800];  if / while / for
-  函数：float f(float a) { return a * 2; }   支持递归
-  三元：x = c ? a : b;
-
-【内建函数】
-  数学：sin cos tan asin acos atan atan2 exp log log10 pow sqrt
-        abs floor ceil round min max tanh fmod clamp sign saturate
-  双二阶：bq_lp(id,f,q,x)  bq_hp(id,f,q,x)  bq_peak(id,f,q,db,x)
-  延迟线：dl_write(id,x)  dl_read(id,samples)  dl_clear(id)   （4 条 × 1s）
-  块处理：blk_size()  blk_get(ch,i)  blk_set(ch,i,v)
-  FFT：fft_size(n) fft_load(i,v) fft_forward() fft_re(i) fft_im(i)
-       fft_set(i,re,im) fft_inverse() fft_out(i)
-  卷积：conv_setup(id,taps) conv_load(id,k,v) conv_run(id,ch)
-       convfft_setup(taps) convfft_load(k,v) convfft_run(ch)  （长 IR，512 样本延迟）
-
-【.eel 子集】
-  slider1:0.5<0<1>gain   @init / @sample   function f(x) ( … )   隐式全局
-
-【提示】
-  · 参数超过 8 个同类控件不会显示；数组长度需为常量
-  · 逐样本深递归非常耗 CPU，避免在 sample() 里递归
-  · ▶ 运行前会编译校验，出错会提示行号并在该行标红
-""".trimIndent()
 
 /** 编辑器顶栏图标按钮：统一 40dp 点击区 + 居中，保证一排图标等距、中线一致。 */
 @Composable

@@ -226,7 +226,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
             // 通用卡头；trailing 放组内特有控件。
             // 顺序固定为「标题 … 联动/A|B … 开关 … ▾」—— 开关是这一组控件的收尾。
             ScSlotHeader(
-                title = "多段压限",
+                title = stringResource(R.string.band_title),
                 checked = multibandEnabled && sectionEnabled,
                 onCheckedChange = { viewModel.setMultibandEnabled(!multibandEnabled) },
                 switchEnabled = sectionEnabled,
@@ -235,7 +235,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
             ) {
                 // 联动开关（P2）：开 = 改任一段的段内参数同步三段；关 = 各段独立
                 Text(
-                    text = if (linked) "联动" else "独立",
+                    text = if (linked) stringResource(R.string.band_linked) else stringResource(R.string.band_independent),
                     fontSize = 10.sp,
                     fontWeight = if (linked) FontWeight.Bold else FontWeight.Normal,
                     color = if (linked) ScColors.Primary else ScColors.TextSub,
@@ -278,20 +278,19 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
             // 总闸关 与 本卡关 是两回事，提示要分开写，否则用户不知道该去开哪个。
             if (!sectionEnabled) {
                 Text(
-                    text = "压限器总开关已关闭——整体旁通。到音效库打开「压限器」后，" +
-                        "两张卡按各自开关恢复。",
+                    text = stringResource(R.string.band_bypass_master_off),
                     fontSize = 11.sp,
                     color = ScColors.TextSub,
                 )
             } else if (!multibandEnabled) {
                 Text(
-                    text = "当前旁路——参数可预调，开启后生效。",
+                    text = stringResource(R.string.hint_bypassed),
                     fontSize = 11.sp,
                     color = ScColors.TextSub,
                 )
             }
             Text(
-                text = "三段各自跟踪电平并独立压缩，合成幅度平坦、分频点平滑无爆音。",
+                text = stringResource(R.string.band_info),
                 fontSize = 11.sp,
                 color = ScColors.TextSub,
             )
@@ -341,7 +340,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "总 GR",
+                            text = stringResource(R.string.band_total_gr),
                             fontSize = 9.sp,
                             fontWeight = if (mbOn) FontWeight.Bold else FontWeight.Normal,
                             color = if (mbOn) ScColors.GlowGreen else Color(0xFF3A5C52),
@@ -625,7 +624,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                         onDismissRequest = { splitInput = 0 },
                         title = {
                             Text(
-                                text = if (splitInput == 1) "低频上限截止频率" else "中频上限截止频率",
+                                text = if (splitInput == 1) stringResource(R.string.band_xover_low) else stringResource(R.string.band_xover_mid),
                                 fontSize = 15.sp,
                             )
                         },
@@ -697,7 +696,11 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                 // 三段同时展开/收起。原来每段独立，会出现「只有中间那段变高」的参差，
                 // 破坏三张卡等高的视觉一致性。
                 var paramsExpandedAll by remember { mutableStateOf(false) }
-                val names = listOf("低频段", "中频段", "高频段")
+                val names = listOf(
+                    stringResource(R.string.band_lo),
+                    stringResource(R.string.band_mid),
+                    stringResource(R.string.band_hi),
+                )
                 val accents = listOf(ScPalette.Brown, ScPalette.SlateBlue, ScPalette.Violet)
                 // **大气重排**：三段各自成一张浅色底卡，
                 // 边界靠「面」而不是「一根细线」——原来三段靠 1dp 竖线切分，信息密度高
@@ -806,7 +809,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                             // 阈值旋钮：它是三段里最常动的参数，
                             // 藏在「标签+可点数字」里每次都要点开输入框，不如直接给个旋钮。
                             ScKnob(
-                                label = "阈值",
+                                label = stringResource(R.string.band_threshold),
                                 value = multibandParams[base + 0],
                                 min = rThreshold.start,
                                 max = rThreshold.endInclusive,
@@ -830,7 +833,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                                 val active = grNow < -1.0f
                                 val tint = if (active) accents[b] else ScColors.TextSub
                                 Text(
-                                    text = "补偿 %+.0fdB".format(-grNow),
+                                    text = stringResource(R.string.band_makeup, "%+.0fdB".format(-grNow)),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (active) tint else tint.copy(alpha = 0.38f),
@@ -847,7 +850,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                             // 参数折叠：压缩比/拐点/增益改动频率低，
                             // 默认收起省约 60dp；点任一段三段同步展开，保持三等高。
                             Text(
-                                text = if (paramsExpandedAll) "收起 ▴" else "更多参数 ▾",
+                                text = if (paramsExpandedAll) stringResource(R.string.band_collapse) else stringResource(R.string.band_more),
                                 fontSize = 10.sp,
                                 color = ScColors.TextSub,
                                 modifier = Modifier
@@ -863,15 +866,15 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     ScParamValueCell(
-                                        "压缩比", multibandParams[base + 1], ":1", 2,
+                                        stringResource(R.string.band_ratio), multibandParams[base + 1], ":1", 2,
                                         viewModel.multibandParamRange(base + 1),
                                     ) { viewModel.setMultibandParam(base + 1, it) }
                                     ScParamValueCell(
-                                        "拐点", multibandParams[base + 4], " dB", 1,
+                                        stringResource(R.string.band_knee), multibandParams[base + 4], " dB", 1,
                                         viewModel.multibandParamRange(base + 4),
                                     ) { viewModel.setMultibandParam(base + 4, it) }
                                     ScParamValueCell(
-                                        "增益", multibandParams[base + 5], " dB", 1,
+                                        stringResource(R.string.band_gain), multibandParams[base + 5], " dB", 1,
                                         viewModel.multibandParamRange(base + 5),
                                     ) { viewModel.setMultibandParam(base + 5, it) }
                                 }
@@ -934,7 +937,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
             // 通用卡头：开关值 = 记忆 && 总闸、
             // 总闸关时置灰、整行可点折叠、行高锁 32dp —— 四件事都在组件里统一。
             ScSlotHeader(
-                title = "压缩器（单段）",
+                title = stringResource(R.string.band_comp_single),
                 checked = compressorEnabled && sectionEnabled,
                 onCheckedChange = { viewModel.setCompressorEnabled(!compressorEnabled) },
                 switchEnabled = sectionEnabled,
@@ -1052,7 +1055,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                     ) {
                         if (rowIdx == 0) {
                             ScKnob(
-                                label = "阈值",
+                                label = stringResource(R.string.band_threshold),
                                 value = compressorThreshold,
                                 min = -60f,
                                 max = 0f,
@@ -1068,7 +1071,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                                 onValueChange = { viewModel.setCompressorThreshold(it) },
                             )
                             ScKnob(
-                                label = "压缩比",
+                                label = stringResource(R.string.band_ratio),
                                 value = compressorRatio,
                                 min = 1f,
                                 max = 20f,
@@ -1084,7 +1087,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                                 onValueChange = { viewModel.setCompressorRatio(it) },
                             )
                             ScKnob(
-                                label = "拐点",
+                                label = stringResource(R.string.band_knee),
                                 value = compressorKnee,
                                 min = 0f,
                                 max = 24f,
@@ -1171,7 +1174,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "高级",
+                        text = stringResource(R.string.band_advanced),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = ScColors.TextSub,
@@ -1190,7 +1193,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                         verticalAlignment = Alignment.Top,
                     ) {
                         ScKnob(
-                            label = "并联",
+                            label = stringResource(R.string.band_parallel),
                             value = compressorMix * 100f,
                             min = 0f,
                             max = 100f,
@@ -1204,7 +1207,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                             onValueChange = { viewModel.setCompressorMix(it / 100f) },
                         )
                         ScKnob(
-                            label = "前瞻",
+                            label = stringResource(R.string.band_lookahead),
                             value = compressorLookahead,
                             min = 0f,
                             max = 10f,
@@ -1222,15 +1225,15 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("检测", fontSize = 11.sp, color = ScColors.TextSub)
+                        Text(stringResource(R.string.band_detect), fontSize = 11.sp, color = ScColors.TextSub)
                         Spacer(modifier = Modifier.width(6.dp))
                         ScAdvChip("Peak", compressorDetect < 0.5f) { viewModel.setCompressorDetect(0f) }
                         Spacer(modifier = Modifier.width(4.dp))
                         ScAdvChip("RMS", compressorDetect >= 0.5f) { viewModel.setCompressorDetect(1f) }
                         Spacer(modifier = Modifier.weight(1f))
-                        Text("过采样", fontSize = 11.sp, color = ScColors.TextSub)
+                        Text(stringResource(R.string.band_oversample), fontSize = 11.sp, color = ScColors.TextSub)
                         Spacer(modifier = Modifier.width(6.dp))
-                        ScAdvChip("关", compressorOversample < 1.5f) { viewModel.setCompressorOversample(1f) }
+                        ScAdvChip(stringResource(R.string.common_off), compressorOversample < 1.5f) { viewModel.setCompressorOversample(1f) }
                         Spacer(modifier = Modifier.width(4.dp))
                         ScAdvChip("2x", compressorOversample >= 1.5f) { viewModel.setCompressorOversample(2f) }
                     }
@@ -1244,9 +1247,9 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("侧链高通", fontSize = 11.sp, color = ScColors.TextSub)
+                        Text(stringResource(R.string.band_sidechain_hp), fontSize = 11.sp, color = ScColors.TextSub)
                         Spacer(modifier = Modifier.width(6.dp))
-                        for ((hz, label) in listOf(0f to "关", 80f to "80", 120f to "120", 200f to "200")) {
+                        for ((hz, label) in listOf(0f to stringResource(R.string.common_off), 80f to "80", 120f to "120", 200f to "200")) {
                             ScAdvChip(
                                 text = label,
                                 active = kotlin.math.abs(compressorSidechainHp - hz) < 1f,
@@ -1258,7 +1261,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                     // 却不知道原因，是最难自证的那种问题
                     if (compressorLookahead > 0.05f) {
                         Text(
-                            text = "前瞻会引入约 ${"%.1f".format(compressorLookahead)}ms 输出延迟",
+                            text = stringResource(R.string.band_lookahead_latency, "%.1f".format(compressorLookahead)),
                             fontSize = 10.sp,
                             color = ScColors.TextSub,
                             modifier = Modifier.padding(top = 4.dp),
@@ -1281,7 +1284,7 @@ internal fun ScWidthDetailContent(viewModel: MainViewModel) {
     ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             ScSlotHeader(
-                title = "宽度：${"%.2f".format(stereoWidth)}×",
+                title = stringResource(R.string.band_width_title, "%.2f".format(stereoWidth)),
                 checked = stereoWidthEnabled,
                 onCheckedChange = { viewModel.setStereoWidthEnabled(!stereoWidthEnabled) },
                 switchEnabled = true,
@@ -1301,7 +1304,7 @@ internal fun ScWidthDetailContent(viewModel: MainViewModel) {
                         enabled = stereoWidthEnabled,
                     )
                     Text(
-                        text = "M/S 矩阵：0=单声道，1=原样，2=加倍展宽。拖动实时生效（30ms 平滑无爆音）。",
+                        text = stringResource(R.string.band_ms_desc),
                         fontSize = 11.sp,
                         color = ScColors.TextSub,
                     )

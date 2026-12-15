@@ -76,6 +76,11 @@ class NativeAudioEngine {
    */
   void SetBufferFrames(int frames);
 
+  /** 运行中调 setBufferSizeInFrames 的设备可调性：-1 未知 / 0 设备固定(不可调) / 1 可调。 */
+  int BufferWritable() const;
+  /** 最近一次 AAudio 返回的实际缓冲帧数（诊断与 UI 提示用）。 */
+  int BufferEffectiveFrames() const;
+
   void SetParam(int node_index, int param_id, float value);
 
   /** 队列满时的计数 + 限流落盘（首次与每 100 次各写一行，异常路径专用）。 */
@@ -212,6 +217,9 @@ class NativeAudioEngine {
   AAudioStream* stream_ = nullptr;
   /** 用户设定的输出缓冲帧数（0 = 用默认：2×burst、下限 384 帧） */
   std::atomic<int> desired_buffer_frames_{0};
+  // 运行中缓冲可调性探测结果（见 SetBufferFrames）：-1 未知 / 0 设备固定 / 1 可调。
+  std::atomic<int> buffer_writable_{-1};
+  std::atomic<int> buffer_effective_frames_{0};
   std::unique_ptr<dsp::DspGraph> graph_;
 
   std::vector<float> input_ring_;  // 交织，容量 = ring_capacity_frames_ * channels_
