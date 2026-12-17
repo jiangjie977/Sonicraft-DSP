@@ -688,10 +688,10 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         // 关闭=灰；前中置=主色；混入前置=80% 橙（语义上更"重"，与前两者区分）
                         val centerActive = vsCenterMode != 0
                         val centerBg = when {
-                            !surroundActive -> ScPalette.SurfaceAlt
+                            !surroundActive -> ScColors.Inset.copy(alpha = 0.4f)
                             vsCenterMode == 2 -> ScColors.Warn.copy(alpha = 0.8f)
                             vsCenterMode == 1 -> ScColors.Primary
-                            else -> ScPalette.SurfaceAlt
+                            else -> ScColors.Inset
                         }
                         Box(
                             modifier = Modifier
@@ -1465,17 +1465,17 @@ private fun VsChoiceRow(
                     .clip(shape)
                     .background(
                         when {
-                            !enabled -> ScPalette.SurfaceAlt
+                            !enabled -> ScColors.Inset.copy(alpha = 0.4f)
                             active -> ScColors.Primary
-                            else -> Color(0xFFF6F9FC)
+                            else -> ScColors.Inset
                         },
                     )
                     .border(
                         width = 1.dp,
                         color = when {
-                            !enabled -> Color(0xFFE6EBF1)
+                            !enabled -> ScColors.Divider.copy(alpha = 0.5f)
                             active -> ScColors.Primary
-                            else -> Color(0xFFD9E1EA)
+                            else -> ScColors.Divider
                         },
                         shape = shape,
                     )
@@ -1519,9 +1519,9 @@ internal fun VsButtonToggle(
             .clip(RoundedCornerShape(10.dp))
             .background(
                 when {
-                    !enabled -> ScPalette.SurfaceAlt
+                    !enabled -> ScColors.Inset.copy(alpha = 0.4f)
                     checked -> ScColors.Primary
-                    else -> Color(0xFFE7ECF2)
+                    else -> ScColors.Inset
                 },
             )
             .then(

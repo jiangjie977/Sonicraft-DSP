@@ -29,6 +29,8 @@ import com.jiangjie.Sonicraft.core.engine.EngineState
 import com.jiangjie.Sonicraft.core.engine.StopReason
 import android.os.IBinder
 import android.os.PowerManager
+import com.jiangjie.Sonicraft.ui.theme.ThemeChoice
+import com.jiangjie.Sonicraft.ui.theme.ThemeModeChoice
 import com.jiangjie.Sonicraft.privilege.BackendKind
 import com.jiangjie.Sonicraft.privilege.ILoopbackProbe
 import com.jiangjie.Sonicraft.privilege.LoopbackProbeCallback
@@ -485,8 +487,12 @@ class MainViewModel @Inject constructor(
     private val _scriptSliderDefaults = MutableStateFlow(FloatArray(16))
     val scriptSliderDefaults: StateFlow<FloatArray> = _scriptSliderDefaults.asStateFlow()
 
-    /** 上限（dBFS，负值）：输出峰值不超过该电平 */
+    /** 上限（dBFS）：输出峰值不超过该电平；范围 -12..+2（正值用于轻度过冲余量） */
     private val _limiterCeiling = MutableStateFlow(prefs.getFloat(KEY_LIMITER_CEILING, -1f))
+
+    /** 释放时间（ms）：增益回升的时间常数；短释放对瞬态快速回升会形成抽吸，默认 60ms */
+    private val _limiterReleaseMs = MutableStateFlow(prefs.getFloat(KEY_LIMITER_RELEASE_MS, 60f))
+    val limiterReleaseMs: StateFlow<Float> = _limiterReleaseMs.asStateFlow()
 
     // 分段限幅：三段门限（相对输出上限的 dB 偏移）与去直流开关。
     // 默认 -8 / -5 / -2 dB：低频留最多余量（能量大），高频只做轻度收峰。
@@ -521,6 +527,13 @@ class MainViewModel @Inject constructor(
     /** 压缩比（x:1） */
     private val _compressorRatio = MutableStateFlow(prefs.getFloat(KEY_COMPRESSOR_RATIO, 1.4f))
     val compressorRatio: StateFlow<Float> = _compressorRatio.asStateFlow()
+
+    // ---- 主题（9 配色 × 明暗）：状态在 ThemeManager 单例，此处仅转发 ----
+    val themeChoice: StateFlow<ThemeChoice> get() = ThemeManager.choice
+    val themeMode: StateFlow<ThemeModeChoice> get() = ThemeManager.mode
+
+    fun setThemeChoice(choice: ThemeChoice) = ThemeManager.setChoice(choice)
+    fun setThemeMode(mode: ThemeModeChoice) = ThemeManager.setMode(mode)
 
     // ---- 界面缩放----
     // 早期定制版 是 autoScale(按 440dp 基准自动算) × uiScale(粗调) × uiFineScale(微调)，
@@ -2910,6 +2923,7 @@ class MainViewModel @Inject constructor(
             "multiband_enabled" -> setMultibandEnabled(v > 0.5f)
             "limiter_enabled" -> setLimiterEnabled(v > 0.5f)
             "limiter_ceiling" -> setLimiterCeiling(v)
+            "limiter_release_ms" -> setLimiterReleaseMs(v)
             "limiter_gate_low" -> setLimiterGate(0, v)
             "limiter_gate_mid" -> setLimiterGate(1, v)
             "limiter_gate_high" -> setLimiterGate(2, v)
@@ -3118,6 +3132,7 @@ class MainViewModel @Inject constructor(
         }.toTypedArray(),
         "limiter_enabled" to if (_limiterEnabled.value) 1f else 0f,
         "limiter_ceiling" to _limiterCeiling.value,
+        "limiter_release_ms" to _limiterReleaseMs.value,
         "limiter_gate_low" to _limiterGateLow.value,
         "limiter_gate_mid" to _limiterGateMid.value,
         "limiter_gate_high" to _limiterGateHigh.value,
@@ -6376,10 +6391,22 @@ class MainViewModel @Inject constructor(
     }
 
     fun setLimiterCeiling(db: Float) {
-        val clamped = db.coerceIn(-12f, 0f)
+        val clamped = db.coerceIn(-12f, 2f)
         _limiterCeiling.value = clamped
         prefs.edit().putFloat(KEY_LIMITER_CEILING, clamped).apply()
         engine.setParam(AudioEngine.LIMITER_NODE_INDEX, AudioEngine.LIMITER_PARAM_CEILING_DB, clamped)
+    }
+
+    /**
+     * 释放时间（ms）：gain 包络回弹到目标的时间常数。
+     * 范围 10~1000ms（native 兜底钳制 1~5000ms）：过短会随瞬态快速回弹形成抽吸，
+     * 过长会让连续峰值压得过头。默认 60ms；门限归零（不触发分段限幅）时本参数无听感影响。
+     */
+    fun setLimiterReleaseMs(ms: Float) {
+        val clamped = ms.coerceIn(10f, 1000f)
+        _limiterReleaseMs.value = clamped
+        prefs.edit().putFloat(KEY_LIMITER_RELEASE_MS, clamped).apply()
+        engine.setParam(AudioEngine.LIMITER_NODE_INDEX, AudioEngine.LIMITER_PARAM_RELEASE_MS, clamped)
     }
 
     /** 压缩阈值（dB）：实时下发 */
@@ -6639,6 +6666,12 @@ class MainViewModel @Inject constructor(
         }
         _compressorEnabled.value = prefs.getBoolean(KEY_COMPRESSOR_ENABLED, false)
         _limiterEnabled.value = prefs.getBoolean(KEY_LIMITER_ENABLED, true)
+        _limiterCeiling.value = prefs.getFloat(KEY_LIMITER_CEILING, -1f)
+        _limiterReleaseMs.value = prefs.getFloat(KEY_LIMITER_RELEASE_MS, 60f)
+        _limiterGateLow.value = prefs.getFloat(KEY_LIMITER_GATE_LOW, -5f)
+        _limiterGateMid.value = prefs.getFloat(KEY_LIMITER_GATE_MID, -5f)
+        _limiterGateHigh.value = prefs.getFloat(KEY_LIMITER_GATE_HIGH, -2f)
+        _limiterDcBlock.value = prefs.getBoolean(KEY_LIMITER_DC_BLOCK, true)
         _inputGain.value = prefs.getFloat(KEY_INPUT_GAIN, 1f)
         _balance.value = prefs.getFloat(KEY_BALANCE, 0f)
         _outputGain.value = prefs.getFloat(KEY_OUTPUT_GAIN, 1f)
@@ -6712,6 +6745,8 @@ class MainViewModel @Inject constructor(
                         _limiterGateHigh.value)
         engine.setParam(AudioEngine.LIMITER_NODE_INDEX, AudioEngine.LIMITER_PARAM_DC_BLOCK,
                         if (_limiterDcBlock.value) 1f else 0f)
+        engine.setParam(AudioEngine.LIMITER_NODE_INDEX, AudioEngine.LIMITER_PARAM_RELEASE_MS,
+                        _limiterReleaseMs.value)
         // 自定义脚本效果器：重建后先恢复用户脚本（新节点默认旁路，
         // 可即时重载），再按开关设置旁路。
         if (_scriptSource.value.isNotEmpty()) {
@@ -7142,11 +7177,14 @@ class MainViewModel @Inject constructor(
     private const val AUTOEQ_TYPES_PREFIX = "auto_eq_types_"
         const val KEY_LIMITER_ENABLED = "limiter_enabled"
         const val KEY_LIMITER_CEILING = "limiter_ceiling"
+        const val KEY_LIMITER_RELEASE_MS = "limiter_release_ms"
         const val KEY_LIMITER_GATE_LOW = "limiter_gate_low"
         const val KEY_LIMITER_GATE_MID = "limiter_gate_mid"
         const val KEY_LIMITER_GATE_HIGH = "limiter_gate_high"
         const val KEY_LIMITER_DC_BLOCK = "limiter_dc_block"
         /** 界面缩放：主倍率与微调分开存 */
+    const val KEY_THEME_CHOICE = "theme_choice"
+    const val KEY_THEME_MODE = "theme_mode"
     const val KEY_UI_SCALE = "ui_scale"
     const val KEY_UI_FINE_SCALE = "ui_fine_scale"
 

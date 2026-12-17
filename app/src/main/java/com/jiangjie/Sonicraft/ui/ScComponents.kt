@@ -40,6 +40,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -434,23 +437,34 @@ internal fun ScTinySwitch(
      */
     enabled: Boolean = true,
 ) {
+    // 深色主题下轨道/钮不能再写死浅灰白（原 CCD3DC/E2E7ED 在暗底上像白块）
+    val dark = ScColors.Page.red < 0.3f
+    val trackColor = when {
+        !enabled -> if (dark) ScColors.Inset.copy(alpha = 0.45f) else Color(0xFFE2E7ED)
+        checked -> ScColors.Primary
+        else -> if (dark) ScColors.Divider else Color(0xFFCCD3DC)
+    }
+    val thumbColor = if (enabled) Color.White else if (dark) ScColors.Divider else Color(0xFFF7F9FB)
     Box(
         modifier = Modifier
             .size(width = 42.dp, height = 32.dp)
-            .clickable(enabled = enabled) { onCheckedChange(!checked) },
+            // 不要默认 ripple：点击区是未裁剪的 42×32 矩形，按下会在开关周围
+            // 亮出一块矩形底纹（真机截图确认），影响观感。保留开关的无障碍语义。
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onValueChange = { onCheckedChange(it) },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
                 .size(width = 42.dp, height = 24.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(
-                    when {
-                        !enabled -> Color(0xFFE2E7ED)      // 禁用：比关闭态更淡
-                        checked -> ScColors.Primary
-                        else -> Color(0xFFCCD3DC)
-                    },
-                ),
+                .background(trackColor),
         ) {
             Box(
                 modifier = Modifier
@@ -458,7 +472,7 @@ internal fun ScTinySwitch(
                     .size(20.dp)
                     .align(if (checked) Alignment.CenterEnd else Alignment.CenterStart)
                     .clip(CircleShape)
-                    .background(if (enabled) Color.White else Color(0xFFF7F9FB)),
+                    .background(thumbColor),
             )
         }
     }
@@ -623,12 +637,18 @@ internal fun ScBandMeterCanvas(
     }
     // 只画表体：标签与数值移到 ScBandMeterGroup 里按行对齐，
     // 这样三条表的 Canvas 由同一行的 weight 强制等宽等位，不可能再错位。
+    // 表体底/刻度/边框随主题（原写死浅灰白，深色主题下刺眼）：浅色保持原观感，
+    // 刻度用 TextMain 半透明（浅色=深墨线、深色=浅色线），边框深色改用提亮的 TextMuted。
+    val dark = ScColors.Page.red < 0.3f
+    val meterBg = ScColors.Divider
+    val tickColor = ScColors.TextMain.copy(alpha = 0.16f)
+    val borderColor = if (dark) ScColors.TextMuted.copy(alpha = 0.55f) else Color(0xFFAAB6C4)
     Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
             // 直角而非圆角：18dp 宽的窄条上圆角几乎只剩圆边，
             // 观感发软；直角更硬朗、刻度也更容易对齐到边缘。
-            drawRect(color = Color(0xFFE4E9EF))
+            drawRect(color = meterBg)
 
             if (norm > 0.002f) {
                 val fillH = h * norm
@@ -722,7 +742,7 @@ internal fun ScBandMeterCanvas(
                 val lineColor = when {
                     isGr && m == -6f -> Color(0x8A3BA55C)
                     isGr && m == -12f -> Color(0x8AD9483B)
-                    else -> Color(0x28000000)
+                    else -> tickColor
                 }
                 drawLine(
                     color = lineColor,
@@ -734,7 +754,7 @@ internal fun ScBandMeterCanvas(
 
             // 直角边框：每条表是一个独立「窗口」而非靠底色区分。画在最后压在填充之上。
             drawRect(
-                color = Color(0xFFAAB6C4),
+                color = borderColor,
                 style = Stroke(width = 1.dp.toPx()),
             )
     }

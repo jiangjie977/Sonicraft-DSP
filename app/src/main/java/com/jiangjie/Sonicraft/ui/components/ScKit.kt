@@ -5,7 +5,24 @@
 
 package com.jiangjie.Sonicraft.ui.components
 
+import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
@@ -45,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -225,14 +243,16 @@ fun ScPill(
     showDot: Boolean = false,
     elevated: Boolean = false,
 ) {
+    // 底色随主题：浅色沿用原浅底深字，深色改为深底亮字（原固定浅底在深色下很突兀/对比度差）
+    val p = com.jiangjie.Sonicraft.ui.theme.CurrentPalette.snapshot
     val (bg: Color, fg: Color, brush: Brush?) = when (variant) {
-        ScPillVariant.Teal -> Triple(Color(0xFFE2F0F0), ScColors.Primary, null)
-        ScPillVariant.Warn -> Triple(Color(0xFFFDF3DE), Color(0xFFB07A18), null)
-        ScPillVariant.Good -> Triple(Color(0xFFE4F4EA), ScColors.Ok, null)
+        ScPillVariant.Teal -> Triple(p.pillTealBg, ScColors.Primary, null)
+        ScPillVariant.Warn -> Triple(p.pillWarnBg, if (p.page.red < 0.3f) p.warn else Color(0xFFB07A18), null)
+        ScPillVariant.Good -> Triple(p.pillGoodBg, ScColors.Ok, null)
         ScPillVariant.Neb -> Triple(Color.Transparent, Color.White, ScStarBrush)
-        ScPillVariant.Neutral -> Triple(Color(0xFFEAEFF1), ScColors.TextSub, null)
-        // 强提示（如「特权框架未安装」，点击可跳下载）——比 Warn 更醒目，但仍是浅底深字，不刺眼
-        ScPillVariant.Danger -> Triple(Color(0xFFFCE7E7), ScPalette.RedDeep, null)
+        ScPillVariant.Neutral -> Triple(p.pillNeutralBg, ScColors.TextSub, null)
+        // 强提示：深色用亮红字，浅色用深红字
+        ScPillVariant.Danger -> Triple(p.pillDangerBg, if (p.page.red < 0.3f) p.danger else ScPalette.RedDeep, null)
     }
     val shape = RoundedCornerShape(50)
     Row(
@@ -343,6 +363,10 @@ fun ScEffectCard(
     onToggle: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(ScRadius.Card)
+    // 深色下主色是「提亮过的」高亮色，全不透明度描边过亮；激活态边框降为半透明，
+    // 浅色保持原主色描边（设计规范：L2 抬升 + 主色描边，不放大）。
+    val dark = ScColors.Page.red < 0.3f
+    val activeBorder = if (dark) ScColors.Primary.copy(alpha = 0.5f) else ScColors.Primary
     val pressed = remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (pressed.value) 0.98f else 1f,
@@ -378,7 +402,7 @@ fun ScEffectCard(
             .background(ScCardBrush)
             .border(
                 if (enabled) 1.5.dp else 1.dp,
-                if (enabled) ScColors.Primary else ScHighlightBorder,
+                if (enabled) activeBorder else ScHighlightBorder,
                 shape,
             )
             .then(clickable)
@@ -461,14 +485,18 @@ fun ScSwitch(
                 } else {
                     Modifier
                         .background(ScColors.Inset)
-                        .border(1.dp, ScPalette.LineAlt, trackShape)
+                        .border(1.dp, ScColors.Divider, trackShape)
                 },
             )
             // 用 toggleable（Role.Switch）而不是裸 clickable：
             // TalkBack 才能播报「开关，已开启/已关闭」并支持双击切换。
+            // indication=null：去掉按下时的默认水波纹底纹（观感更干净）；
+            // 整个开关仍保留圆角裁剪，关闭态轨道不会被矩形高亮盖住。
             .toggleable(
                 value = checked,
                 role = androidx.compose.ui.semantics.Role.Switch,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
                 onValueChange = { onCheckedChange() },
             ),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
@@ -738,6 +766,8 @@ fun ScTabBar(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    backdropLayer: GraphicsLayer? = null,
+    backdropContentOrigin: Offset = Offset.Zero,
 ) {
     // U8k：搜索 Tab 退役（脉冲库迁入卷积详情页），三页导航
     val tabs = listOf(
@@ -746,40 +776,117 @@ fun ScTabBar(
         Triple(stringResource(R.string.tab_mine), ScTabIconKind.PERSON, stringResource(R.string.tab_mine_sub)),
     )
     val shape = RoundedCornerShape(ScRadius.Float)
-    Row(
+    val density = LocalDensity.current
+    var barOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+
+    // 真毛玻璃：内容层在 MainScreen 录进 backdropLayer，这里用 BlurEffect 真模糊「身后内容」
+    //（Compose 无 backdrop-filter，用 GraphicsLayer 重录 + RenderEffect 是标准做法）。
+    // 天花板：API 31 才支持 BlurEffect，低版本回退半透明；每帧重录整层有额外开销，
+    // 若将来 Tab 栏重绘成为瓶颈可改为只录 Tab 栏高度的切片。
+    val blurEnabled = backdropLayer != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val blurLayer = rememberGraphicsLayer()
+    val blurRadiusPx = with(density) { 24.dp.toPx() }
+    if (blurEnabled) {
+        blurLayer.renderEffect = BlurEffect(blurRadiusPx, blurRadiusPx, TileMode.Clamp)
+    }
+
+    Box(
         modifier = modifier
             .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-            .fillMaxWidth()
-            .height(64.dp)
-            .shadow(ScElevation.L3, shape, clip = false)
-            .clip(shape)
-            .background(Color.White)
-            .border(1.dp, ScHighlightBorder, shape),
+            .fillMaxWidth(),
     ) {
-        tabs.forEachIndexed { index, (title, icon, _) ->
-            val active = index == selected
-            val tint = if (active) ScColors.Primary else ScColors.TextSub
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                // 按压涟漪收进一个**圆角块**里：只给这个 Tab 自身的内缩区域，
-                // 不再铺满整条 bar（原先的四角是直角块，用户反馈像"未实现的选中态"）。
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(horizontal = 6.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(ScRadius.Inset))
-                    .clickable { onSelect(index) },
-            ) {
-                ScTabIcon(kind = icon, tint = tint)
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = title,
-                    fontSize = 10.sp,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    color = tint,
+        // 视觉胶囊本身不设 padding，onGloballyPositioned 坐标即胶囊左上角，方便和背景层对齐
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .onGloballyPositioned { barOriginInRoot = it.positionInRoot() }
+                .scTabBarShadow(ScRadius.Float)
+                .clip(shape)
+                .then(
+                    if (blurEnabled) {
+                        Modifier.drawBehind {
+                            val dx = backdropContentOrigin.x - barOriginInRoot.x
+                            val dy = backdropContentOrigin.y - barOriginInRoot.y
+                            // 把内容层平移到胶囊本地坐标系重新录制，再经 RenderEffect 模糊
+                            blurLayer.record(size = IntSize(size.width.toInt(), size.height.toInt())) {
+                                translate(left = dx, top = dy) {
+                                    drawLayer(backdropLayer)
+                                }
+                            }
+                            drawLayer(blurLayer)
+                            // 半透明卡面色调：保住玻璃通透感 + 文字可读
+                            drawRect(ScColors.CardTop.copy(alpha = 0.58f))
+                        }
+                    } else {
+                        Modifier.background(ScColors.CardTop.copy(alpha = 0.72f))
+                    },
                 )
+                .border(1.dp, ScHighlightBorder, shape),
+        ) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                tabs.forEachIndexed { index, (title, icon, _) ->
+                    val active = index == selected
+                    val tint = if (active) ScColors.Primary else ScColors.TextSub
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        // 按压涟漪收进一个**圆角块**里：只给这个 Tab 自身的内缩区域，
+                        // 不再铺满整条 bar（原先的四角是直角块，用户反馈像"未实现的选中态"）。
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(horizontal = 6.dp, vertical = 6.dp)
+                            .clip(RoundedCornerShape(ScRadius.Inset))
+                            .clickable { onSelect(index) },
+                    ) {
+                        ScTabIcon(kind = icon, tint = tint)
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = title,
+                            fontSize = 10.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = tint,
+                        )
+                    }
+                }
             }
+        }
+    }
+}
+
+/**
+ * 底部 Tab 栏自绘阴影：只画在圆角矩形外侧（ClipOp.Difference 挖掉内部）。
+ *
+ * 为什么不用 Modifier.shadow：它的阴影垫在节点内容下方，半透明/毛玻璃底
+ * 会把它透出来，浅色主题下形成一条硬边亮矩形 + 深浅渐变（2026-12-17 真机排查结论）。
+ * 这里用 Skia BlurMaskFilter（工程纪律：高斯模糊/阴影的标准工具）只向外画柔和阴影，
+ * 胶囊内部保持透明，不干扰玻璃通透感。
+ */
+private fun Modifier.scTabBarShadow(radius: Dp): Modifier = drawBehind {
+    val r = radius.toPx()
+    val path = Path().apply {
+        addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r, r)))
+    }
+    val dark = ScColors.Page.red < 0.3f
+    val blurPx = 14.dp.toPx()
+    val offsetY = 5.dp.toPx()
+    val shadowAlpha = if (dark) 0.45f else 0.18f
+    clipPath(path, ClipOp.Difference) {
+        drawIntoCanvas { canvas ->
+            val paint = android.graphics.Paint().apply {
+                color = android.graphics.Color.argb(
+                    (shadowAlpha * 255f).toInt(), 0, 0, 0,
+                )
+                style = android.graphics.Paint.Style.FILL
+                maskFilter = android.graphics.BlurMaskFilter(
+                    blurPx, android.graphics.BlurMaskFilter.Blur.NORMAL,
+                )
+                isAntiAlias = true
+            }
+            canvas.nativeCanvas.drawRoundRect(
+                0f, offsetY, size.width, size.height + offsetY, r, r, paint,
+            )
         }
     }
 }

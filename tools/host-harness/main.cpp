@@ -1188,6 +1188,51 @@ int main(int argc, char** argv) {
         Check(deep_peak <= ceiling_12 * 1.05f,
               "limiter deep: 0.5 peak input limited to -12dBFS ceiling");
 
+        // 5e2) release 参数可重复判据（真机抽吸的成因机制）：
+        //      先喂突发大峰把增益包络压下去，再落到小信号，测第 4 块的恢复增益。
+        //      短 release 回弹快（= 可闻抽吸），长 release 回弹慢；两者都必须 ≤ 1 不过冲。
+        {
+            auto recoverGain = [&](float rel_ms) {
+                sonicraft::dsp::LimiterNode ln;
+                ln.set_channel_count(kChannels);
+                ln.Prepare(kSampleRate, kMaxFrames);
+                ln.SetBypass(false);
+                ln.SetParam(sonicraft::dsp::LimiterNode::kParamCeilingDb, -1.0f);
+                ln.SetParam(sonicraft::dsp::LimiterNode::kParamGateLowDb, -2.0f);
+                ln.SetParam(sonicraft::dsp::LimiterNode::kParamGateMidDb, -2.0f);
+                ln.SetParam(sonicraft::dsp::LimiterNode::kParamGateHighDb, -2.0f);
+                ln.SetParam(sonicraft::dsp::LimiterNode::kParamReleaseMs, rel_ms);
+                float ph = 0.0f;
+                for (int blk = 0; blk < 40; ++blk) {
+                    for (int i = 0; i < frames; ++i) {
+                        const float s = 1.2f * std::sin(ph); ph += kLStep;
+                        p0[i] = s; p1[i] = s;
+                    }
+                    ln.Process(planar_ptrs, frames);
+                }
+                float peak = 0.0f;
+                for (int blk = 0; blk < 4; ++blk) {
+                    for (int i = 0; i < frames; ++i) {
+                        const float s = 0.2f * std::sin(ph); ph += kLStep;
+                        p0[i] = s; p1[i] = s;
+                    }
+                    ln.Process(planar_ptrs, frames);
+                    if (blk == 3) {
+                        for (int i = 0; i < frames; ++i) peak = std::max(peak, std::fabs(p0[i]));
+                    }
+                }
+                return peak / 0.2f;
+            };
+            const float g_short = recoverGain(20.0f);
+            const float g_long = recoverGain(500.0f);
+            std::printf("    INFO limiter release: recover short(20ms)=%.3f long(500ms)=%.3f\n",
+                        g_short, g_long);
+            Check(g_short > g_long + 0.02f,
+                  "limiter release: short release recovers gain faster than long (pumping mechanism)");
+            Check(g_short <= 1.02f && g_long <= 1.02f,
+                  "limiter release: recovery never overshoots unity gain");
+        }
+
         // 5f) true-peak（BS.1770 4x 过采样，RocoDSP 立项补强）：
         //     ±0.88 方波采样峰 0.88 < ceiling 0.891（旧检测不触发限幅），但 DAC
         //     理想带限重构存在 Gibbs 带内过冲 → 真峰 > ceiling——采样峰值检测的洞。

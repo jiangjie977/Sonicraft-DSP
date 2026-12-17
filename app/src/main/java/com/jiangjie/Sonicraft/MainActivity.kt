@@ -10,16 +10,22 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
 import com.jiangjie.Sonicraft.ui.MainScreen
 import com.jiangjie.Sonicraft.ui.PrivacyConsentScreen
 import com.jiangjie.Sonicraft.ui.theme.SonicraftTheme
+import com.jiangjie.Sonicraft.ui.theme.ThemeChoice
+import com.jiangjie.Sonicraft.ui.theme.ThemeModeChoice
+import com.jiangjie.Sonicraft.ui.theme.isSonicraftDark
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -27,8 +33,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ThemeManager.attach(this)
         setContent {
-            SonicraftTheme {
+            // 主题状态由独立单例持有（不能提前创建 MainViewModel——隐私同意前创建会触发自动建链）。
+            // 设置页写同一份 prefs 键，ThemeManager 通过 SharedPreferences 监听即时同步。
+            val choice by ThemeManager.choice.collectAsStateWithLifecycle()
+            val mode by ThemeManager.mode.collectAsStateWithLifecycle()
+            // 系统栏图标深浅跟随 App 自身明暗（enableEdgeToEdge 的默认 auto 只看系统深色模式，
+            // App 内手动切深色时状态栏时间/图标仍是黑色，在深色背景上看不见）。
+            val dark = isSonicraftDark(mode)
+            SideEffect {
+                val controller = WindowCompat.getInsetsController(
+                    this@MainActivity.window, this@MainActivity.window.decorView,
+                )
+                controller.isAppearanceLightStatusBars = !dark
+                controller.isAppearanceLightNavigationBars = !dark
+            }
+            SonicraftTheme(choice = choice, mode = mode) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     // 合规门控：未同意隐私政策前**不进入 MainScreen**。
                     // MainScreen 一旦组合就会创建 MainViewModel → autoStartCaptureIfNeeded()

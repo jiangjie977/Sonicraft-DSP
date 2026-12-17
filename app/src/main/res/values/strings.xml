@@ -57,7 +57,6 @@
     <string name="home_page_effects_sub">深度适配 · 定制 DSP 引擎</string>
     <string name="home_page_presets_sub">场景组合 · EQ 预设 · 收藏脉冲</string>
     <string name="home_page_mine_sub">设置 · 隐私 · 诊断</string>
-    <string name="home_badge_adapt">%1$s 深度适配</string>
     <string name="home_reauth">重新授权</string>
     <string name="home_loopback_unavailable">Loopback 模式不可用</string>
     <string name="home_switch_to_mp">切换到 Stellar+MP</string>
@@ -99,7 +98,7 @@
     <string name="home_output">输出：%1$s</string>
     <string name="home_pill_loopback">系统回环</string>
     <string name="home_pill_capture">录制授权</string>
-    <string name="home_backend_paired">%1$s 已配对</string>
+    <string name="home_backend_authorized">Shell已授权</string>
     <string name="home_backend_pending">%1$s 待授权</string>
     <string name="home_backend_not_ready">特权框架未就绪</string>
     <string name="home_no_backend">无后端</string>
@@ -145,6 +144,14 @@
     <string name="dev_cap_expand_ok">展开可抓列表（%1$d 个）</string>
     <string name="dev_ui_total">总 %1$d%%</string>
     <string name="dev_ui_release_to_apply">（松手生效）</string>
+    <string name="dev_appearance_section">外观</string>
+    <string name="dev_theme_mode">明暗模式</string>
+    <string name="dev_theme_mode_sub">跟随系统，或强制浅色 / 深色</string>
+    <string name="dev_theme_system">跟随系统</string>
+    <string name="dev_theme_light">浅色</string>
+    <string name="dev_theme_dark">深色</string>
+    <string name="dev_theme_palette">配色方案</string>
+    <string name="dev_theme_palette_sub">9 套配色 · 点色块即时切换，设置自动保存</string>
     <string name="dev_ui_scale_section">界面缩放</string>
     <string name="dev_ui_scale_rate">缩放倍率</string>
     <string name="dev_ui_scale_sub">设计基准 440dp · 设备自动 %1$d%% · %2$s</string>
@@ -270,10 +277,11 @@
     <string name="band_ms_desc">M/S 矩阵：0=单声道，1=原样，2=加倍展宽。拖动实时生效（30ms 平滑无爆音）。</string>
     <string name="rev_dc_block">去直流</string>
     <string name="rev_limiter_ceiling">输出上限</string>
+    <string name="rev_limiter_release">释放时间</string>
     <string name="rev_low">低频</string>
     <string name="rev_mid">中频</string>
     <string name="rev_high">高频</string>
-    <string name="rev_limiter_info">输出上限：超过上限的采样被硬钳制到天花板，杜绝削波爆音。与压缩器分层工作——压缩器先压平动态范围，限幅器只兜瞬时峰值。\n\n分段限幅：信号先分成三段各自限幅再求和，低频峰值不会再压掉高频，大增益下听感是「响」而不是「闷」。分频点固定 100 / 600 Hz，前瞻 2.5 ms（增益在峰值到来之前就算好），末级再压到上面的输出上限。\n\n门限：三条旋钮都是「相对输出上限的偏移」，数值越低留的余量越大。默认 低 −5 / 中 −5 / 高 −2 dB——低频压太狠鼓点会发软，高频只需轻收峰。\n\n去直流：限幅会累积直流偏移，直流占掉的余量表现为莫名削顶，一般保持开启。</string>
+    <string name="rev_limiter_info">输出上限：超过上限的采样被硬钳制到天花板，杜绝削波爆音。与压缩器分层工作——压缩器先压平动态范围，限幅器只兜瞬时峰值。\n\n分段限幅：信号先分成三段各自限幅再求和，低频峰值不会再压掉高频，大增益下听感是「响」而不是「闷」。分频点固定 100 / 600 Hz，前瞻 2.5 ms（增益在峰值到来之前就算好），末级再压到上面的输出上限。\n\n门限：三条旋钮都是「相对输出上限的偏移」，数值越低留的余量越大。默认 低 −5 / 中 −5 / 高 −2 dB——低频压太狠鼓点会发软，高频只需轻收峰。若听感有抽吸（响度随鼓点起伏），优先把门限往 0 调（越接近 0 越不触发分段限幅，0 = 完全不压），比拉长释放时间更对症。\n\n释放时间：增益压下去后回弹到目标的速度，默认 60 ms。过短（如 20 ms）会随每个瞬态快速回弹形成抽吸感；拉长到 200~500 ms 可缓解。门限归零时分段限幅不触发，本旋钮无听感影响。\n\n输出上限：范围 −12 ~ +2 dBFS；+2 用于刻意留过冲余量（真峰会超过 0 dBFS，仅后级可控时使用），日常建议 −1 ~ 0。\n\n去直流：限幅会累积直流偏移，直流占掉的余量表现为莫名削顶，一般保持开启。</string>
     <string name="rev_limiter_info_title">限幅器说明</string>
     <string name="rev_gate_line">静音门限：%1$s</string>
     <string name="rev_gate_disabled">禁用（推荐）</string>

@@ -181,6 +181,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
     val limiterEnabled by viewModel.limiterEnabled.collectAsStateWithLifecycle()
     val limiterCeiling by viewModel.limiterCeiling.collectAsStateWithLifecycle()
+    val limiterReleaseMs by viewModel.limiterReleaseMs.collectAsStateWithLifecycle()
     val gateLow by viewModel.limiterGateLow.collectAsStateWithLifecycle()
     val gateMid by viewModel.limiterGateMid.collectAsStateWithLifecycle()
     val gateHigh by viewModel.limiterGateHigh.collectAsStateWithLifecycle()
@@ -204,7 +205,7 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
                         active = dcBlock,
                     ) { viewModel.setLimiterDcBlock(!dcBlock) }
                 }
-                // 两两成行：一行四个在手机宽度下太挤，旋钮也偏小不好拧
+                // 输出上限+释放时间一行、三段门限一行，五只旋钮统一 96dp
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -213,13 +214,30 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
                         label = stringResource(R.string.rev_limiter_ceiling),
                         value = limiterCeiling,
                         min = -12f,
-                        max = 0f,
+                        max = 2f,
                         sizeDp = 96,
                         textScale = 0.6f,
                         format = { "%.1f".format(it) },
                         resetValue = -1f,
                         onValueChange = viewModel::setLimiterCeiling,
                     )
+                    ScKnob(
+                        label = stringResource(R.string.rev_limiter_release),
+                        value = limiterReleaseMs,
+                        min = 10f,
+                        max = 1000f,
+                        sizeDp = 96,
+                        textScale = 0.6f,
+                        format = { "%.0f".format(it) },
+                        resetValue = 60f,
+                        onValueChange = viewModel::setLimiterReleaseMs,
+                    )
+                }
+                // 三段门限同一行对齐（96dp，与输出上限/释放时间一样大）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
                     ScKnob(
                         label = stringResource(R.string.rev_low),
                         value = gateLow,
@@ -231,11 +249,6 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
                         resetValue = -5f,
                         onValueChange = { viewModel.setLimiterGate(0, it) },
                     )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
                     ScKnob(
                         label = stringResource(R.string.rev_mid),
                         value = gateMid,

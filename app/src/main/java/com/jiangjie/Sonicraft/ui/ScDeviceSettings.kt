@@ -38,7 +38,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -169,6 +168,9 @@ import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
 import com.jiangjie.Sonicraft.ui.theme.ScStarBrush
+import com.jiangjie.Sonicraft.ui.theme.ThemeChoice
+import com.jiangjie.Sonicraft.ui.theme.ThemeModeChoice
+import com.jiangjie.Sonicraft.ui.theme.resolvePalette
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -396,7 +398,7 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                             else -> "Idle"
                         },
                         // 配色：Loading 阶段用中性色（避免"绿色=已就绪"的误读）；
-                        // 真正 Running 后才用与「Stellar 已配对」一致的 Good 色
+                        // 真正 Running 后才用与「Shell 已授权」一致的 Good 色
                         variant = if (!chainStarting &&
                             (engineState is EngineState.Running ||
                                 engineState is EngineState.Suspended)
@@ -411,8 +413,9 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                     )
                 }
                 // 路由行已移到左侧信息区（48kHz 下方），此处不再重复
-                // 特权胶囊：按当前生效后端显示
-                //   已配对 → 绿，不可点
+                // 特权胶囊：已授权统一显示「Shell已授权」（三种后端同协议、同一 shell 身份，
+                // 都是 Manager 的应用授权开关，不再按后端名区分）；待授权/无后端仍显示后端名或提示
+                //   已授权 → 绿，不可点
                 //   待授权 → 黄，点击拉起对应客户端（Stellar Manager / Shevery）
                 //   无后端 → 红呼吸，点击浏览器打开下载页（中性引导）
                 val backend = privState.backend
@@ -429,7 +432,7 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                 }
                 ScPill(
                     text = when {
-                        backendReady -> stringResource(R.string.home_backend_paired, backendLabel)
+                        backendReady -> stringResource(R.string.home_backend_authorized)
                         backendInstalled -> stringResource(R.string.home_backend_pending, backendLabel)
                         else -> stringResource(R.string.home_backend_not_ready)
                     },
@@ -891,6 +894,84 @@ fun ScSettingsSection(viewModel: MainViewModel) {
     var testTone by remember { mutableStateOf(false) }
     var pickerMode by remember { mutableStateOf<AppPickMode?>(null) }
     val running = engineState is EngineState.Running || engineState is EngineState.Suspended
+
+    // ============ 外观（9 配色 × 明暗）============
+    val themeChoice by viewModel.themeChoice.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val themeDark = themeMode == ThemeModeChoice.DARK ||
+        (themeMode == ThemeModeChoice.SYSTEM && androidx.compose.foundation.isSystemInDarkTheme())
+    ScSectionTitle(stringResource(R.string.dev_appearance_section))
+    ScCard {
+        Column {
+            // 明暗模式：跟随系统 / 浅色 / 深色
+            ScSettingBlock(
+                title = stringResource(R.string.dev_theme_mode),
+                subtitle = stringResource(R.string.dev_theme_mode_sub),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ThemeModeChoice.entries.forEach { m ->
+                        ScAdvChip(
+                            text = stringResource(
+                                when (m) {
+                                    ThemeModeChoice.SYSTEM -> R.string.dev_theme_system
+                                    ThemeModeChoice.LIGHT -> R.string.dev_theme_light
+                                    ThemeModeChoice.DARK -> R.string.dev_theme_dark
+                                },
+                            ),
+                            active = themeMode == m,
+                            onClick = { viewModel.setThemeMode(m) },
+                        )
+                    }
+                }
+            }
+            // 9 套配色：单行横滑（一屏约 5 个，超出左右滑），选中项加主色描边。
+            // 不用 ScSettingBlock：它把 content 放进 wrapContent 的 Box，会让横滑 Row
+            // 拿到内容总宽而无法滚动；这里自己画标题，保证 Row 有受限宽度。
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 11.dp, bottom = 6.dp)) {
+                Text(
+                    text = stringResource(R.string.dev_theme_palette),
+                    fontSize = 14.sp,
+                    color = ScColors.TextMain,
+                )
+                Text(
+                    text = stringResource(R.string.dev_theme_palette_sub),
+                    fontSize = 11.sp,
+                    color = ScColors.TextSub,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ThemeChoice.entries.forEach { c ->
+                        val swatch = resolvePalette(c, themeDark).primary
+                        val selected = themeChoice == c
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(swatch)
+                                .then(
+                                    if (selected) Modifier.border(
+                                        2.5.dp, ScColors.TextMain, RoundedCornerShape(50),
+                                    ) else Modifier,
+                                )
+                                .clickable { viewModel.setThemeChoice(c) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Text("✓", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     // ============ 界面缩放============
     // 早期定制版 是三级：autoScale(按 440dp 基准自动算) × uiScale(粗调) × uiFineScale(微调)。

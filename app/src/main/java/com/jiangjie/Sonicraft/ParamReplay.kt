@@ -94,6 +94,7 @@ object ParamReplay {
     // ---- 限幅器 ----
     private val LIMITER_FLOATS = listOf(
         P(AudioEngine.LIMITER_PARAM_CEILING_DB, "limiter_ceiling", -1f, LIMITER),
+        P(AudioEngine.LIMITER_PARAM_RELEASE_MS, "limiter_release_ms", 60f, LIMITER),
         P(AudioEngine.LIMITER_PARAM_GATE_LOW_DB, "limiter_gate_low", -5f, LIMITER),
         P(AudioEngine.LIMITER_PARAM_GATE_MID_DB, "limiter_gate_mid", -5f, LIMITER),
         P(AudioEngine.LIMITER_PARAM_GATE_HIGH_DB, "limiter_gate_high", -2f, LIMITER),

@@ -49,7 +49,10 @@ namespace sonicraft::dsp {
 class LimiterNode : public DspNode {
  public:
   static constexpr int kParamCeilingDb = 0;
-  static constexpr int kParamReleaseMs = 1;   // [固定值] UI 未暴露，按默认释放时间生效
+  // UI 可调（限幅器详情页「释放时间」旋钮，10~1000 ms，默认 60 ms）。
+  // 天花板：native 钳制 [1,5000] ms；低于 ~20 ms 会随瞬态快速回升产生抽吸，
+  // 高于 ~1 s 会让电平恢复过慢。要根本消除抽吸应调高分段门限，而不是无限拉长 release。
+  static constexpr int kParamReleaseMs = 1;
   static constexpr int kParamTruePeak = 2;
   // 分段门限（相对 ceiling 的 dB 偏移，负值；默认 -8 / -5 / -2）与去直流开关
   static constexpr int kParamGateLowDb = 3;

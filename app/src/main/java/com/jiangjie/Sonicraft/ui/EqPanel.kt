@@ -1293,7 +1293,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (checked) Color(0xFFE6F4F4) else ScColors.Inset)
+                            .background(if (checked) ScColors.Primary.copy(alpha = 0.16f) else ScColors.Inset)
                             // 只用 clickable：**不要** combinedClickable 的长按——
                             // 长按判定会把"慢速拖动"吃掉，用户表现为"列表滑不动"。
                             // 多选改由标题行的「多选」按钮进入。

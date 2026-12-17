@@ -8,6 +8,7 @@ package com.jiangjie.Sonicraft.ui.components
 import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.theme.ScColors
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
+import com.jiangjie.Sonicraft.ui.theme.ScHighlightBorder
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -122,9 +123,15 @@ fun ScKnob(
      * 放进深灰窗里，白瓷会变成整块区域最亮的元素、抢过旁边的电平表，
      * 同时与窗底形成极端明度落差，看着像「贴上去的白色贴纸」而不是嵌在面板里。
      */
-    faceDark: Boolean = false,
+    faceDark: Boolean? = null,
     onValueChange: (Float) -> Unit,
 ) {
+    // null = 跟随当前主题明暗（多配色改造）；显式传 true/false 的「旋钮窗」特例保持原样。
+    // 读取 CurrentPalette.state.value 会自动订阅，切主题时旋钮盘面原地重组。
+    val darkFace = faceDark ?: run {
+        val p = com.jiangjie.Sonicraft.ui.theme.CurrentPalette.snapshot
+        p.page.red < 0.3f
+    }
     // Canvas 里的尺寸都是像素，compact 模式的弧宽/间隙要按 dp 写、经 density 换算
     val knobDensity = androidx.compose.ui.platform.LocalDensity.current
     val norm = if (log) {
@@ -276,16 +283,16 @@ fun ScKnob(
             val discR = trackR - gap
             // 档位模式：槽弧/值弧退役（U8s），改档位 LED 点环；连续模式照旧
             if (steps == 0) {
-                // recessed groove (light concave: darker fill)
+                // 外围轨道：随主题（浅色=Divider 约等于原 E0E4EA，深色=深灰），告别固定浅色
                 drawArc(
-                    Color(0xFFE0E4EA), -225f, 270f, false,
+                    ScColors.Divider, -225f, 270f, false,
                     topLeft = Offset(cx - trackR, cy - trackR),
                     size = Size(trackR * 2, trackR * 2),
                     style = Stroke(ringW, cap = StrokeCap.Round),
                 )
-                // groove lower-edge highlight (concave lit rim, offset down)
+                // 凹面下缘高光：随明暗（ScHighlightBorder 浅色近白、深色极低透明度）
                 drawArc(
-                    Color(0x80FFFFFF), -217f, 254f, false,
+                    ScHighlightBorder, -217f, 254f, false,
                     topLeft = Offset(cx - trackR + 3.5f, cy - trackR + 3.5f),
                     size = Size((trackR - 3.5f) * 2, (trackR - 3.5f) * 2),
                     style = Stroke(2.5f, cap = StrokeCap.Round),
@@ -403,7 +410,7 @@ fun ScKnob(
             // 整体提亮一档，但仍保持两端与窗底 (#46545F = 70,84,95) 的关系——
             // 高光明显亮于窗底（形成球面），边缘略暗于窗底（形成下沉边界）。
             // 边缘不能提太多：一旦接近窗底，盘面与窗就糊成一块、失去轮廓。
-            val sphereStops = if (faceDark) arrayOf(
+            val sphereStops = if (darkFace) arrayOf(
                 0f to Color(0xFF8A9BA9),    // 高光（原 7A8B99，+16）
                 0.38f to Color(0xFF6E7F8D), // 中间调（原 5F707E，+15）
                 0.74f to Color(0xFF55656F), // 暗部（原 4A5A67，+11）
@@ -504,7 +511,7 @@ fun ScKnob(
             drawIntoCanvas { cv ->
                 val pt = android.graphics.Paint().apply {
                     // 深盘面用浅字（0xFF2A3038 在深灰上几乎不可见）
-                    setColor((if (faceDark) 0xFFE8EFF5 else 0xFF2A3038).toInt())
+                    setColor((if (darkFace) 0xFFE8EFF5 else 0xFF2A3038).toInt())
                     textSize = (discR) * 0.62f * textScale
                     isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER
                 }

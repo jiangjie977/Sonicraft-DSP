@@ -17,65 +17,53 @@ import androidx.compose.ui.unit.dp
  * 规则：UI 端一律引用本文件令牌，禁止在组件里散写 Color(0x…) 字面量。
  */
 
+/**
+ * 语义色门面：所有属性读当前生效调色板（见 CurrentPalette）。
+ *
+ * 2026-12-16 多配色改造：名称与调用方式保持不变（500+ 处引用零改动），
+ * 值改为随主题动态解析；SonicraftTheme 切主题时以 key(palette) 强制重组，
+ * 因此这些 val 虽非 @Composable，仍能在重组后取到新色。
+ */
 object ScColors {
-    // ---- 音频功能层（青绿主色，与 EQ 面板定稿同源）----
-    val Primary = Color(0xFF166B6B)
-    val PrimaryLight = Color(0xFF1C8C8C)
-    val PrimaryDark = Color(0xFF0F4F4F)
-
-    // ---- 中性面（轻拟物：面=白→浅灰极缓渐变 ≤4% 亮度差）----
-    val Page = Color(0xFFF4F7F8)
-    val CardTop = Color(0xFFFFFFFF)
-    val CardBottom = Color(0xFFFAFCFC)
-    val Inset = Color(0xFFEDF1F3) // HL-2 凹面块底色
-    val Divider = Color(0xFFE4E9EC)
-
-    // ---- 文字 ----
-    val TextMain = Color(0xFF1A2B2B)
-    val TextSub = Color(0xFF7A8A8E)
-
-    // ---- 语义 ----
-    val Ok = Color(0xFF2E9E5B)
-    val Warn = Color(0xFFE0A63A)
-    val Danger = Color(0xFFD9534F)
-
-    /** U4 收藏星（设计稿色板警示金 #E0A63A——星标/高亮警示共用） */
-    val Star = Color(0xFFE0A63A)
-
-    // ---- 2026-11-29 收敛：原先散落在 6 个文件里的 4 个硬编码色（值不变，只统一命名）----
-    /** 过载/删除/脚本错误（比 [Danger] 更亮的红） */
-    val DangerStrong = Color(0xFFE5484D)
-    /** 次级标签灰蓝（比 [TextSub] 更偏蓝，用于刻度/说明文字） */
-    val TextMuted = Color(0xFF8FA3B2)
-    /** 旋钮主青（ScKnob 的弧与高亮） */
-    val KnobTeal = Color(0xFF2AA0A0)
-    /** 正常/健康指示青绿（电平与增益表） */
-    val GlowGreen = Color(0xFF4DFFC8)
-
-    // ---- 星云 AIOS 贴合：AI/系统层专用（徽标/播放键/媒体封面/头像/AI 场景卡）----
-    // 双强调分工（设计稿规范 ⑥）：星云=AI 层，青绿=音频功能层，杜绝两色打架。
-    // 真机采样校准（NX733J 实拍取色）：紫蓝端=「星云AI+」图标 #736FFA/#7F7CFA，
-    // 蓝端=「AI视频伪造检测」图标 #4797FE；系统功能激活蓝（QS 卡 #169BF4→#0092F3）不采用，
-    // app 功能层保持青绿品牌。系统中性面为纯灰（#F5F5F5/#EBEBEB），app 保留青调轻拟物（EQ 定稿同源）。
-    val NebPurple = Color(0xFF8A7EFF)
-    val NebCore = Color(0xFF736FFA)
-    val NebBlue = Color(0xFF4797FE)
-    val NebShadow = Color(0x52736FFA)
+    val Primary get() = CurrentPalette.snapshot.primary
+    val PrimaryLight get() = CurrentPalette.snapshot.primaryLight
+    val PrimaryDark get() = CurrentPalette.snapshot.primaryDark
+    val Page get() = CurrentPalette.snapshot.page
+    val CardTop get() = CurrentPalette.snapshot.cardTop
+    val CardBottom get() = CurrentPalette.snapshot.cardBottom
+    val Inset get() = CurrentPalette.snapshot.inset
+    val Divider get() = CurrentPalette.snapshot.divider
+    val TextMain get() = CurrentPalette.snapshot.textMain
+    val TextSub get() = CurrentPalette.snapshot.textSub
+    val Ok get() = CurrentPalette.snapshot.ok
+    val Warn get() = CurrentPalette.snapshot.warn
+    val Danger get() = CurrentPalette.snapshot.danger
+    val Star get() = CurrentPalette.snapshot.star
+    val DangerStrong get() = CurrentPalette.snapshot.dangerStrong
+    val TextMuted get() = CurrentPalette.snapshot.textMuted
+    val KnobTeal get() = CurrentPalette.snapshot.knobTeal
+    val GlowGreen get() = CurrentPalette.snapshot.glowGreen
+    // AI 层固定色：不随配色/明暗变化（设计规范⑥双强调分工）
+    val NebPurple get() = CurrentPalette.snapshot.nebPurple
+    val NebCore get() = CurrentPalette.snapshot.nebCore
+    val NebBlue get() = CurrentPalette.snapshot.nebBlue
+    val NebShadow get() = CurrentPalette.snapshot.nebShadow
 }
 
-/** HL-1 内容卡面：白→浅灰 180° 极缓渐变。 */
-val ScCardBrush: Brush = Brush.verticalGradient(listOf(ScColors.CardTop, ScColors.CardBottom))
+/** HL-1 内容卡面：面→底 180° 极缓渐变（随主题重组重新构造） */
+val ScCardBrush: Brush get() = Brush.verticalGradient(listOf(ScColors.CardTop, ScColors.CardBottom))
 
-/** 星云渐变（135° 对角，紫蓝→蓝，真机实采校准），AI 层元素专用。 */
-val ScStarBrush: Brush = Brush.linearGradient(
+/** 星云渐变（135°，AI 层专用，固定不随配色变） */
+val ScStarBrush: Brush get() = Brush.linearGradient(
     listOf(ScColors.NebPurple, ScColors.NebCore, ScColors.NebBlue),
 )
 
-/** 主按钮/激活胶囊渐变（青绿 135°），音频功能层激活态专用。 */
-val ScPrimaryBrush: Brush = Brush.linearGradient(listOf(ScColors.PrimaryLight, ScColors.Primary))
+/** 主按钮/激活胶囊渐变（随当前配色 135°） */
+val ScPrimaryBrush: Brush get() = Brush.linearGradient(listOf(ScColors.PrimaryLight, ScColors.Primary))
 
-/** 顶部 1px 白高光（轻拟物受光），叠加在描边上模拟。 */
-val ScHighlightBorder = Color(0xE6FFFFFF)
+/** 顶部 1px 白高光（浅色用白、深色用极低透明度，随明暗切换） */
+val ScHighlightBorder: Color get() = if (CurrentPalette.snapshot.page.red < 0.3f)
+    Color(0x10FFFFFF) else Color(0xE6FFFFFF)
 
 object ScRadius {
     val Card = 20.dp // HL-1 内容卡

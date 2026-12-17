@@ -57,7 +57,6 @@
     <string name="home_page_effects_sub">Deeply adapted · Custom DSP engine</string>
     <string name="home_page_presets_sub">Scene combos · EQ presets · Favorite IRs</string>
     <string name="home_page_mine_sub">Settings · Privacy · Diagnostics</string>
-    <string name="home_badge_adapt">%1$s deeply adapted</string>
     <string name="home_reauth">Re-authorize</string>
     <string name="home_loopback_unavailable">Loopback mode unavailable</string>
     <string name="home_switch_to_mp">Switch to Stellar+MP</string>
@@ -99,7 +98,7 @@
     <string name="home_output">Output: %1$s</string>
     <string name="home_pill_loopback">System loopback</string>
     <string name="home_pill_capture">Capture grant</string>
-    <string name="home_backend_paired">%1$s paired</string>
+    <string name="home_backend_authorized">Shell authorized</string>
     <string name="home_backend_pending">%1$s pending auth</string>
     <string name="home_backend_not_ready">Privileged framework not ready</string>
     <string name="home_no_backend">No backend</string>
@@ -145,6 +144,14 @@
     <string name="dev_cap_expand_ok">Expand capturable list (%1$d)</string>
     <string name="dev_ui_total">Total %1$d%%</string>
     <string name="dev_ui_release_to_apply"> (applies on release)</string>
+    <string name="dev_appearance_section">Appearance</string>
+    <string name="dev_theme_mode">Color mode</string>
+    <string name="dev_theme_mode_sub">Follow system, or force light / dark</string>
+    <string name="dev_theme_system">System</string>
+    <string name="dev_theme_light">Light</string>
+    <string name="dev_theme_dark">Dark</string>
+    <string name="dev_theme_palette">Color palette</string>
+    <string name="dev_theme_palette_sub">9 palettes · tap a swatch to switch instantly, saved automatically</string>
     <string name="dev_ui_scale_section">UI scale</string>
     <string name="dev_ui_scale_rate">Scale factor</string>
     <string name="dev_ui_scale_sub">Base 440dp · auto %1$d%% on this device · %2$s</string>
@@ -270,10 +277,11 @@
     <string name="band_ms_desc">M/S matrix: 0 = mono, 1 = unchanged, 2 = doubled width. Applies live while dragging (30 ms smoothing, no clicks).</string>
     <string name="rev_dc_block">DC block</string>
     <string name="rev_limiter_ceiling">Ceiling</string>
+    <string name="rev_limiter_release">Release</string>
     <string name="rev_low">Low</string>
     <string name="rev_mid">Mid</string>
     <string name="rev_high">High</string>
-    <string name="rev_limiter_info">Output ceiling: samples above it are hard-clamped to the ceiling, preventing clipping. It layers with the compressor — the compressor flattens dynamics first and the limiter only catches instantaneous peaks.\n\nMultiband limiting: the signal is split into three bands, limited separately and summed, so low-end peaks no longer push high frequencies down; with heavy gain it sounds loud rather than muffled. Crossovers are fixed at 100 / 600 Hz with 2.5 ms lookahead (gain is computed before the peak arrives), and the result is clamped to the output ceiling.\n\nThresholds: all three knobs are offsets relative to the output ceiling; lower values leave more headroom. Defaults are Low −5 / Mid −5 / High −2 dB — crushing lows too hard softens drums; highs only need gentle peak taming.\n\nDC block: limiting accumulates DC offset, and the headroom it steals shows up as unexplained clipping; usually keep it on.</string>
+    <string name="rev_limiter_info">Output ceiling: samples above it are hard-clamped to the ceiling, preventing clipping. It layers with the compressor — the compressor flattens dynamics first and the limiter only catches instantaneous peaks.\n\nMultiband limiting: the signal is split into three bands, limited separately and summed, so low-end peaks no longer push high frequencies down; with heavy gain it sounds loud rather than muffled. Crossovers are fixed at 100 / 600 Hz with 2.5 ms lookahead (gain is computed before the peak arrives), and the result is clamped to the output ceiling.\n\nThresholds: all three knobs are offsets relative to the output ceiling; lower values leave more headroom. Defaults are Low −5 / Mid −5 / High −2 dB — crushing lows too hard softens drums; highs only need gentle peak taming. If you hear pumping (level surging with the kick), raise the thresholds toward 0 first (0 = no band limiting at all) — more effective than lengthening release.\n\nRelease: how fast gain bounces back after being pushed down, default 60 ms. Too short (e.g. 20 ms) rebounds on every transient and causes pumping; 200~500 ms softens it. With thresholds at 0 the band limiter never triggers, so this knob has no audible effect.\n\nOutput ceiling: range −12 ~ +2 dBFS; +2 deliberately leaves overshoot headroom (true peaks exceed 0 dBFS — only when downstream is controlled), −1 ~ 0 for daily use.\n\nDC block: limiting accumulates DC offset, and the headroom it steals shows up as unexplained clipping; usually keep it on.</string>
     <string name="rev_limiter_info_title">Limiter info</string>
     <string name="rev_gate_line">Noise gate: %1$s</string>
     <string name="rev_gate_disabled">Disabled (recommended)</string>

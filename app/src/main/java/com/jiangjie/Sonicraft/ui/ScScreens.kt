@@ -201,7 +201,7 @@ internal fun ScEffectDetailPage(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .background(Color.White)
+                    .background(ScColors.CardTop)
                     .border(1.dp, ScColors.Divider, CircleShape)
                     .clickable { onBack() },
                 contentAlignment = Alignment.Center,

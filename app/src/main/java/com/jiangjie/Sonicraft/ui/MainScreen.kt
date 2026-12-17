@@ -89,6 +89,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -109,7 +114,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jiangjie.Sonicraft.MainViewModel
-import com.jiangjie.Sonicraft.core.SysInfo
 import com.jiangjie.Sonicraft.core.engine.AudioEngine
 import com.jiangjie.Sonicraft.core.engine.EngineState
 import com.jiangjie.Sonicraft.ui.components.ScAvatar
@@ -122,8 +126,6 @@ import com.jiangjie.Sonicraft.ui.components.ScTabBar
 import com.jiangjie.Sonicraft.ui.components.ScEffectCard
 import com.jiangjie.Sonicraft.ui.components.ScEffectIconKind
 import com.jiangjie.Sonicraft.ui.components.ScInset
-import com.jiangjie.Sonicraft.ui.components.ScPill
-import com.jiangjie.Sonicraft.ui.components.ScPillVariant
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
@@ -327,10 +329,11 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     // 打开编辑器时是否从空白开始（用户手写新脚本）
     var scriptEditorBlank by remember { mutableStateOf(false) }
 
-    // U8k：详情层接系统返回键（此前 BACK 直接 finish Activity 把整个 App 退出）
+    // U8k：详情层接系统返回键/边缘滑动返回（此前 BACK 直接 finish Activity 把整个 App 退出）。
+    // 注意 enabled 必须覆盖所有详情层，漏一个（如曾经的 vsOpen）就会让该页返回直接退桌面。
     BackHandler(
         enabled = eqOpen || bandOpen || widthOpen || reverbOpen || limiterOpen || dynBassOpen ||
-            rackOpen || scriptEditorOpen,
+            rackOpen || vsOpen || scriptEditorOpen,
     ) {
         eqOpen = false
         bandOpen = false
@@ -339,6 +342,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         limiterOpen = false
         dynBassOpen = false
         rackOpen = false
+        vsOpen = false
         scriptEditorOpen = false
     }
 
@@ -476,6 +480,18 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val minSideDp = minOf(cfg.screenWidthDp, cfg.screenHeightDp).toFloat()
     val autoScale = (minSideDp / 440f).coerceIn(0.85f, 1.3f)
     val totalScale = (autoScale * uiScale * uiFineScale).coerceIn(0.68f, 1.69f)
+    // 底部毛玻璃：把整棵内容树录进一个 GraphicsLayer，Tab 栏绘制时对它做真实模糊
+    val backdropLayer = rememberGraphicsLayer()
+    var contentOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { contentOriginInRoot = it.positionInRoot() }
+            .drawWithContent {
+                backdropLayer.record { this@drawWithContent.drawContent() }
+                drawLayer(backdropLayer)
+            },
+    ) {
     ScUiScaleLayer(totalScale = totalScale) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // 横屏修复：原固定 560dp 上限只考虑了平板/折叠屏，没考虑**手机横屏**——
@@ -524,10 +540,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         color = ScColors.TextSub,
                     )
                 }
-                // U8x：Z 徽章退役；仅「我的」页在此位显示「星云 AIOS 深度适配」胶囊（自 ScCardHeader 迁入）
-                if (page == 2) {
-                    ScPill(text = stringResource(R.string.home_badge_adapt, SysInfo.romName), variant = ScPillVariant.Teal)
-                }
+                // 2026-12-16：右上「ROM 深度适配」胶囊已移除（用户裁定无实际意义）
             }
 
             // ---- 投影失效警示：capture read 恒负 → 引擎自动
@@ -722,10 +735,13 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             }   // Column（内容）
         }       // BoxWithConstraints（宽屏限宽）
     }   // 结束 ScUiScaleLayer（界面缩放）
+    }   // 结束 backdrop 内容录制容器
         ScTabBar(
             selected = page,
             onSelect = { page = it },
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+            backdropLayer = backdropLayer,
+            backdropContentOrigin = contentOriginInRoot,
         )
         // 双后端提示：底部浮层（不占内容流，避免污染设备卡布局）
         // 切换提示 6s 自动收起；「均不可用」必须常驻，由用户手动关闭。
