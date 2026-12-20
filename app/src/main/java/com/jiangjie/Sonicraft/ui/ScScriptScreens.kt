@@ -11,6 +11,7 @@ package com.jiangjie.Sonicraft.ui
 // U5 底部 Tab 框架落地后由导航直接挂载）。数据全部接既有 stateFlow：
 // 场景组合=userPresets/builtinPresets，我的 EQ 预设=eqUserPresets，收藏脉冲=favoriteIrs∩irLibrary。
 
+import com.jiangjie.Sonicraft.ui.theme.ScDecorative
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.RepeatMode
@@ -66,9 +67,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -175,6 +174,7 @@ import com.jiangjie.Sonicraft.ui.theme.ScStarBrush
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 
 // 脚本机架 + 脚本编辑器（从 ScScreens.kt 拆出，纯移动，无逻辑变更）。
 
@@ -267,7 +267,7 @@ internal class ScriptHighlightTransformation(private val errorLine: Int = -1) : 
             buildAnnotatedString {
                 append(annotated)
                 addStyle(
-                    SpanStyle(color = Color(0xFFFF6B6B), background = Color(0x33E5484D)),
+                    SpanStyle(color = ScDecorative.ScriptErrorText, background = ScDecorative.ScriptErrorBg),
                     start,
                     end,
                 )
@@ -403,7 +403,7 @@ internal fun ScScriptRackSection(
                                 )
                                 }
                                 scriptErrDialog?.let { msg ->
-                                AlertDialog(
+                                ScAlertDialog(
                                 onDismissRequest = { scriptErrDialog = null },
                                 title = { Text(stringResource(R.string.ss_error_title), fontSize = 15.sp) },
                                 text = { Text(msg, fontSize = 12.sp) },
@@ -429,7 +429,7 @@ internal fun ScScriptRackSection(
                     } else if (scriptSrc.isNotBlank()) {
                         Text(
                             text = stringResource(R.string.ss_compiled),
-                            color = Color(0xFF2E9E6B),
+                            color = ScDecorative.ScriptOk,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(top = 6.dp),
                         )

@@ -19,9 +19,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
 import com.jiangjie.Sonicraft.ui.MainScreen
 import com.jiangjie.Sonicraft.ui.PrivacyConsentScreen
+import com.jiangjie.Sonicraft.ui.theme.AppearanceManager
+import com.jiangjie.Sonicraft.ui.theme.ScAppBackground
+import com.jiangjie.Sonicraft.ui.theme.ScColors
 import com.jiangjie.Sonicraft.ui.theme.SonicraftTheme
 import com.jiangjie.Sonicraft.ui.theme.ThemeChoice
 import com.jiangjie.Sonicraft.ui.theme.ThemeModeChoice
@@ -34,11 +38,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         ThemeManager.attach(this)
+        AppearanceManager.attach(this)
         setContent {
             // 主题状态由独立单例持有（不能提前创建 MainViewModel——隐私同意前创建会触发自动建链）。
             // 设置页写同一份 prefs 键，ThemeManager 通过 SharedPreferences 监听即时同步。
             val choice by ThemeManager.choice.collectAsStateWithLifecycle()
             val mode by ThemeManager.mode.collectAsStateWithLifecycle()
+            val appearance by AppearanceManager.state.collectAsStateWithLifecycle()
             // 系统栏图标深浅跟随 App 自身明暗（enableEdgeToEdge 的默认 auto 只看系统深色模式，
             // App 内手动切深色时状态栏时间/图标仍是黑色，在深色背景上看不见）。
             val dark = isSonicraftDark(mode)
@@ -49,29 +55,43 @@ class MainActivity : ComponentActivity() {
                 controller.isAppearanceLightStatusBars = !dark
                 controller.isAppearanceLightNavigationBars = !dark
             }
-            SonicraftTheme(choice = choice, mode = mode) {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    // 合规门控：未同意隐私政策前**不进入 MainScreen**。
-                    // MainScreen 一旦组合就会创建 MainViewModel → autoStartCaptureIfNeeded()
-                    // → 检查/申请录音权限并建链。挡在这一层才能保证「同意前零动作」。
-                    // 用 remember（**非** saveable）：用户点「撤回同意」后调用 Activity.recreate()，
-                    // 重建时重新读 prefs 得到 false，才能回到隐私页。saveable 会把 true 恢复回来。
-                    var accepted by remember { mutableStateOf(hasAcceptedPrivacy()) }
-                    if (accepted) {
-                        MainScreen()
-                    } else {
-                        PrivacyConsentScreen(
-                            onAgree = {
-                                getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                                    .edit()
-                                    .putBoolean(KEY_PRIVACY_ACCEPTED, true)
-                                    .putInt(KEY_PRIVACY_VERSION, CURRENT_PRIVACY_VERSION)
-                                    .apply()
-                                accepted = true
-                            },
-                            // 不同意直接退出：不留后台进程、不残留任何状态
-                            onDecline = { finishAffinity() },
-                        )
+            SonicraftTheme(choice = choice, mode = mode, appearance = appearance) {
+                // 全局背景层（纯色/内置淡纹理/自定义照片 + 主题遮罩 + 可选背景模糊）
+                ScAppBackground(
+                    appearance = appearance,
+                    dark = dark,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = Color.Transparent,
+                        // 根 Surface 透明后必须显式给 contentColor：否则未指定颜色的
+                        // Material Text（如首页「音效」小节标题）退回默认黑色，
+                        // 在深色主题/自定义照片背景上变成不可读黑字。
+                        contentColor = ScColors.TextMain,
+                    ) {
+                        // 合规门控：未同意隐私政策前**不进入 MainScreen**。
+                        // MainScreen 一旦组合就会创建 MainViewModel → autoStartCaptureIfNeeded()
+                        // → 检查/申请录音权限并建链。挡在这一层才能保证「同意前零动作」。
+                        // 用 remember（**非** saveable）：用户点「撤回同意」后调用 Activity.recreate()，
+                        // 重建时重新读 prefs 得到 false，才能回到隐私页。saveable 会把 true 恢复回来。
+                        var accepted by remember { mutableStateOf(hasAcceptedPrivacy()) }
+                        if (accepted) {
+                            MainScreen()
+                        } else {
+                            PrivacyConsentScreen(
+                                onAgree = {
+                                    getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                                        .edit()
+                                        .putBoolean(KEY_PRIVACY_ACCEPTED, true)
+                                        .putInt(KEY_PRIVACY_VERSION, CURRENT_PRIVACY_VERSION)
+                                        .apply()
+                                    accepted = true
+                                },
+                                // 不同意直接退出：不留后台进程、不残留任何状态
+                                onDecline = { finishAffinity() },
+                            )
+                        }
                     }
                 }
             }
@@ -108,6 +128,6 @@ class MainActivity : ComponentActivity() {
          * 隐私政策版本号。**条款有实质变更时 +1**（新增权限、新增数据处理方式等），
          * 老用户会被重新弹一次同意页。
          */
-        const val CURRENT_PRIVACY_VERSION = 1
+        const val CURRENT_PRIVACY_VERSION = 2
     }
 }

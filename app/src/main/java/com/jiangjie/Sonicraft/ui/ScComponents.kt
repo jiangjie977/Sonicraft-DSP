@@ -11,6 +11,7 @@ package com.jiangjie.Sonicraft.ui
 // U5 底部 Tab 框架落地后由导航直接挂载）。数据全部接既有 stateFlow：
 // 场景组合=userPresets/builtinPresets，我的 EQ 预设=eqUserPresets，收藏脉冲=favoriteIrs∩irLibrary。
 
+import com.jiangjie.Sonicraft.ui.theme.ScDecorative
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.RepeatMode
@@ -69,9 +70,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -176,6 +175,7 @@ import com.jiangjie.Sonicraft.ui.theme.ScStarBrush
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 
 // 共用 UI 组件：电平表 / 拟物开关 / 分组卡头 / 参数值格 / 详情页框架组件。
 // 从 ScScreens.kt 拆出（纯移动）；private 提升为 internal，供各详情页文件复用。
@@ -203,7 +203,7 @@ internal fun ScBandMeterGroup(
     // 结构上就不可能再错位。
     val specs = listOf(
         MeterSpec("IN", inPk, accent, false),
-        MeterSpec("GR", grDb, Color(0xFF8E44AD), true),
+        MeterSpec("GR", grDb, ScDecorative.MeterGrPurple, true),
         MeterSpec("OUT", outPk, accent, false),
     )
     // 间距 8→5dp、左右内边距 6→4dp：8dp 相对每条 ~34dp 的宽度占 23%，
@@ -352,7 +352,7 @@ internal fun ScVfdMeterColumn(
                 } else {
                     // 熄灭格：比窗体深一档，仍能看出「一共多少格」
                     drawRect(
-                        color = Color(0xFF3A4753),
+                        color = ScDecorative.MeterOffSeg,
                         topLeft = Offset(0f, y),
                         size = Size(size.width, segH),
                     )
@@ -365,7 +365,7 @@ internal fun ScVfdMeterColumn(
                 // GR 从上往下填充，峰值线位置也随之为 height*pn（不是 1-pn）
                 val py = size.height * pn
                 drawRect(
-                    color = Color(0xFFE8EFF5),
+                    color = ScDecorative.MeterPeakLine,
                     topLeft = Offset(0f, (py - 1f).coerceIn(0f, size.height - 2f)),
                     size = Size(size.width, 2f),
                 )
@@ -381,7 +381,7 @@ internal fun ScVfdMeterColumn(
             softWrap = false,
             // 旁路时数值也压暗：否则会出现「柱子全灭但红字 -14.9dB」，
             // 看起来像在报警，与熄灭的柱自相矛盾。
-            color = if (!dim && norm > 0.002f) ScColors.GlowGreen else Color(0xFF6B7C8A),
+            color = if (!dim && norm > 0.002f) ScColors.GlowGreen else ScDecorative.MeterIdleDim,
         )
     }
 }
@@ -413,8 +413,8 @@ internal fun meterText(value: Float, isGr: Boolean): String {
 internal fun meterTextColor(value: Float, isGr: Boolean): Color = if (!isGr) {
     ScColors.TextSub
 } else when {
-    value > -6f -> Color(0xFF2E8B4F)
-    value > -12f -> Color(0xFFC08A20)
+    value > -6f -> ScDecorative.GrGreenDark
+    value > -12f -> ScDecorative.GrAmberDark
     else -> ScPalette.RedDeep
 }
 
@@ -440,11 +440,11 @@ internal fun ScTinySwitch(
     // 深色主题下轨道/钮不能再写死浅灰白（原 CCD3DC/E2E7ED 在暗底上像白块）
     val dark = ScColors.Page.red < 0.3f
     val trackColor = when {
-        !enabled -> if (dark) ScColors.Inset.copy(alpha = 0.45f) else Color(0xFFE2E7ED)
+        !enabled -> if (dark) ScColors.Inset.copy(alpha = 0.45f) else ScDecorative.SliderDisabledTrackLight
         checked -> ScColors.Primary
-        else -> if (dark) ScColors.Divider else Color(0xFFCCD3DC)
+        else -> if (dark) ScColors.Divider else ScDecorative.SliderBorderLight
     }
-    val thumbColor = if (enabled) Color.White else if (dark) ScColors.Divider else Color(0xFFF7F9FB)
+    val thumbColor = if (enabled) Color.White else if (dark) ScColors.Divider else ScDecorative.SliderThumbOffLight
     Box(
         modifier = Modifier
             .size(width = 42.dp, height = 32.dp)
@@ -592,7 +592,7 @@ internal fun ScParamValueCell(
         )
     }
     if (showInput) {
-        AlertDialog(
+        ScAlertDialog(
             onDismissRequest = { showInput = false },
             title = { Text(label, fontSize = 15.sp) },
             text = {
@@ -642,7 +642,7 @@ internal fun ScBandMeterCanvas(
     val dark = ScColors.Page.red < 0.3f
     val meterBg = ScColors.Divider
     val tickColor = ScColors.TextMain.copy(alpha = 0.16f)
-    val borderColor = if (dark) ScColors.TextMuted.copy(alpha = 0.55f) else Color(0xFFAAB6C4)
+    val borderColor = if (dark) ScColors.TextMuted.copy(alpha = 0.55f) else ScDecorative.ScrubBorderLight
     Canvas(modifier = modifier) {
             val w = size.width
             val h = size.height
@@ -702,7 +702,7 @@ internal fun ScBandMeterCanvas(
                                 0.32f to ScPalette.Gold,  // 过渡到琥珀
                                 0.50f to ScPalette.Gold,  // -12dB 琥珀
                                 0.58f to ScPalette.Red,  // 过渡到红
-                                1f to Color(0xFFB02A1F),     // -24dB 深红
+                                1f to ScDecorative.GrDeepRed,     // -24dB 深红
                             ),
                         )
                     }
@@ -740,8 +740,8 @@ internal fun ScBandMeterCanvas(
                 // GR 的 -6 / -12 两条是**警戒线**：分别对应「开始偏重」和
                 // 「压过头」，用与条形一致的半透明彩色标记，比灰线更能提示用户该停在哪。
                 val lineColor = when {
-                    isGr && m == -6f -> Color(0x8A3BA55C)
-                    isGr && m == -12f -> Color(0x8AD9483B)
+                    isGr && m == -6f -> ScDecorative.GrWarnLineGreen
+                    isGr && m == -12f -> ScDecorative.GrWarnLineRed
                     else -> tickColor
                 }
                 drawLine(
@@ -787,7 +787,7 @@ internal fun ScInfoChip(
         ScAdvChip(text = "ⓘ $resolvedLabel", active = false) { open = true }
     }
     if (open) {
-        AlertDialog(
+        ScAlertDialog(
             onDismissRequest = { open = false },
             title = { Text(resolvedTitle) },
             text = {

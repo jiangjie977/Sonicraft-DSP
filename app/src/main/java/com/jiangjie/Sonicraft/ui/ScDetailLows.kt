@@ -66,9 +66,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -172,6 +170,7 @@ import com.jiangjie.Sonicraft.ui.theme.ScStarBrush
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 
 // 低频管家 + 算法混响(FDN) 详情页：动态低音/低音增强/虚拟低音/低频组（从 ScScreens.kt 拆出，纯移动，无逻辑变更）。
 
@@ -570,19 +569,6 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
                     onToggleExpand = { dynExpanded = !dynExpanded },
                 )
                 if (dynExpanded) {
-                    if (!sectionEnabled) {
-                        Text(
-                            text = stringResource(R.string.lows_master_off_full),
-                            fontSize = 11.sp,
-                            color = ScColors.TextSub,
-                        )
-                    } else if (!dynamicBassEnabled) {
-                        Text(
-                            text = stringResource(R.string.hint_bypassed),
-                            fontSize = 11.sp,
-                            color = ScColors.TextSub,
-                        )
-                    }
                     ScDynamicBassDetailContent(viewModel)
                 }
             }
@@ -612,19 +598,6 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
                     onToggleExpand = { beExpanded = !beExpanded },
                 )
                 if (beExpanded) {
-                    if (!sectionEnabled) {
-                        Text(
-                            text = stringResource(R.string.lows_master_off_short),
-                            fontSize = 11.sp,
-                            color = ScColors.TextSub,
-                        )
-                    } else if (!bassEnhanceEnabled) {
-                        Text(
-                            text = stringResource(R.string.hint_bypassed),
-                            fontSize = 11.sp,
-                            color = ScColors.TextSub,
-                        )
-                    }
                     ScBassEnhanceDetailContent(viewModel)
                 }
             }
@@ -666,19 +639,6 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
                     onToggleExpand = { vbExpanded = !vbExpanded },
                 )
                 if (vbExpanded) {
-                    if (!sectionEnabled) {
-                        Text(
-                            text = stringResource(R.string.lows_master_off_short),
-                            fontSize = 11.sp,
-                            color = ScColors.TextSub,
-                        )
-                    } else if (!virtualBassEnabled) {
-                        Text(
-                            text = stringResource(R.string.hint_bypassed),
-                            fontSize = 11.sp,
-                            color = ScColors.TextSub,
-                        )
-                    }
                     ScVirtualBassDetailContent(viewModel)
                 }
             }
@@ -688,7 +648,7 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
 
     // ---- 耳机下的风险提示----
     if (showHeadphoneWarning) {
-        AlertDialog(
+        ScAlertDialog(
             onDismissRequest = { showHeadphoneWarning = false },   // 点外部 = 取消，不开启
             title = { Text(stringResource(R.string.lows_vbass_warn_title), fontSize = 16.sp) },
             text = {

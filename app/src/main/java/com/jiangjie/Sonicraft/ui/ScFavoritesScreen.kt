@@ -66,9 +66,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -172,6 +170,7 @@ import com.jiangjie.Sonicraft.ui.theme.ScStarBrush
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 
 // 收藏屏（场景组合 + 我的 EQ 预设 + 收藏脉冲）（从 ScScreens.kt 拆出，纯移动，无逻辑变更）。
 
@@ -304,7 +303,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
             }
         }
         if (showSaveDialog) {
-            AlertDialog(
+            ScAlertDialog(
                 onDismissRequest = { showSaveDialog = false },
                 title = { Text(stringResource(R.string.fav_save_preset_title)) },
                 text = {
@@ -579,7 +578,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
     }
 }
 
-/** 场景卡：青绿渐变底白字，chips 摘要关键效果开关；用户自定义卡带删除。 */
+/** 场景卡：跟随全局玻璃/主题的主色淡染贴片（不再高饱和实心渐变+白字），用户自定义卡带删除。 */
 @Composable
 private fun ScSceneCard(
     preset: MainViewModel.EffectPreset,
@@ -588,12 +587,20 @@ private fun ScSceneCard(
     onDelete: () -> Unit = {},
 ) {
     val shape = RoundedCornerShape(14.dp)
+    val dark = ScColors.Page.red < 0.3f
+    val accentText = if (dark) ScColors.Primary else ScColors.PrimaryDark
+    val tileBrush = Brush.verticalGradient(
+        listOf(
+            ScColors.Primary.copy(alpha = if (dark) 0.24f else 0.16f),
+            ScColors.Primary.copy(alpha = if (dark) 0.12f else 0.08f),
+        ),
+    )
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(ScElevation.L1, shape, clip = false)
             .clip(shape)
-            .background(ScPrimaryBrush),
+            .background(tileBrush)
+            .border(1.dp, ScColors.Primary.copy(alpha = if (dark) 0.42f else 0.30f), shape),
     ) {
         Column(
             modifier = Modifier
@@ -609,13 +616,13 @@ private fun ScSceneCard(
                     text = preset.name,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = ScColors.TextMain,
                 )
                 if (isUser) {
                     Text(
                         text = stringResource(R.string.common_delete),
                         fontSize = 11.sp,
-                        color = Color.White.copy(alpha = 0.75f),
+                        color = ScColors.Danger,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(onClick = onDelete)
@@ -628,10 +635,10 @@ private fun ScSceneCard(
                     Text(
                         text = chip,
                         fontSize = 10.sp,
-                        color = Color.White,
+                        color = ScColors.TextMain,
                         modifier = Modifier
                             .clip(RoundedCornerShape(99.dp))
-                            .background(Color.White.copy(alpha = 0.16f))
+                            .background(ScColors.Primary.copy(alpha = if (dark) 0.20f else 0.14f))
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
@@ -644,16 +651,21 @@ private fun ScSceneCard(
                 Text(
                     text = if (preset.builtin) stringResource(R.string.fav_scene_builtin) else stringResource(R.string.fav_scene_user),
                     fontSize = 10.sp,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = ScColors.TextSub,
                 )
                 Text(
                     text = stringResource(R.string.fav_apply_one),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = ScColors.Primary,
+                    color = accentText,
                     modifier = Modifier
                         .clip(RoundedCornerShape(99.dp))
-                        .background(Color.White)
+                        .background(ScColors.Primary.copy(alpha = if (dark) 0.22f else 0.14f))
+                        .border(
+                            1.dp,
+                            ScColors.Primary.copy(alpha = if (dark) 0.50f else 0.36f),
+                            RoundedCornerShape(99.dp),
+                        )
                         .clickable(onClick = onApply)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )

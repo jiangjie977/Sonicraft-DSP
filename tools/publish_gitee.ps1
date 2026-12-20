@@ -3,8 +3,10 @@
   Publish README + LICENSE only to the Gitee mirror (D:\OPEN\DSP-GITEE).
 
 .DESCRIPTION
-  Gitee is used as a SHOWCASE page, not a code mirror: only README.md, LICENSE
-  and RELEASE_NOTES.md are published there. Full source lives on GitHub.
+  Gitee is used as a SHOWCASE + UPDATE manifest page, not a code mirror:
+  README.md, LICENSE, RELEASE_NOTES.md and update.json are published there.
+  The APK itself is hosted as a Gitee Release attachment (manual web upload;
+  Gitee raw blocks anonymous access to large files). Full source lives on GitHub.
 
   Why such a narrow mirror:
   - Gitee review is slow for system-level audio code, and the repo is not meant
@@ -28,13 +30,32 @@
 .PARAMETER NoPush
   Commit to the Gitee mirror but skip git push.
 
+.PARAMETER ApkPath
+  Optional local release APK used to compute sha256/size for update.json (not
+  committed to the Gitee git repo). Upload the same APK to the Gitee Release
+  page under tag V<versionName> with filename Sonicraft-<versionName>.apk.
+
+.PARAMETER DownloadUrl
+  Optional explicit APK download URL for update.json (overrides the default
+  Gitee Release URL https://gitee.com/jiangjie977/Sonicraft-DSP/releases/download/<GiteeTag>/Sonicraft-<versionName>.apk).
+
+.PARAMETER GiteeTag
+  Optional Gitee Release tag (default: V<versionName>, e.g. V0.7.1).
+
+.PARAMETER Note
+  Optional release note for update.json; defaults to RELEASE_NOTES.md (trimmed).
+
 .EXAMPLE
   .\tools\publish_gitee.ps1 -Version v0.4.2
 #>
 param(
     [string]$Version = "",
     [switch]$DryRun,
-    [switch]$NoPush
+    [switch]$NoPush,
+    [string]$ApkPath = "",
+    [string]$DownloadUrl = "",
+    [string]$GiteeTag = "",
+    [string]$Note = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -66,6 +87,11 @@ if ($DryRun) {
     Write-Host "  - README.md (2 links rewritten, 1 banner inserted)"
     Write-Host "  - LICENSE"
     Write-Host "  - RELEASE_NOTES.md"
+    if ($ApkPath) {
+        Write-Host "  - update.json (sha256/size from $ApkPath; APK must be uploaded to Gitee Release manually)"
+    } elseif (Test-Path (Join-Path $src "update.json")) {
+        Write-Host "  - update.json"
+    }
     exit 0
 }
 
@@ -73,6 +99,42 @@ if ($DryRun) {
 Copy-Item (Join-Path $src "LICENSE") (Join-Path $dst "LICENSE") -Force
 Copy-Item (Join-Path $src "RELEASE_NOTES.md") (Join-Path $dst "RELEASE_NOTES.md") -Force
 Write-Host "Wrote README.md + LICENSE + RELEASE_NOTES.md to $dst"
+
+# --- OTA: update.json only (APK hosted on Gitee Release attachment) ------
+# NOTE: Gitee raw returns 403 "large file require login" for large files, so the
+# APK is NOT stored in this git mirror. Upload it manually on the Gitee Release
+# page (tag V<versionName>, file Sonicraft-<versionName>.apk).
+$giteeReleaseBase = "https://gitee.com/jiangjie977/Sonicraft-DSP/releases/download"
+$manifestSrc = Join-Path $src "update.json"
+if ($ApkPath) {
+    if (-not (Test-Path -LiteralPath $ApkPath)) { throw "APK not found: $ApkPath" }
+    $gradleText = [IO.File]::ReadAllText((Join-Path $src "app\build.gradle.kts"), [Text.Encoding]::UTF8)
+    $mName = [regex]::Match($gradleText, 'versionName\s*=\s*"([^"]+)"')
+    if (-not $mName.Success) { throw "Cannot read versionName from app/build.gradle.kts" }
+    $verName = $mName.Groups[1].Value
+    $tag = if ($GiteeTag) { $GiteeTag } else { "V$verName" }
+    $apkName = "Sonicraft-$verName.apk"
+    $dlUrl = if ($DownloadUrl) { $DownloadUrl } else { "$giteeReleaseBase/$tag/$apkName" }
+
+    $noteText = $Note
+    if (-not $noteText) {
+        $rn = Join-Path $src "RELEASE_NOTES.md"
+        if (Test-Path $rn) {
+            $noteText = [IO.File]::ReadAllText($rn, [Text.Encoding]::UTF8).Trim()
+            if ($noteText.Length -gt 700) { $noteText = $noteText.Substring(0, 700) + "..." }
+        }
+    }
+    & (Join-Path $src "tools\update_manifest.ps1") -ApkPath $ApkPath -DownloadUrl $dlUrl -OutFile $manifestSrc -Note $noteText -RepoRoot $src
+    if (-not (Test-Path -LiteralPath $manifestSrc)) { throw "update_manifest.ps1 did not produce $manifestSrc" }
+    Copy-Item -LiteralPath $manifestSrc -Destination (Join-Path $dst "update.json") -Force
+    Write-Host "Wrote update.json to $dst (apk url: $dlUrl)"
+    Write-Host "Reminder: upload $apkName to Gitee Release tag $tag (https://gitee.com/jiangjie977/Sonicraft-DSP/releases) so the url is downloadable."
+} elseif (Test-Path -LiteralPath $manifestSrc) {
+    Copy-Item -LiteralPath $manifestSrc -Destination (Join-Path $dst "update.json") -Force
+    Write-Host "Wrote update.json to $dst (no -ApkPath; APK not updated)"
+} else {
+    Write-Warning "No $manifestSrc and no -ApkPath; update.json not published"
+}
 
 # --- commit + push -------------------------------------------------------
 Push-Location $dst

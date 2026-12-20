@@ -194,11 +194,11 @@ NativeAudioEngine::NativeAudioEngine(int sample_rate, int channels, int max_fram
   auto outputGain = std::make_unique<dsp::GainNode>();
   outputGain->set_channel_count(channels);
   outputGain->set_id("output_gain");
-  // 输出级内建基准：+1 dB（×1.1220）。
-  // 沿革：+12 dB（2026-11-26 首次实测"正常音量"）→ +3 dB（11-27 上午）→ +1 dB（11-27 晚，
-  // 用户再次下调）。剩余缺口改由旋钮（0~2×，相对基准 +6 dB）自行补足。
+  // 输出级内建基准：0 dB（×1.0，等于不烘焙）。
+  // 沿革：+12 dB（2026-11-26 首次实测"正常音量"）→ +3 dB → +1 dB → 0 dB（2026-12-17，
+  // 用户为排查轻微爆音先移除固定提升做 A/B；响度全由旋钮 0~2× 自行补足）。
   // 输入增益（kNodeInputGain）不设基准、上限仍 +6 dB——前端削顶不可逆。
-  outputGain->set_makeup_gain(1.1220184f);
+  outputGain->set_makeup_gain(1.0f);
   AddNodeAt(*graph_, std::move(outputGain), kNodeOutputGain);
   // 自定义脚本效果器：插在 OutputGain 之后、Limiter 之前，
   // 保证 Limiter 仍是绝对末级（用户脚本 boost 也会被限幅兜住）。

@@ -11,6 +11,7 @@ package com.jiangjie.Sonicraft.ui
 // U5 底部 Tab 框架落地后由导航直接挂载）。数据全部接既有 stateFlow：
 // 场景组合=userPresets/builtinPresets，我的 EQ 预设=eqUserPresets，收藏脉冲=favoriteIrs∩irLibrary。
 
+import com.jiangjie.Sonicraft.ui.theme.ScDecorative
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.RepeatMode
@@ -344,19 +345,6 @@ internal fun ScReverbGroupDetail(viewModel: MainViewModel) {
                     onToggleExpand = { convExpanded = !convExpanded },
                 )
                 if (convExpanded) {
-                    if (!sectionEnabled) {
-                        Text(
-                            text = stringResource(R.string.rev_master_off_conv),
-                            fontSize = 11.sp,
-                            color = ScColors.TextSub,
-                        )
-                    } else if (!reverbEnabled) {
-                        Text(
-                            text = stringResource(R.string.hint_bypassed),
-                            fontSize = 11.sp,
-                            color = ScColors.TextSub,
-                        )
-                    }
                     ScConvolverContent(viewModel)
                 }
             }
@@ -386,19 +374,6 @@ internal fun ScReverbGroupDetail(viewModel: MainViewModel) {
                     onToggleExpand = { fdnExpanded = !fdnExpanded },
                 )
                 if (fdnExpanded) {
-                    if (!sectionEnabled) {
-                        Text(
-                            text = stringResource(R.string.rev_master_off_short),
-                            fontSize = 11.sp,
-                            color = ScColors.TextSub,
-                        )
-                    } else if (!fdnEnabled) {
-                        Text(
-                            text = "当前旁路——参数可预调，开启后生效。",
-                            fontSize = 11.sp,
-                            color = ScColors.TextSub,
-                        )
-                    }
                     ScFdnDetailContent(viewModel)
                 }
             }
@@ -782,7 +757,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                                 ScPalette.Teal,
                                 ScPalette.Blue,
                                 ScPalette.Purple,
-                                Color(0xFFEF6C00),
+                                ScDecorative.Channel4,
                             )
                             val chNames = listOf("L", "R", "CH3", "CH4")
                             Text(
@@ -901,13 +876,13 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
 
 /** 脚本编辑器配色：灰黑底 + 高对比代码色（低亮度背景，长时间看不刺眼） */
 object ScriptColors {
-    val Background = Color(0xFF1E1E1E)
-    val Border = Color(0xFF3A3A3A)
-    val Text = Color(0xFFD4D4D4)
-    val Comment = Color(0xFF6A9955)
-    val Keyword = Color(0xFF569CD6)
-    val Number = Color(0xFFB5CEA8)
-    val Builtin = Color(0xFFDCDCAA)
-    val Global = Color(0xFF9CDCFE)
+    val Background = ScDecorative.CodeBg
+    val Border = ScDecorative.CodeBorder
+    val Text = ScDecorative.CodeText
+    val Comment = ScDecorative.CodeComment
+    val Keyword = ScDecorative.CodeKeyword
+    val Number = ScDecorative.CodeNumber
+    val Builtin = ScDecorative.CodeBuiltin
+    val Global = ScDecorative.CodeGlobal
 }
 

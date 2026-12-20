@@ -11,6 +11,8 @@ package com.jiangjie.Sonicraft.ui
 // U5 底部 Tab 框架落地后由导航直接挂载）。数据全部接既有 stateFlow：
 // 场景组合=userPresets/builtinPresets，我的 EQ 预设=eqUserPresets，收藏脉冲=favoriteIrs∩irLibrary。
 
+import com.jiangjie.Sonicraft.ui.theme.ScDecorative
+import com.jiangjie.Sonicraft.ui.theme.ScHighlightBorder
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.RepeatMode
@@ -69,9 +71,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -176,6 +176,7 @@ import com.jiangjie.Sonicraft.ui.theme.ScStarBrush
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 
 // 空间环绕 / 立体声宽度 详情页（从 ScScreens.kt 拆出，纯移动，无逻辑变更）。
 
@@ -234,7 +235,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
 
     // 自检报告弹窗：放函数顶层（不受任何折叠/条件影响；后台线程已完成 State 回写）
     vsReport?.let { report ->
-        androidx.compose.material3.AlertDialog(
+        ScAlertDialog(
             onDismissRequest = { vsReport = null },
             title = { Text(stringResource(R.string.sur_selftest_title), fontSize = 14.sp) },
             text = {
@@ -1040,7 +1041,9 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
     val spatial3DSpeed by viewModel.spatial3DSpeed.collectAsStateWithLifecycle()
     val spatial3DElevation by viewModel.spatial3DElevation.collectAsStateWithLifecycle()
     val spatial3DFrontBack by viewModel.spatial3DFrontBack.collectAsStateWithLifecycle()
-    val spatial3DExpand = rememberExpandedFollowing(true, "spatial3d_card")
+    // 与空间环绕其余卡片统一：开关切换时自动展开/收起；
+    // 标题行任何开关状态下都可手动折叠/展开（关闭态也能展开查看参数）。
+    val spatial3DExpand = rememberExpandedFollowing(spatial3DEnabled, "spatial3d_card")
     ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             ScSlotHeader(
@@ -1048,13 +1051,10 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                 checked = spatial3DEnabled,
                 onCheckedChange = { viewModel.setSpatial3DEnabled(it) },
                 switchEnabled = true,
-                // 开关关闭 → 整卡强制收起（只能看到标题行）
-                expanded = spatial3DEnabled && spatial3DExpand.value,
-                onToggleExpand = {
-                    if (spatial3DEnabled) spatial3DExpand.value = !spatial3DExpand.value
-                },
+                expanded = spatial3DExpand.value,
+                onToggleExpand = { spatial3DExpand.value = !spatial3DExpand.value },
             )
-            if (spatial3DEnabled && spatial3DExpand.value) {
+            if (spatial3DExpand.value) {
                 Column(
                     modifier = Modifier.padding(bottom = 26.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1151,7 +1151,8 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
     // 受空间环绕总闸控制；开关独立，可与上方任一解码器/3D 同时生效，不互斥。
     val diffSurroundEnabled by viewModel.diffSurroundEnabled.collectAsStateWithLifecycle()
     val diffSurroundDelayMs by viewModel.diffSurroundDelayMs.collectAsStateWithLifecycle()
-    val diffSurroundExpand = rememberExpandedFollowing(true, "diff_surround_card")
+    // 同上：自动跟随开关展开/收起，标题行任意状态可手动折叠/展开。
+    val diffSurroundExpand = rememberExpandedFollowing(diffSurroundEnabled, "diff_surround_card")
     ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             ScSlotHeader(
@@ -1159,12 +1160,10 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                 checked = diffSurroundEnabled,
                 onCheckedChange = { viewModel.setDiffSurroundEnabled(!diffSurroundEnabled) },
                 switchEnabled = true,
-                expanded = diffSurroundEnabled && diffSurroundExpand.value,
-                onToggleExpand = {
-                    if (diffSurroundEnabled) diffSurroundExpand.value = !diffSurroundExpand.value
-                },
+                expanded = diffSurroundExpand.value,
+                onToggleExpand = { diffSurroundExpand.value = !diffSurroundExpand.value },
             )
-            if (diffSurroundEnabled && diffSurroundExpand.value) {
+            if (diffSurroundExpand.value) {
                 Column(
                     modifier = Modifier.padding(top = 4.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1189,10 +1188,12 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
 /** 3D 方位读数小框（标签 + 值） */
 @Composable
 private fun Spatial3DReadout(label: String, value: String, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(10.dp)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(shape)
             .background(ScColors.Inset)
+            .border(1.dp, ScHighlightBorder, shape)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -1212,11 +1213,17 @@ private fun Spatial3DModeButton(
     onClick: () -> Unit,
 ) {
     val active = mode == selected
+    val shape = RoundedCornerShape(10.dp)
     Box(
         modifier = modifier
             .height(38.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(shape)
             .background(if (active) ScColors.Primary else ScColors.Inset)
+            .border(
+                1.dp,
+                if (active) ScColors.Primary.copy(alpha = 0.55f) else ScHighlightBorder,
+                shape,
+            )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -1243,12 +1250,27 @@ private fun Spatial3DStage(
     enabled: Boolean,
     onDrag: (Float, Float) -> Unit,
 ) {
+    val dark = ScColors.Page.red < 0.3f
+    val stageShape = RoundedCornerShape(14.dp)
+    val lineStrong = ScColors.TextSub.copy(alpha = if (dark) 0.52f else 0.42f)
+    val lineSoft = ScColors.TextSub.copy(alpha = if (dark) 0.30f else 0.24f)
+    val axisColor = ScColors.TextSub.copy(alpha = if (dark) 0.40f else 0.30f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(260.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(ScColors.Inset),
+            .clip(stageShape)
+            .background(ScColors.Inset)
+            // 顶部叠一层极淡主色微光，打破大片均质灰面
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        ScColors.Primary.copy(alpha = if (dark) 0.10f else 0.06f),
+                        Color.Transparent,
+                    ),
+                ),
+            )
+            .border(1.dp, ScHighlightBorder, stageShape),
     ) {
         Canvas(
             modifier = Modifier
@@ -1283,7 +1305,7 @@ private fun Spatial3DStage(
 
             // 球轮廓
             drawCircle(
-                Color(0xFFC9D6D8), R, Offset(cx, cy),
+                lineStrong, R, Offset(cx, cy),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f),
             )
             // 纬线（水平椭圆，3 条）
@@ -1291,7 +1313,7 @@ private fun Spatial3DStage(
                 val ry = R * 0.16f * (1.0f - kotlin.math.abs(k) * 0.3f)
                 val yy = cy + k * R
                 drawOval(
-                    ScPalette.Line,
+                    lineSoft,
                     topLeft = Offset(cx - R, yy - ry),
                     size = androidx.compose.ui.geometry.Size(R * 2, ry * 2),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f),
@@ -1301,14 +1323,14 @@ private fun Spatial3DStage(
             for (k in listOf(-0.55f, 0f, 0.55f)) {
                 val rx = R * (0.28f + 0.30f * kotlin.math.abs(k))
                 drawOval(
-                    ScPalette.Line,
+                    lineSoft,
                     topLeft = Offset(cx - rx, cy - R),
                     size = androidx.compose.ui.geometry.Size(rx * 2, R * 2),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f),
                 )
             }
             // 前后轴线（虚线感：用两段细线示意）
-            drawLine(Color(0xFFDCE5E7), Offset(cx, cy - R), Offset(cx, cy + R), 1f)
+            drawLine(axisColor, Offset(cx, cy - R), Offset(cx, cy + R), 1f)
 
             // 声源点（正射投影；z>0 前实心，z<0 后半透明）
             val azRad = Math.toRadians(azimuth.toDouble())

@@ -11,6 +11,7 @@ package com.jiangjie.Sonicraft.ui
 // U5 底部 Tab 框架落地后由导航直接挂载）。数据全部接既有 stateFlow：
 // 场景组合=userPresets/builtinPresets，我的 EQ 预设=eqUserPresets，收藏脉冲=favoriteIrs∩irLibrary。
 
+import com.jiangjie.Sonicraft.ui.theme.ScDecorative
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.RepeatMode
@@ -333,7 +334,7 @@ internal fun ScScriptEditorPage(
                         text = "$n",
                         fontSize = 11.sp,
                         lineHeight = 18.sp,
-                        color = Color(0xFF6E7681),
+                        color = ScDecorative.CodeGutter,
                     )
                 }
             }
@@ -423,7 +424,7 @@ internal fun ScScriptEditorPage(
                     color = Color.White,
                     modifier = Modifier
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xCC1F1F1F))
+                        .background(ScDecorative.CodeOverlayBg)
                         .padding(horizontal = 18.dp, vertical = 10.dp),
                 )
             }

@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +38,7 @@ import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.MainViewModel
 import com.jiangjie.Sonicraft.ui.components.ScCard
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 
 /** 弹窗类型（一个 state 管三种全文展示，避免三个布尔量互相打架） */
 private enum class ComplianceDoc { POLICY, PERMISSION, LICENSE }
@@ -114,7 +114,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
         null -> ""
     }
     if (doc != null) {
-        AlertDialog(
+        ScAlertDialog(
             onDismissRequest = { doc = null },
             title = { Text(text = docTitle, fontSize = 16.sp, fontWeight = FontWeight.Bold) },
             text = {
@@ -209,7 +209,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
 
     // ---- 清除诊断数据确认 ----
     if (confirmClear) {
-        AlertDialog(
+        ScAlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text(stringResource(R.string.pv_clear_data)) },
             text = {
@@ -232,7 +232,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
 
     // ---- 撤回同意确认 ----
     if (confirmRevoke) {
-        AlertDialog(
+        ScAlertDialog(
             onDismissRequest = { confirmRevoke = false },
             title = { Text(stringResource(R.string.pv_revoke)) },
             text = {
@@ -264,7 +264,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
         var readmeZh by remember { mutableStateOf(sysZh) }
         val readmeScroll = rememberScrollState()
         androidx.compose.runtime.LaunchedEffect(readmeZh) { readmeScroll.scrollTo(0) }
-        AlertDialog(
+        ScAlertDialog(
             onDismissRequest = { readmeOpen = false },
             title = {
                 Row(

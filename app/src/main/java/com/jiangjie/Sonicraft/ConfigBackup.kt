@@ -34,7 +34,12 @@ object ConfigBackup {
     const val FORMAT_VERSION = 1
 
     /** 导出/导入都跳过的键（属于同意状态，不允许被配置覆盖） */
-    private val SKIP_KEYS = setOf("privacy_accepted", "privacy_accepted_version")
+    private val SKIP_KEYS = setOf(
+        "privacy_accepted", "privacy_accepted_version",
+        // 自定义壁纸是私有文件，不随 JSON 跨设备迁移（恢复后自动回落内置纹理）；
+        // luma 是照片派生数据，跨设备/无照片时无意义，启动时自动重算
+        "appearance_bg_photo", "appearance_bg_luma",
+    )
 
     /**
      * 历史键名 → 当前键名。导入时先重命名再写入。

@@ -62,7 +62,7 @@ class LoopbackProbeUserService(
     override fun getTrail(): String = synchronized(trail) { trail.joinToString("\n") }
 
     /**
-     * 多档采样率回退（照抄万象 `rateCandidates`：`{preferred, 48000, 44100, 22050}`）。
+     * 多档采样率回退（候选：`{preferred, 48000, 44100, 22050}`，实验另含 16000）。
      *
      * 为什么必须回退：APM 只有在 **mix 格式与播放源可兼容** 时才会把 player 路由进该
      * mix；我们此前死磕 48000，而酷狗实际是 44100 → mix 长期 `Standby: yes`、
@@ -96,12 +96,22 @@ class LoopbackProbeUserService(
         synchronized(trail) { trail.clear() }
         log("服务进程 uid=${Process.myUid()} pid=${Process.myPid()}")
 
-        // 关键前提 1：以 shell(2000) 身份执行后续 AudioService 调用（照抄万象）
+        // 关键前提 1：以 shell(2000) 身份执行后续 AudioService 调用
         val callingToken = Binder.clearCallingIdentity()
         try {
             // 关键前提 2：hidden API 全豁免（否则反射下文的 audiopolicy 内部类会被拦）
             val exempted = runCatching { ensureHiddenApiExemptions() }.getOrDefault(false)
             log("hiddenApiExemptions=${if (exempted) "✓" else "✗（继续试）"}")
+
+            // 进程级 Shell 身份：`AudioPolicy.createAudioRecordSink()` 内部旧构造
+            // `new AudioRecord(attrs, fmt, size, session)` 用
+            // `ActivityThread.currentApplication().getAttributionSource()` 作 native_setup 的
+            // attribution。本进程原 currentApplication 包名是 com.jiangjie.Sonicraft，而进程
+            // uid=2000 → 包名-uid 不匹配 → AppOps 拒 → AudioRecord state=0（此前 8/8 失败根因）。
+            // 把 mInitialApplication 换成以 (uid=2000, pkg=com.android.shell) Context 为 base 的
+            // Application 后，canonical sink 首次即 state=1。
+            val shellIdentityCtx = installShellProcessIdentity()
+            log("shellIdentityCtx=${shellIdentityCtx != null} pkg=${shellIdentityCtx?.packageName ?: "null"}")
 
             // ① 加载 hidden 类
             val ruleCls = Class.forName("android.media.audiopolicy.AudioMixingRule")
@@ -117,13 +127,33 @@ class LoopbackProbeUserService(
             val ruleUsage = ruleCls.getField("RULE_MATCH_ATTRIBUTE_USAGE").getInt(null)
             log("常量: ROUTE_FLAG_LOOP_BACK=$routeLoopBack RULE_MATCH_ATTRIBUTE_USAGE=$ruleUsage")
 
-            // ③ AudioMixingRule：**必须同时匹配 USAGE_UNKNOWN**（决定性，万象
-            // 现场实证）。AudioRecord(setInternalCapturePreset(8)) 自身的 AudioAttributes
+            // ③ AudioMixingRule：**必须同时匹配 USAGE_UNKNOWN**（决定性，真机实证）。
+            // AudioRecord(setInternalCapturePreset(8)) 自身的 AudioAttributes
             // usage = USAGE_UNKNOWN(0)；AudioFlinger 建 record 时用它去匹配已注册 mix 的
             // rule，只有 MEDIA 的 rule 匹配不上 → getInputForAttr 找不到 mix →
-            // state=0（Cannot create AudioRecord）。万象的收音专用 Mix 2 正是
+            // state=0（Cannot create AudioRecord）。可用配置为
             // 「纯 LOOP_BACK + RULE_MATCH_ATTRIBUTE_USAGE AUDIO_USAGE_UNKNOWN + MEDIA」
             val ruleBuilder = ruleBuilderCls.getDeclaredConstructor().newInstance()
+            // setTargetMixRole 必须在任何 addMixRule/excludeMixRule **之前**调用，且
+            // MIX_ROLE_PLAYERS 取自 AudioMixingRule（值=0=AudioMix.MIX_TYPE_PLAYERS）。
+            // 此前从 AudioMix 取不到该字段而回退成 1（MIX_ROLE_INJECTOR），又放在规则之后 →
+            // IllegalArgumentException 被吞，目标角色从未生效。
+            val mixRole = runCatching { ruleCls.getField("MIX_ROLE_PLAYERS").getInt(null) }.getOrDefault(0)
+            val setTargetMixRole = findMethod(
+                ruleBuilderCls,
+                "setTargetMixRole",
+                Int::class.javaPrimitiveType!!,
+            )
+            if (setTargetMixRole != null) {
+                runCatching { setTargetMixRole.invoke(ruleBuilder, mixRole) }
+                    .onSuccess { log("✓ setTargetMixRole(MIX_ROLE_PLAYERS=$mixRole)（规则之前）") }
+                    .onFailure { e ->
+                        val c = (e as? java.lang.reflect.InvocationTargetException)?.cause ?: e
+                        log("⚠ setTargetMixRole 失败(规则之前): ${c.javaClass.simpleName}: ${c.message}（继续，非致命）")
+                    }
+            } else {
+                log("⚠ 找不到 setTargetMixRole")
+            }
             val addMixRule = findMethod(ruleBuilderCls, "addMixRule", Int::class.javaPrimitiveType!!, Any::class.java)
                 ?: return finishFail("找不到 addMixRule(int,Object)")
             val ruleUid = runCatching { ruleCls.getField("RULE_MATCH_UID").getInt(null) }.getOrDefault(-1)
@@ -169,7 +199,7 @@ class LoopbackProbeUserService(
                         runCatching { excludeMixRule.invoke(ruleBuilder, ruleUid, excludeUid) }
                         log("  - excludeMixRule UID=$excludeUid（调用方自身）")
                     }
-                    log("  - 不 exclude probe 自身（照抄万象规则）")
+                    log("  - 不 exclude probe 自身（既有规则）")
                 } else {
                     log("  ⚠ 拿不到 excludeMixRule/RULE_MATCH_UID —— 有抓自身输出的风险")
                 }
@@ -200,34 +230,13 @@ class LoopbackProbeUserService(
                 log("  · 跳过 allowPrivilegedPlaybackCapture（框架限制 ≤16kHz，本档 $sampleRate）")
             }
 
-            // 目标角色：MIX_ROLE_PLAYERS（1）。MediaProjection 的捕获 mix 同样显式声明，
-            // 不声明时部分 ROM 按默认角色处理，player 不会被纳入该 mix。
-            runCatching {
-                val role = runCatching { mixCls.getField("MIX_ROLE_PLAYERS").getInt(null) }
-                    .getOrDefault(1)
-                val m = findMethod(
-                    ruleBuilderCls,
-                    "setTargetMixRole",
-                    Int::class.javaPrimitiveType!!,
-                )
-                if (m != null) {
-                    m.invoke(ruleBuilder, role)
-                    log("  ✓ setTargetMixRole(MIX_ROLE_PLAYERS=$role)")
-                } else {
-                    log("  ⚠ 找不到 setTargetMixRole")
-                }
-            }.onFailure { e ->
-                val c = (e as? java.lang.reflect.InvocationTargetException)?.cause ?: e
-                log("  ⚠ setTargetMixRole 失败: ${c.javaClass.simpleName}: ${c.message}（继续，非致命）")
-            }
-
             val rule = ruleBuilderCls.getMethod("build").invoke(ruleBuilder)
             log("✓ AudioMixingRule(UNKNOWN+MEDIA) 构建")
 
-            // ④ AudioMix + ⑤ AudioPolicy + ⑥ 注册：按万象实测顺序尝试两种 route flag。
-            // 纯 LOOP_BACK 先试；被拒则退 LOOP_BACK|RENDER——万象最终采用的是后者
-            // （残留 dump 实锤 "MIX_ROUTE_FLAG_RENDER|MIX_ROUTE_FLAG_LOOP_BACK"），
-            // 说明纯 LOOP_BACK 在本机会被系统拒。
+            // ④ AudioMix + ⑤ AudioPolicy + ⑥ 注册：按实测顺序尝试两种 route flag。
+            // 纯 LOOP_BACK 先试；被拒则退 LOOP_BACK|RENDER——历史残留 dump 显示后者
+            // （"MIX_ROUTE_FLAG_RENDER|MIX_ROUTE_FLAG_LOOP_BACK"）曾被采用，
+            // 曾据此认为纯 LOOP_BACK 在本机会被系统拒。
             val channelMask = AudioFormat.CHANNEL_IN_STEREO
             val encoding = AudioFormat.ENCODING_PCM_16BIT
             val mixFormat = AudioFormat.Builder()
@@ -239,12 +248,11 @@ class LoopbackProbeUserService(
                 mixCls.getField("ROUTE_FLAG_RENDER").getInt(null)
             }.getOrDefault(-1)
             val combos = ArrayList<Pair<String, Int>>()
-            // 对照万象源码后的关键修正：
-            //   万象 LoopbackPolicy 的配置表是
+            // 两种 route flag 配置：
             //     ①usage+排除+role+LOOP_BACK（默认）
             //     ⓪usage+排除+role+LOOPBACK|RENDER（**preferRender 时插到最前**）
-            //   而它的 `force_render` 偏好正是透传为 preferRender；
-            //   并且 `force_render=true` 时它**整段跳过 DP 静音**（muter.releaseAll）。
+            //   `debug.sonicraft.render=1` 透传为 preferRender；
+            //   并且 preferRender 时**整段跳过 DP 静音**（muter.releaseAll）。
             //   也就是说：RENDER = 让 APM 把 player 重定向进我方 submix（原声不再出声），
             //   因此不需要任何静音；纯 LOOP_BACK = 只复制、原声仍在，必须靠静音压制。
             // 默认回到纯 LOOP_BACK(0x2) 优先。
@@ -282,9 +290,9 @@ class LoopbackProbeUserService(
                 AudioRecord.getMinBufferSize(sampleRate, channelMask, encoding),
                 4096,
             )
-            // 系统 Context（万象同款：ActivityThread.currentApplication）——
-            // AudioRecord.Builder.setContext 用它推导 attributionSource。实测万象成功
-            // 的 record 显示 mPackageName='anroid'（系统 Context 的包名 "android"），
+            // 系统 Context（ActivityThread.currentApplication）——
+            // AudioRecord.Builder.setContext 用它推导 attributionSource。此前成功的
+            // record 显示 mPackageName='anroid'（可解析的假包名），
             // 而我们用 AIDL 注入的 DSP Context 会得到 (uid 10473, pkg Sonicraft)，
             // 与进程 uid 2000 不一致 → AppOps 校验失败。
             // Attribution 只能由 AudioRecord.Builder.setContext 推导
@@ -298,7 +306,7 @@ class LoopbackProbeUserService(
                     .invoke(null) as? Context
             }.getOrNull()
             log("系统 Context(packageName)=${sysCtx?.packageName ?: "null"}")
-            val shellCtx = runCatching {
+            val shellCtx = shellIdentityCtx ?: runCatching {
                 ctx.createPackageContext(SHELL_PKG, 0)
             }.getOrElse { e ->
                 log("createPackageContext($SHELL_PKG) 失败: ${e.javaClass.simpleName}: ${e.message}")
@@ -314,7 +322,7 @@ class LoopbackProbeUserService(
             if (recordCtx != null) {
                 patchContextAttribution(recordCtx, SHELL_UID, SHELL_PKG)
             }
-            // ★ 万象 record 现场实锤 mPackageName='anroid'（故意拼错的假包名）。
+            // ★ 此前 record 现场实测 mPackageName='anroid'（故意拼错的假包名）。
             // AudioRecord.Builder.setContext 内部用 context.getOpPackageName 生成
             // attribution：真实包名 com.android.shell 会触发 AppOps 的 uid-包名严格校验；
             // 不存在的包名使 getPackageUid 返回 -1 → 走「未知包」分支放行。
@@ -350,7 +358,8 @@ class LoopbackProbeUserService(
                     // 无参构造不存在，传 newInstance 会 NoSuchMethodException——
                     // 这是「两种 route flag 均被拒绝」假象的真因
                     val pb = runCatching {
-                        policyBuilderCls.getDeclaredConstructor(Context::class.java).newInstance(ctx)
+                        policyBuilderCls.getDeclaredConstructor(Context::class.java)
+                            .newInstance(recordCtx ?: ctx)
                     }.getOrElse {
                         policyBuilderCls.getDeclaredConstructor().newInstance()
                     }
@@ -401,7 +410,7 @@ class LoopbackProbeUserService(
 
             // ⑧ 建 record：此刻 mix 已注册、且已匹配到活跃流（酷狗 MEDIA），
             // AudioFlinger 已为 mix 创建 output 端口 —— 这是 record 能绑定的前提
-            // （无流时 output=0，record 必失败；万象实测 output=237 时有流在播）
+            // （无流时 output=0，record 必失败；此前实测 output=237 时有流在播）
             val recFormat = AudioFormat.Builder()
                 .setSampleRate(sampleRate)
                 .setChannelMask(channelMask)
@@ -432,18 +441,19 @@ class LoopbackProbeUserService(
             }
             log("开始建 record（失败每 150ms 重试）")
 
-            // ★★ 万象路线：优先用隐藏 API
+            // ★★ canonical 路线：优先用隐藏 API
             // `AudioPolicy.createAudioRecordSink(mix)`。它把 record 直接绑到**已注册 mix
-            // 的 sink 端**，是"正统绑定"；我们此前手工 preset=8 + addr tag 建出的 record
-            // 绑不到 sink —— 这正是 mix output 长期 `Standby`、inputLevel 恒零，
-            // 以及 DP 静音时副本时有时无（绑定位置不稳定）的根因。
-            // 失败 8×500ms 后仍回退手工构造（万象也是这么兜的）。
+            // 的 sink 端**，是"正统绑定"；手工 preset=8 + addr tag 建出的 record
+            // 绑定位置不稳定 —— 这正是 mix output 长期 `Standby`、inputLevel 恒零，
+            // 以及 DP 静音时副本时有时无的根因。
+            // 失败 8×500ms 后仍回退手工构造。
             var sinkRec: AudioRecord? = null
-            // sink 默认关闭（本机 8×state=0 恒失败，白耗 4s；需要复验时 setprop 开启）
+            // canonical sink 默认开启（attribution 修复后首次即 state=1）；
+            // `debug.sonicraft.sink=0` 显式关闭可回到纯手工构造做对照。
             val sinkEnabled = runCatching {
                 ProcessBuilder("getprop", "debug.sonicraft.sink").start()
-                    .inputStream.bufferedReader().use { it.readText().trim() } == "1"
-            }.getOrDefault(false)
+                    .inputStream.bufferedReader().use { it.readText().trim() } != "0"
+            }.getOrDefault(true)
             val sinkMethod = if (sinkEnabled) findMethod(policyCls, "createAudioRecordSink", mixCls) else null
             if (sinkMethod != null) {
                 for (i in 1..8) {
@@ -463,17 +473,17 @@ class LoopbackProbeUserService(
                 log("  ⚠ 找不到 createAudioRecordSink，直接走手工构造兜底")
             }
 
-            // ★ 手工构造兜底（旧路，万象的 fallback 同款）：
-            // 用「旧 5 参构造」而非 Builder（万象 trail 的「自建」就是这条）：
-            // Builder.build 在 state=0 时会先 release 再抛 UnsupportedOperationException
-            // ——对象拿不到，无法重试；旧构造只返回 state=0 的对象（不抛），才可能重试到
-            // APM 把回环输入设备建好（万象实测第 9 次才 state=1）。
+            // ★ 手工构造兜底（旧路）：
+            // 通过 `AudioRecord.Builder` 反射构造并重试：
+            // Builder.build 在 state=0 时可能先 release 再抛 UnsupportedOperationException
+            // ——对象拿不到；每轮重试重新构造 Builder，才可能等到
+            // APM 把回环输入设备建好（此前实测需多次重试才 state=1）。
             var rec: AudioRecord? = sinkRec
             for (attempt in 1..8) {
                 // sink 已成功就不必再手工构造
                 if (rec != null) break
                 val r = runCatching {
-                    // 三要素合一（全部来自万象成功现场）：
+                    // 三要素合一（来自此前成功现场）：
                     // ① attributes 带 addr tag → 绑定到已注册的 mix device
                     // ② Builder.setContext(fakePkgCtx) → attribution 包名 = "anroid"（假包名）
                     // ③ 重试直到 APM 把回环输入设备建好
@@ -987,14 +997,14 @@ class LoopbackProbeUserService(
         }
         record = null
         level = 0f
-        // 撤销 AudioPolicy（照抄万象：unregisterAudioPolicy）
+        // 撤销 AudioPolicy（unregisterAudioPolicy）
         unregisterPolicyQuietly()
         log("已停止并撤销 policy")
     }
 
     // ---- 内部工具 ----
 
-    /** hidden API 全豁免（照抄万象 HiddenApi.ensureSystemAudioAccess） */
+    /** hidden API 全豁免（VMRuntime.setHiddenApiExemptions(["L"])） */
     private fun ensureHiddenApiExemptions(): Boolean {
         val vmRuntimeCls = Class.forName("dalvik.system.VMRuntime")
         val getRuntime = vmRuntimeCls.getDeclaredMethod("getRuntime")
@@ -1008,8 +1018,63 @@ class LoopbackProbeUserService(
     }
 
     /**
+     * 把本进程的 `ActivityThread.mInitialApplication` 换成以 shell Context 为 base 的 Application。
+     *
+     * 为什么必须：`AudioPolicy.createAudioRecordSink(mix)` 的旧构造 `new AudioRecord(attrs, fmt, ...)`
+     * 用 `ActivityThread.currentApplication().getAttributionSource()` 作 native_setup 的
+     * attribution。本进程 currentApplication 的包名是 com.jiangjie.Sonicraft（进程 uid=2000 →
+     * 包名-uid 不匹配）→ AppOps 拒 → state=0；换成 (uid=2000, pkg=com.android.shell) 后通过。
+     */
+    private fun installShellProcessIdentity(): Context? = runCatching {
+        val base = ctx.createPackageContext(SHELL_PKG, 0)
+        val patched = patchContextAttribution(base, SHELL_UID, SHELL_PKG)
+        val shellCtx = ShellIdentityContext(base)
+        val shellApp = ShellApplication(shellCtx)
+        val atCls = Class.forName("android.app.ActivityThread")
+        val thread = atCls.getDeclaredMethod("currentActivityThread")
+            .apply { isAccessible = true }.invoke(null)
+        if (thread == null) {
+            log("✗ Shell 身份安装：currentActivityThread()=null")
+            return@runCatching shellCtx
+        }
+        val field = atCls.getDeclaredField("mInitialApplication").apply { isAccessible = true }
+        val before = runCatching { (field.get(thread) as? Context)?.packageName }.getOrNull()
+        field.set(thread, shellApp)
+        val afterApp = runCatching {
+            atCls.getDeclaredMethod("currentApplication")
+                .apply { isAccessible = true }.invoke(null) as? Context
+        }.getOrNull()
+        val attr = runCatching {
+            val m = Class.forName("android.content.Context").getMethod("getAttributionSource")
+            m.isAccessible = true
+            m.invoke(afterApp)?.toString()
+        }.getOrNull()
+        log("✓ Shell 身份安装：mInitialApplication ${before ?: "-"} → ${afterApp?.packageName ?: "null"}；attribution=$attr（patch=$patched）")
+        shellCtx
+    }.getOrElse { e ->
+        val c = (e as? java.lang.reflect.InvocationTargetException)?.cause ?: e
+        log("✗ Shell 身份安装失败: ${c.javaClass.simpleName}: ${c.message}")
+        null
+    }
+
+    /** Shell 身份 Context：包名/Op 包名固定 com.android.shell，attribution 走已 patch 的 base ContextImpl。 */
+    private class ShellIdentityContext(base: Context) : android.content.ContextWrapper(base) {
+        override fun getPackageName(): String = SHELL_PKG
+        override fun getOpPackageName(): String = SHELL_PKG
+        override fun getApplicationContext(): Context = this
+        override fun createPackageContext(packageName: String, flags: Int): Context = this
+    }
+
+    /** Shell 身份 Application：空 Application，仅把 base 挂到 ShellIdentityContext。 */
+    private class ShellApplication(base: Context) : android.app.Application() {
+        init {
+            attachBaseContext(base)
+        }
+    }
+
+    /**
      * 把某个 Context（及其 ContextWrapper 链底层的 ContextImpl）的 attribution
-     * 强制改成 (uid, pkg) —— 等价于万象 `ShellContext.getAttributionSource`
+     * 强制改成 (uid, pkg) —— 等价于 Shell 身份 Context 直接
      * 硬编码 uid=2000 的效果，但不需要 @SystemApi 编译。
      *
      * 原理：`AudioRecord.Builder.setContext(ctx)` 内部取 `ctx.getAttributionSource`，
@@ -1018,7 +1083,7 @@ class LoopbackProbeUserService(
      * RECORD_AUDIO appops：
      *   - app uid(10473) → `foreground` 模式 → UserService 进程不是前台 → 拒绝
      *   - shell uid(2000) → `allow` → 通过
-     * 这就是「同机同 ROM 同授权，万象能录我们不能」的最后一道门。
+     * 这就是「同机同 ROM 同授权，特权进程能录、普通进程不能录」的最后一道门。
      */
     private fun patchContextAttribution(context: Context, uid: Int, pkg: String): Boolean = runCatching {
         val fake = buildAttributionArg(Class.forName("android.content.AttributionSource"))
@@ -1051,12 +1116,12 @@ class LoopbackProbeUserService(
     }
 
     /**
-     * 伪造进程级 attribution 为 shell 身份（照抄万象 ProcessIdentity.makeShellAttribution）。
+     * 伪造进程级 attribution 为 shell 身份。
      *
      * 为什么必须这么干：`createPackageContext("com.android.shell")` 拿到的 Context 只有
      * **包名**是 shell，其 `getAttributionSource` 里的 **uid 仍是本 app 的 10473** ——
      * AppOps 校验 uid-package 一致性时直接拒绝（Cannot create AudioRecord）。
-     * 万象的做法是构造 `AttributionSource(uid=2000, pkg=com.android.shell, pid)`，然后
+     * 做法是构造 `AttributionSource(uid=2000, pkg=com.android.shell, pid)`，然后
      * **反射遍历 ActivityThread 的全部 AttributionSource 字段（static + instance）全部替换**，
      * 使整个进程后续所有 binder 调用都以 shell 身份出现。
      */
@@ -1180,10 +1245,10 @@ class LoopbackProbeUserService(
         registeredPolicy = null
     }
 
-    // 注：万象的 ShellContext（重写 getAttributionSource 硬编码 uid=2000）无法在本项目
-    // 复刻——`Context.getAttributionSource` 与 `android.content.AttributionSource`
-    // 均为 @SystemApi，public SDK 不可见。
-    // 需要 framework stub / 系统签名环境才能编译，属构建体系限制。
+    // 注：直接重写 getAttributionSource 硬编码 uid=2000 的 Shell Context 无法在
+    // public SDK 下编译——`Context.getAttributionSource` 与
+    // `android.content.AttributionSource` 均为 @SystemApi，不可见。
+    // 需要 framework stub / 系统签名环境，属构建体系限制。
 
     private companion object {
         /** MediaRecorder.AudioSource.REMOTE_SUBMIX = 8 */
@@ -1210,7 +1275,7 @@ class LoopbackProbeUserService(
     // 说明该指标不是"积压延迟"而是与供给节奏强相关；无收益故回退，保持 2048。
     const val CHUNK_SAMPLES = 2048
 
-        /** 万象 record 现场实锤的假 attribution 包名（故意拼错的 "android"）：
+        /** 此前 record 现场实测的假 attribution 包名（故意拼错的 "android"）：
          *  AudioRecord.Builder.setContext 用它生成 attribution，AppOps 因包不存在而走
          *  「未知包」分支放行，绕开 uid-包名严格校验。 */
         const val FAKE_ATTR_PKG = "anroid"

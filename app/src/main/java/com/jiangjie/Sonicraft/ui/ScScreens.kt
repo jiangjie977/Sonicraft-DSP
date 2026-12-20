@@ -228,13 +228,6 @@ internal fun ScEffectDetailPage(
                 ScSwitch(checked = enabled, onCheckedChange = { onEnabledChange(!enabled) })
             }
         }
-        if (enabled == false) {
-            Text(
-                text = stringResource(R.string.eq_current_bypass),
-                fontSize = 11.sp,
-                color = ScColors.TextSub,
-            )
-        }
         // （U9o：A/B 标尺说明行退役——概念保留在实现里（开关即 B/A 档），不向用户展示）
         content()
     }
@@ -254,14 +247,6 @@ internal fun ScEqDetailContent(viewModel: MainViewModel) {
     // 折叠默认跟随开关：开=展开、关=收起；点标题行可手动展开/收起
     val eqExpanded = rememberExpandedFollowing(eqGate, "eq_panel_expanded")
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // 组总闸关闭 → 整页旁通（与压限器/低频管家同一套提示口径）
-        if (!eqSectionEnabled) {
-            Text(
-                text = stringResource(R.string.eq_bypass_master_off),
-                fontSize = 11.sp,
-                color = ScColors.TextSub,
-            )
-        }
         ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                 // 与其他详情页共用同一个卡头组件 —— 标题/开关/箭头的位置与尺寸必然一致

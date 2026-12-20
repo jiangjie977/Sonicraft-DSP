@@ -11,6 +11,7 @@ package com.jiangjie.Sonicraft.ui
 // U5 底部 Tab 框架落地后由导航直接挂载）。数据全部接既有 stateFlow：
 // 场景组合=userPresets/builtinPresets，我的 EQ 预设=eqUserPresets，收藏脉冲=favoriteIrs∩irLibrary。
 
+import com.jiangjie.Sonicraft.ui.theme.ScDecorative
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.RepeatMode
@@ -66,9 +67,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -173,6 +172,7 @@ import com.jiangjie.Sonicraft.ui.theme.ScStarBrush
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 
 // 多段压限 / 单段压缩器详情页（从 ScScreens.kt 拆出，纯移动，无逻辑变更）。
 
@@ -274,21 +274,6 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                 Spacer(modifier = Modifier.width(6.dp))
             }
             if (multibandExpanded) {
-            // 旁路提示：
-            // 总闸关 与 本卡关 是两回事，提示要分开写，否则用户不知道该去开哪个。
-            if (!sectionEnabled) {
-                Text(
-                    text = stringResource(R.string.band_bypass_master_off),
-                    fontSize = 11.sp,
-                    color = ScColors.TextSub,
-                )
-            } else if (!multibandEnabled) {
-                Text(
-                    text = stringResource(R.string.hint_bypassed),
-                    fontSize = 11.sp,
-                    color = ScColors.TextSub,
-                )
-            }
             Text(
                 text = stringResource(R.string.band_info),
                 fontSize = 11.sp,
@@ -331,7 +316,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                         .height(30.dp)
                         .clip(RoundedCornerShape(3.dp))
                         // 深黑偏蓝的背景——VFD 屏未点亮时的底色
-                        .background(Color(0xFF1A2830)),
+                        .background(ScDecorative.VfdScreenBg),
                 ) {
                     Row(
                         modifier = Modifier
@@ -343,7 +328,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                             text = stringResource(R.string.band_total_gr),
                             fontSize = 9.sp,
                             fontWeight = if (mbOn) FontWeight.Bold else FontWeight.Normal,
-                            color = if (mbOn) ScColors.GlowGreen else Color(0xFF3A5C52),
+                            color = if (mbOn) ScColors.GlowGreen else ScDecorative.VfdOffText,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         // 中间：24 段发光条
@@ -394,7 +379,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                                     // 熄灭段：留暗轮廓让「一共多少格」可见。
                                     // 0xFF16221E 在纯黑底上几乎看不出分格，提到 1E2E28
                                     drawRect(
-                                        color = Color(0xFF2A3A42),
+                                        color = ScDecorative.VfdOffSeg,
                                         topLeft = Offset(x, 0f),
                                         size = Size(segW, size.height),
                                     )
@@ -415,7 +400,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                             textAlign = TextAlign.End,
                             maxLines = 1,
                             softWrap = false,
-                            color = if (norm > 0.002f) glowColor else Color(0xFF2A423B),
+                            color = if (norm > 0.002f) glowColor else ScDecorative.VfdOffDigit,
                             modifier = Modifier.width(58.dp),
                         )
                     }
@@ -434,6 +419,15 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                 val fMax = 20000f
                 val lnMin = kotlin.math.ln(fMin.toDouble())
                 val lnSpan = kotlin.math.ln(fMax.toDouble()) - lnMin
+                // 分频条配色：浅色保持原粉彩三段；深色改用与下方三段卡片同色系的
+                // 暗色底 + 提亮同色系文字，避免大块浅粉彩在深色面板上过曝突兀。
+                val dark = ScColors.Page.red < 0.3f
+                val lowBg = if (dark) ScDecorative.SplitLowBgDark else ScDecorative.SplitLowBgLight
+                val midBg = if (dark) ScDecorative.SplitMidBgDark else ScDecorative.SplitMidBgLight
+                val highBg = if (dark) ScDecorative.SplitHighBgDark else ScDecorative.SplitHighBgLight
+                val lowFg = if (dark) ScDecorative.SplitLowFgDark else ScPalette.Brown
+                val midFg = if (dark) ScDecorative.SplitMidFgDark else ScPalette.SlateBlue
+                val highFg = if (dark) ScDecorative.SplitHighFgDark else ScPalette.Violet
                 fun toNorm(f: Float): Float =
                     ((kotlin.math.ln(f.coerceIn(fMin, fMax).toDouble()) - lnMin) / lnSpan).toFloat()
                 fun toFreq(n: Float): Float =
@@ -486,9 +480,9 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                         },
                 ) {
                     Row(modifier = Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(n1.coerceAtLeast(0.02f)).fillMaxHeight().background(Color(0xFFF7EFE1)))
-                        Box(Modifier.weight((n2 - n1).coerceAtLeast(0.02f)).fillMaxHeight().background(Color(0xFFDDEAF6)))
-                        Box(Modifier.weight((1f - n2).coerceAtLeast(0.02f)).fillMaxHeight().background(Color(0xFFEDE2F6)))
+                        Box(Modifier.weight(n1.coerceAtLeast(0.02f)).fillMaxHeight().background(lowBg))
+                        Box(Modifier.weight((n2 - n1).coerceAtLeast(0.02f)).fillMaxHeight().background(midBg))
+                        Box(Modifier.weight((1f - n2).coerceAtLeast(0.02f)).fillMaxHeight().background(highBg))
                     }
                     // 段名：字号 10→13sp + 加粗。
                     // **垂直居中必须靠 Row 的 verticalAlignment**：Row 默认 Top，
@@ -515,7 +509,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                         ) {
                             Text(
                                 "LOW", fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                color = ScPalette.Brown, maxLines = 1,
+                                color = lowFg, maxLines = 1,
                             )
                         }
                         Box(
@@ -530,13 +524,13 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                         ) {
                             Text(
                                 "MID", fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                color = ScPalette.SlateBlue, maxLines = 1,
+                                color = midFg, maxLines = 1,
                             )
                         }
                         Box(Modifier.weight((1f - n2).coerceAtLeast(0.02f)), contentAlignment = Alignment.Center) {
                             Text(
                                 "HIGH", fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                color = ScPalette.Violet, maxLines = 1,
+                                color = highFg, maxLines = 1,
                             )
                         }
                     }
@@ -548,6 +542,9 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                         val h = size.height
                         val w = size.width
                         val trackColor = ScPalette.Slate
+                        // 竖线导轨：深色底上用半透明浅灰，避免深板岩色在暗色块里消失
+                        val guideColor = if (dark) ScDecorative.SplitGuideDark.copy(alpha = 0.45f)
+                        else ScPalette.Slate.copy(alpha = 0.5f)
                         val handleW = 13.dp.toPx()
                         val handleH = 30.dp.toPx()
                         // 倒角尺寸：2.8dp 足够表达「切了角」，再大就接近菱形
@@ -557,7 +554,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                             val x = w * n
                             // ① 轨道：贯穿全高，比原来的 2.5px 细一点（把手才是主体）
                             drawLine(
-                                ScPalette.Slate.copy(alpha = 0.5f),
+                                guideColor,
                                 Offset(x, 0f),
                                 Offset(x, h),
                                 strokeWidth = 1.6f,
@@ -590,10 +587,13 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                                     addPath(handlePath)
                                     translate(Offset(0f, 2f))
                                 },
-                                color = Color(0x2E2C3644),
+                                color = ScDecorative.SplitHandleShadow,
                             )
-                            // ③ 把手本体
-                            drawPath(path = handlePath, color = Color(0xFFFDFEFF))
+                            // ③ 把手本体（深色主题略收一点亮度，避免纯白在暗色块上过亮）
+                            drawPath(
+                                path = handlePath,
+                                color = if (dark) ScDecorative.SplitHandleDark else ScDecorative.SplitHandleLight,
+                            )
                             // ④ 描边
                             drawPath(
                                 path = handlePath,
@@ -620,7 +620,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                 if (splitInput > 0) {
                     val pid = if (splitInput == 1) 18 else 19
                     val r = viewModel.multibandParamRange(pid)
-                    AlertDialog(
+                    ScAlertDialog(
                         onDismissRequest = { splitInput = 0 },
                         title = {
                             Text(
@@ -670,7 +670,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                     Text(
                         text = "${"%.0f".format(multibandParams[18])} Hz",
                         fontSize = 10.sp,
-                        color = ScPalette.Brown,
+                        color = lowFg,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .offset(x = (w * n1 - labelW / 2).coerceIn(0.dp, (w - labelW).coerceAtLeast(0.dp)))
@@ -679,7 +679,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                     Text(
                         text = "${"%.0f".format(multibandParams[19])} Hz",
                         fontSize = 10.sp,
-                        color = ScPalette.Violet,
+                        color = highFg,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .offset(x = (w * n2 - labelW / 2).coerceIn(0.dp, (w - labelW).coerceAtLeast(0.dp)))
@@ -972,7 +972,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFF46545F))
+                        .background(ScDecorative.KnobWindowBg)
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                 ) {
                 // **整组居中**：

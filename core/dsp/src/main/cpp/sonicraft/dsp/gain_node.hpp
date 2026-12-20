@@ -62,9 +62,9 @@ class GainNode : public DspNode {
   /**
    * 固定基准增益（不随旋钮变化，bypass 时也生效）。
    *
-   * 用途：输出级的内建响度基准。本机实测「输出增益 +12 dB 才是正常音量」，
-   * 于是把 +12 dB（×3.9811）烘焙到输出级，旋钮回到 0~2×（相对基准 ±）。
-   * 输入级不设基准（保持 1.0）。
+   * 用途：输出级的内建响度基准。沿革 +12 dB → +3 dB → +1 dB → 0 dB（2026-12-17
+   * 起按用户要求归零，排查轻微爆音时做 A/B）。当前输出实例设为 ×1.0（0 dB），
+   * 即不烘焙固定提升；输入级同样不设基准（保持 1.0）。
    */
   void set_makeup_gain(float makeup) { makeup_ = makeup > 0.0f ? makeup : 1.0f; }
 
@@ -86,7 +86,7 @@ class GainNode : public DspNode {
   float target_gain_ = 1.0f;
   float current_gain_ = 1.0f;
   float max_gain_ = 2.0f;   // 旋钮上限（默认 +6 dB）；输入实例必须保持
-  float makeup_ = 1.0f;     // 固定基准增益；仅输出实例设 +1 dB
+  float makeup_ = 1.0f;     // 固定基准增益；输出实例当前亦为 ×1.0（0 dB）
 };
 
 }  // namespace sonicraft::dsp

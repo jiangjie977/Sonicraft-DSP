@@ -6,6 +6,7 @@
  */
 package com.jiangjie.Sonicraft.ui
 
+import com.jiangjie.Sonicraft.ui.theme.ScDecorative
 import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.components.ScKnob
 import com.jiangjie.Sonicraft.ui.components.scNoRippleClick
@@ -79,6 +80,7 @@ import com.jiangjie.Sonicraft.EqMath
 import com.jiangjie.Sonicraft.MainViewModel
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
+import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 
 /**
  * 多段 EQ 一体化面板（U9n GEQ 退役，仅 PEQ）：
@@ -202,12 +204,12 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             Icon(
                 imageVector = if (eqLocked) Icons.Filled.Lock else Icons.Filled.LockOpen,
                 contentDescription = if (eqLocked) stringResource(R.string.eq_lock_locked) else stringResource(R.string.eq_lock_unlock),
-                tint = if (eqLocked) ScStatus.Error else ScPalette.TextFaint,
+                tint = if (eqLocked) ScStatus.Error else ScColors.TextMuted,
                 modifier = Modifier
                     .clickable { eqLocked = !eqLocked }
                     .then(
                         if (eqLocked) Modifier
-                            .background(Color(0x1AB00020), RoundedCornerShape(8.dp))
+                            .background(ScDecorative.EqLockRedBg, RoundedCornerShape(8.dp))
                         else Modifier,
                     )
                     .padding(horizontal = 12.dp, vertical = 4.dp)
@@ -463,7 +465,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             Text(
                 text = stringResource(R.string.eq_shelf_note),
                 fontSize = 11.sp,
-                color = ScPalette.TextFaint,
+                color = ScColors.TextSub,
             )
         }
         Row {
@@ -509,7 +511,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             }
         }
         if (showSaveDialog) {
-            androidx.compose.material3.AlertDialog(
+            ScAlertDialog(
                 onDismissRequest = { showSaveDialog = false },
                 confirmButton = {
                     TextButton(onClick = {
@@ -540,7 +542,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 "freq" -> stringResource(R.string.eq_input_freq_hz, selectedBand + 1) to "20 ~ 20000"
                 else -> stringResource(R.string.eq_input_band_count) to "1 ~ 31"
             }
-            androidx.compose.material3.AlertDialog(
+            ScAlertDialog(
                 onDismissRequest = { numEditField = null },
                 confirmButton = {
                     TextButton(onClick = {
@@ -560,7 +562,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 title = { Text(text = title) },
                 text = {
                     Column {
-                        Text(text = stringResource(R.string.eq_range, hint), fontSize = 12.sp, color = ScPalette.TextFaint)
+                        Text(text = stringResource(R.string.eq_range, hint), fontSize = 12.sp, color = ScColors.TextSub)
                         androidx.compose.material3.OutlinedTextField(
                             value = numEditValue,
                             onValueChange = { numEditValue = it },
@@ -642,8 +644,8 @@ private fun gainToY(g: Float, h: Float): Float = h / 2 - (g / 12f) * (h / 2)
 
 /** 段色板（Pro-Q 式每段一色，8 色循环） */
 private val kBandColors = listOf(
-    Color(0xFF4CAF50), ScPalette.Purple, Color(0xFFFDD835), ScPalette.Blue,
-    Color(0xFFFF7043), Color(0xFFEC407A), Color(0xFF26C6DA), Color(0xFF9CCC65),
+    ScDecorative.EqBandGreen, ScPalette.Purple, ScDecorative.EqBandYellow, ScPalette.Blue,
+    ScDecorative.EqBandOrange, ScDecorative.EqBandPink, ScDecorative.EqBandCyan, ScDecorative.EqBandLime,
 )
 
 /** 频谱 area（平滑填充，Pro-Q 式灰雾）：spec 逐 bin dB（2048 点 FFT 直出），
@@ -725,12 +727,12 @@ private fun DrawScope.drawEqEditor(
     }
     // ---- 频谱双层衬底（Pro-Q 式）：入口灰雾（EQ 前）/ 出口青（EQ 后），
     //      两层之差直观呈现 EQ 修正量；衬于网格与曲线之下 ----
-    drawSpectrumArea(spectrumIn, w, h, Color(0x2E8A8A8A))
-    drawSpectrumArea(spectrumOut, w, h, Color(0x3D4A4A4A))
+    drawSpectrumArea(spectrumIn, w, h, ScDecorative.EqSpecInFill)
+    drawSpectrumArea(spectrumOut, w, h, ScDecorative.EqSpecOutFill)
     // ---- 双层图例（顶部居中）：指明看哪层——EQ 调整只影响青层（EQ 后）----
     val lgx = w * 0.34f
-    drawRect(Color(0x5F9E9E9E), Offset(lgx, 4f), Size(14f, 10f))
-    drawRect(Color(0x5F4A4A4A), Offset(lgx + 84f, 4f), Size(14f, 10f))
+    drawRect(ScDecorative.EqLegendIn, Offset(lgx, 4f), Size(14f, 10f))
+    drawRect(ScDecorative.EqLegendOut, Offset(lgx + 84f, 4f), Size(14f, 10f))
     drawIntoCanvas { c ->
         val p = android.graphics.Paint().apply {
             color = 0xFF8A8A8A.toInt(); textSize = 18f; isAntiAlias = true
@@ -739,18 +741,25 @@ private fun DrawScope.drawEqEditor(
         c.nativeCanvas.drawText(legendOut, lgx + 102f, 13f, p)
     }
     // ---- 横向网格：1dB 细格（淡）+ 3dB 主格（较深）+ 左缘 dB 标签 ----
+    // 深色主题下原固定浅灰（E4E4E4/BDBDBD）会把频谱与响应曲线淹没，
+    // 改用主题语义色低透明度：浅色保持原观感，深色压到近乎不可察觉的细线。
+    val dark = ScColors.Page.red < 0.3f
+    val gridFine = if (dark) ScColors.TextMuted.copy(alpha = 0.08f) else ScDecorative.EqGridFineLight
+    val gridMajor = if (dark) ScColors.TextMuted.copy(alpha = 0.16f) else ScDecorative.EqGridMajorLight
+    val gridZero = if (dark) ScColors.TextMuted.copy(alpha = 0.28f) else ScDecorative.EqGridZeroLight
+    val freqTick = if (dark) ScDecorative.EqFreqTickDark else ScDecorative.EqFreqTickLight
     for (dbv in -rangeDb..rangeDb) {
         val y = h / 2 - (dbv / rangeF) * (h / 2)
         val major = dbv % 3 == 0
         drawLine(
-            if (dbv == 0) Color(0xFF6A6A6A) else if (major) Color(0xFFBDBDBD) else Color(0xFFE4E4E4),
+            if (dbv == 0) gridZero else if (major) gridMajor else gridFine,
             Offset(0f, y), Offset(w, y),
             if (dbv == 0) 2f else 1f,
         )
 
     }
     // ---- 对数纵刻度细线（20/50/.../20k）----
-    for (f in logTicks(axisLo, axisHi)) drawLine(Color(0x1E000000), Offset(fx(f), 0f), Offset(fx(f), h), 1f)
+    for (f in logTicks(axisLo, axisHi)) drawLine(freqTick, Offset(fx(f), 0f), Offset(fx(f), h), 1f)
     // ---- 段竖线（真实频率位+段色；选中段加深——Q/增益/频率滑条操纵对象常显）----
     for (i in 0 until n) {
         val cx = fx(freqs[i])
@@ -766,7 +775,7 @@ private fun DrawScope.drawEqEditor(
     for (p in 0..159) {
         val f = (20.0 * Math.pow(10.0, 3.0 * p / 159.0)).toFloat()
         val cur = Offset(fx(f), responseY(f, gains, bandTypes))
-        prev?.let { drawLine(Color(0xFFB25E12), it, cur, 4f) }
+        prev?.let { drawLine(ScDecorative.EqCurve, it, cur, 4f) }
         prev = cur
     }
     // ---- 选中段单段响应填充（Pro-Q 式彩色峰形：填充+描边同色）----
@@ -796,7 +805,7 @@ private fun DrawScope.drawEqEditor(
         val cy = (h / 2 - (gains.getOrElse(draggingBand) { 0f } / rangeF) * (h / 2)).coerceIn(1f, h - 1f)
         drawCircle(
             Brush.radialGradient(
-                colors = listOf(Color(0x66888888), Color(0x00888888)),
+                colors = listOf(ScDecorative.EqDragGlowStart, ScDecorative.EqDragGlowEnd),
                 center = Offset(cx, cy), radius = 56f,
             ),
             radius = 56f, center = Offset(cx, cy),
@@ -865,7 +874,7 @@ private fun EqResponseChart(
         for (i in 0..4) {
             val y = padV + (h - padV * 2) * i / 4f
             drawLine(
-                color = if (i == 2) Color(0x33000000) else gridColor,
+                color = if (i == 2) ScDecorative.EqAutoGridDark else gridColor,
                 start = Offset(0f, y),
                 end = Offset(w, y),
                 strokeWidth = if (i == 2) 1.2f else 0.8f,
@@ -1362,7 +1371,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                 }
             }
             if (importError != null) {
-                androidx.compose.material3.AlertDialog(
+                ScAlertDialog(
                     onDismissRequest = { importError = null },
                     title = { Text(stringResource(R.string.eq_import_failed), fontSize = 14.sp) },
                     text = {
@@ -1378,7 +1387,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                 )
             }
             if (zipSummary != null) {
-                androidx.compose.material3.AlertDialog(
+                ScAlertDialog(
                     onDismissRequest = { zipSummary = null },
                     title = { Text(stringResource(R.string.eq_batch_result_title), fontSize = 14.sp) },
                     text = {
@@ -1394,7 +1403,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                 )
             }
             renameTarget?.let { oldName ->
-                androidx.compose.material3.AlertDialog(
+                ScAlertDialog(
                     onDismissRequest = {
                         renameTarget = null
                         renameErr = null
@@ -1442,7 +1451,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                 )
             }
             if (showAutoEqDialog) {
-                androidx.compose.material3.AlertDialog(
+                ScAlertDialog(
                     onDismissRequest = { showAutoEqDialog = false },
                     confirmButton = {
                         TextButton(onClick = {

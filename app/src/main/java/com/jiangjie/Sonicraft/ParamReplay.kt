@@ -176,8 +176,8 @@ object ParamReplay {
     /**
      * 输入增益 / 平衡 / 输出增益 / 立体声宽度。
      *
-     * 旁路语义与前台一致：**中性值旁路**（1× / 0 / 1×）。输出级烘焙了 +1 dB 基准，
-     * 旁路时基准仍生效，所以「值不动就不必开节点」。
+     * 旁路语义与前台一致：**中性值旁路**（1× / 0 / 1×）。输出级基准现为 0 dB
+     * （不烘焙固定提升），所以「值不动就不必开节点」仍成立。
      */
     fun applyGainBalanceWidth(engine: AudioEngine, prefs: SharedPreferences) {
         val inGain = prefs.getFloat("input_gain", 1f)

@@ -2791,7 +2791,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun setOutputGain(gain: Float) {
-        // 旋钮 0~2×，叠加输出级的 +1 dB 内建基准（见 AudioEngine.OUTPUT_MAKEUP_DB）
+        // 旋钮 0~2×；输出级基准现为 0 dB（见 AudioEngine.OUTPUT_MAKEUP_DB）
         val clamped = gain.coerceIn(0f, AudioEngine.OUTPUT_GAIN_MAX)
         _outputGain.value = clamped
         prefs.edit().putFloat(KEY_OUTPUT_GAIN, clamped).apply()

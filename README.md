@@ -23,11 +23,12 @@ Sonicraft 不是音乐播放器。它抓取本机正在播放的音频流（任�
 | **低频管家** | 三个可独立开关、也可叠加的低频方案：**低音保护**（次低频清理 + 峰值保护）、**低音增强**（经典低通增益 / 动态自适应双模式）、**虚拟低音**（把小型扬声器放不出的低频翻译成可放出的谐波；耳机输出时默认关闭，手动开启会给出风险提示） |
 | **立体声宽度 / 平衡 / 增益** | 全链路 float32 |
 | **输出设备自适应** | 换耳机/扬声器时自动恢复该设备最近一次的参数；也支持按设备固定配置 |
+| **外观与背景** | 深/浅各 6 套内置淡纹理（纸纹/布纹/布匹条纹/云纹/星点/斜纹）+ 自定义照片（手势平移/缩放裁剪）；背景暗化/模糊/玻璃通透度可调与全局毛玻璃卡片（Android 12+ 实时背景模糊，低版本自动降级） |
 | **诊断工具** | 端到端音频 dump、频响/失真取证、前台服务状态可视化 |
 
 ### 版本
 
-当前 **v0.7.0**（`versionCode 15`）。逐版变更与升级说明见 [`RELEASE_NOTES.md`](RELEASE_NOTES.md)。
+当前 **v0.7.1-preview**（`versionCode 16`，预览版）。逐版变更与升级说明见 [`RELEASE_NOTES.md`](RELEASE_NOTES.md)。
 
 ### 系统要求
 
@@ -79,7 +80,7 @@ docs/                设计文档、用户手册、架构决策记录
 
 ### 隐私
 
-- **无网络权限**：应用未声明 `INTERNET`，技术上无法上传任何数据
+- **仅更新时联网**：`INTERNET` 仅用于检查更新/下载更新包（公开 Gitee/GitHub 更新清单与 APK），不在线上传任何数据；`REQUEST_INSTALL_PACKAGES` 仅用于下载完成后调起系统安装器，安装由用户确认
 - 不含统计、广告、推送等第三方 SDK
 - 捕获的音频仅在本机内存与 DSP 中处理，不落盘、不外传（主动抓样除外，存于应用私有目录）
 - 详见 [隐私政策](PRIVACY_POLICY.md)
@@ -134,11 +135,12 @@ Sonicraft is not a music player. It captures the audio stream playing on the dev
 | **Bass Manager** | Three independent, stackable bass options: **Bass Protection** (subsonic cleanup + peak protection), **Bass Boost** (classic low-pass gain / dynamic adaptive dual mode), **Virtual Bass** (translates bass that small speakers cannot reproduce into harmonics they can; off by default for headphone output, manual enabling shows a risk warning) |
 | **Stereo width / balance / gain** | Full-chain float32 |
 | **Output device adaptation** | Restores the last-used settings for a device when switching headphones/speakers; also supports per-device fixed configuration |
+| **Appearance & background** | 6 subtle built-in textures per mode (paper / cloth / woven stripe / cloud / stars / diagonal) + custom photo with pinch-zoom/drag crop; adjustable dim/blur/glass clarity and global frosted-glass cards (live background blur on Android 12+, graceful fallback on older versions) |
 | **Diagnostics** | End-to-end audio dump, frequency response / distortion capture, foreground service status visualization |
 
 ### Version
 
-Current **v0.7.0** (`versionCode 15`). See [`RELEASE_NOTES.md`](RELEASE_NOTES.md) for per-release changes and upgrade notes.
+Current **v0.7.1-preview** (`versionCode 16`, preview build). See [`RELEASE_NOTES.md`](RELEASE_NOTES.md) for per-release changes and upgrade notes.
 
 ### Requirements
 

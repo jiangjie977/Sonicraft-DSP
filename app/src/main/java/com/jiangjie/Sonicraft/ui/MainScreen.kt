@@ -30,6 +30,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -56,7 +57,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.TextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -86,12 +86,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.draw.shadow
@@ -127,11 +127,14 @@ import com.jiangjie.Sonicraft.ui.components.ScEffectCard
 import com.jiangjie.Sonicraft.ui.components.ScEffectIconKind
 import com.jiangjie.Sonicraft.ui.components.ScInset
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
+import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 import com.jiangjie.Sonicraft.ui.theme.ScColors
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
+import com.jiangjie.Sonicraft.update.UpdateCenter
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
 import kotlinx.coroutines.delay
+import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 
 /**
  * 界面缩放层。
@@ -180,6 +183,11 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         viewModel.refreshDiagnostics()
         viewModel.refreshBatteryState()
     }
+    // 每日一次自动检查更新（仅在隐私同意后的 MainScreen 才触发；失败静默，不打扰）
+    LaunchedEffect(Unit) {
+        UpdateCenter.init(context)
+        UpdateCenter.autoCheckIfDue(context)
+    }
 
     // ---- 自动备份恢复提示 ----
     // 卸载重装 / pm clear 会清空内部 prefs（全部参数），但外部私有目录的 autobackup.json
@@ -194,7 +202,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         restoreLabel = viewModel.pendingAutoRestoreLabel()
     }
     restoreLabel?.let { label ->
-        AlertDialog(
+        ScAlertDialog(
             onDismissRequest = { restoreLabel = null },
             title = { Text(stringResource(R.string.home_restore_title)) },
             text = {
@@ -217,6 +225,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             },
         )
     }
+
+    UpdateCenterDialog()
 
     // 通知运行时权限（Android 13+，targetSdk 35 下必须请求）：未授予时所有通知
     //（含 FGS 常驻与夜间保活警示条）均不显示——警示通道的前提
@@ -480,17 +490,35 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val minSideDp = minOf(cfg.screenWidthDp, cfg.screenHeightDp).toFloat()
     val autoScale = (minSideDp / 440f).coerceIn(0.85f, 1.3f)
     val totalScale = (autoScale * uiScale * uiFineScale).coerceIn(0.68f, 1.69f)
-    // 底部毛玻璃：把整棵内容树录进一个 GraphicsLayer，Tab 栏绘制时对它做真实模糊
+    // 底部栏自适应（观感 + 功耗）：
+    // - 有滚动内容可能压到栏下（maxValue - value > 1px）：真 backdrop 毛玻璃
+    //   （把内容树录进 GraphicsLayer 做 24dp 模糊，防止文字/卡片透上来）；
+    // - 到最底 / 短页面无内容重合（或毛玻璃关）：不录制整树，改用全局静态玻璃采样。
+    val glassOn = CurrentAppearance.snapshot.glassEnabled
+    val pageScroll = rememberScrollState()
+    val contentUnderBar by remember(pageScroll) {
+        derivedStateOf {
+            pageScroll.maxValue > 1 && pageScroll.value < pageScroll.maxValue - 1
+        }
+    }
+    val useTrueBackdrop = glassOn && contentUnderBar
     val backdropLayer = rememberGraphicsLayer()
     var contentOriginInRoot by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .onGloballyPositioned { contentOriginInRoot = it.positionInRoot() }
-            .drawWithContent {
-                backdropLayer.record { this@drawWithContent.drawContent() }
-                drawLayer(backdropLayer)
-            },
+            .then(
+                if (useTrueBackdrop) {
+                    Modifier
+                        .onGloballyPositioned { contentOriginInRoot = it.positionInRoot() }
+                        .drawWithContent {
+                            backdropLayer.record { this@drawWithContent.drawContent() }
+                            drawLayer(backdropLayer)
+                        }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
     ScUiScaleLayer(totalScale = totalScale) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -503,7 +531,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     .width(contentWidth)
                     .align(Alignment.TopCenter)
                     .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())  // 内容超屏（EQ 区在底部），必须可滚动
+                    .verticalScroll(pageScroll)  // 内容超屏（EQ 区在底部），必须可滚动
                     .padding(16.dp)
                     .padding(bottom = 92.dp),  // Tab 浮层高度预留：滚动末项不被遮挡
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -629,7 +657,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             // 不做运行期热回退（会打断播放）；只在首次探测失败时弹一次，由用户确认
             val lbUnsupported by viewModel.loopbackUnsupported.collectAsStateWithLifecycle()
             lbUnsupported?.let { msg ->
-                AlertDialog(
+                ScAlertDialog(
                     onDismissRequest = { viewModel.dismissLoopbackUnsupported() },
                     title = { Text(stringResource(R.string.home_loopback_unavailable)) },
                     text = { Text(msg, style = MaterialTheme.typography.bodySmall) },
@@ -651,7 +679,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             val batteryIgnored by viewModel.batteryIgnored.collectAsStateWithLifecycle()
             var batteryDlgDismissed by rememberSaveable { mutableStateOf(false) }
             if (!batteryIgnored && !batteryDlgDismissed) {
-                AlertDialog(
+                ScAlertDialog(
                     onDismissRequest = { batteryDlgDismissed = true },
                     title = { Text(stringResource(R.string.home_battery_title)) },
                     text = {
@@ -735,12 +763,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             }   // Column（内容）
         }       // BoxWithConstraints（宽屏限宽）
     }   // 结束 ScUiScaleLayer（界面缩放）
-    }   // 结束 backdrop 内容录制容器
+    }
         ScTabBar(
             selected = page,
             onSelect = { page = it },
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
-            backdropLayer = backdropLayer,
+            backdropLayer = if (useTrueBackdrop) backdropLayer else null,
             backdropContentOrigin = contentOriginInRoot,
         )
         // 双后端提示：底部浮层（不占内容流，避免污染设备卡布局）
@@ -871,7 +899,7 @@ private fun P1LibrarySection(
                     label = stringResource(R.string.home_knob_output_gain),
                     value = outputGain,
                     min = 0f,
-                    // 0~2×：叠加输出级内建的 +1 dB 基准（AudioEngine.OUTPUT_MAKEUP_DB）
+                    // 0~2×：输出级基准现为 0 dB（AudioEngine.OUTPUT_MAKEUP_DB）
                     max = AudioEngine.OUTPUT_GAIN_MAX,
                     sizeDp = knobSize,
                     textScale = 0.6f,
@@ -928,7 +956,11 @@ private fun P1LibrarySection(
 
         // U4：效果预设按钮行退役——场景组合卡（P4 收藏屏）承载「内置+自定义快照+保存当前」
         // ---- 音效：参量均衡器 ----
-        Text(text = stringResource(R.string.home_section_effects), style = MaterialTheme.typography.titleSmall)
+        Text(
+            text = stringResource(R.string.home_section_effects),
+            style = MaterialTheme.typography.titleSmall,
+            color = ScColors.TextMain,
+        )
         // （U9l：U6 信号链条退役——效果启停状态各卡片开关已表达，单帧耗时首卡健康格已有）
         // ---- 卡片顺序：压限器 → 限幅器 → 混响 → 立体声宽度 → 低频管家 → 参量均衡 → 机架 ----
         // 两列网格后自然成三组语义：动态类（压/限）、空间类（混响/宽度）、频率类（低频/均衡）。
@@ -1079,7 +1111,7 @@ internal fun AppPickDialog(
         }.getOrDefault(emptyList())
     }
 
-    AlertDialog(
+    ScAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(

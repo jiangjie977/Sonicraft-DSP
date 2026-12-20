@@ -10,15 +10,15 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -79,9 +79,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
+import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScDecorative
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
+import com.jiangjie.Sonicraft.ui.theme.ScCardBorder
 import com.jiangjie.Sonicraft.ui.theme.ScHighlightBorder
 import com.jiangjie.Sonicraft.ui.theme.ScMotionEasing
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
@@ -120,24 +123,27 @@ fun ScCard(
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(ScRadius.Card)
+    // 毛玻璃开启时跳过 Modifier.shadow：RenderNode 的阴影底填充会透过半透明卡面
+    // （浅色主题表现为卡内一圈发灰+内容区方角亮块），改为只靠 1dp 高光描边定界。
+    val glass = CurrentAppearance.snapshot.glassEnabled
     Box(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (elevated) Modifier.shadow(ScElevation.L1, shape, clip = false)
+                if (elevated && !glass) Modifier.shadow(ScElevation.L1, shape, clip = false)
                 else Modifier,
             )
             .clip(shape)
-            .background(background)
+            .glassSurface(background, ScRadius.Card)
             // 描边始终保留，但**颜色分两种**：
-            //   有阴影时用 ScHighlightBorder（0xE6FFFFFF，近乎纯白的高光边）——
-            //     它模拟"受光的凸起面"，靠下面的阴影撑出立体感，本身就是白的，几乎看不见
+            //   有阴影时用 ScCardBorder（浅色+纯色背景冷灰细线；浅色照片/纹理与深色全用白高光边）——
+            //     纯色浅底下纯白高光会融进底色，只有该组合需要可见细灰线定界
             //   无阴影时改用 ScColors.Divider（0xFFE4E9EC 浅灰）——
             //     高光边失去阴影衬托后与白底完全融为一体，卡片边界会"消失"；
             //     换成可见的灰线才能看出这是一块独立的区域
             .border(
                 1.dp,
-                if (elevated) ScHighlightBorder else ScColors.Divider,
+                if (elevated) ScCardBorder else ScColors.Divider,
                 shape,
             ),
     ) {
@@ -186,9 +192,10 @@ fun ScSoftButton(
     danger: Boolean = false,
 ) {
     val shape = RoundedCornerShape(99.dp)
+    val glass = CurrentAppearance.snapshot.glassEnabled
     Box(
         modifier = modifier
-            .shadow(ScElevation.L1, shape, clip = false)
+            .then(if (glass) Modifier else Modifier.shadow(ScElevation.L1, shape, clip = false))
             .clip(shape)
             .background(ScCardBrush)
             .border(1.dp, ScHighlightBorder, shape)
@@ -247,7 +254,7 @@ fun ScPill(
     val p = com.jiangjie.Sonicraft.ui.theme.CurrentPalette.snapshot
     val (bg: Color, fg: Color, brush: Brush?) = when (variant) {
         ScPillVariant.Teal -> Triple(p.pillTealBg, ScColors.Primary, null)
-        ScPillVariant.Warn -> Triple(p.pillWarnBg, if (p.page.red < 0.3f) p.warn else Color(0xFFB07A18), null)
+        ScPillVariant.Warn -> Triple(p.pillWarnBg, if (p.page.red < 0.3f) p.warn else ScDecorative.PillWarnTextLight, null)
         ScPillVariant.Good -> Triple(p.pillGoodBg, ScColors.Ok, null)
         ScPillVariant.Neb -> Triple(Color.Transparent, Color.White, ScStarBrush)
         ScPillVariant.Neutral -> Triple(p.pillNeutralBg, ScColors.TextSub, null)
@@ -255,23 +262,21 @@ fun ScPill(
         ScPillVariant.Danger -> Triple(p.pillDangerBg, if (p.page.red < 0.3f) p.danger else ScPalette.RedDeep, null)
     }
     val shape = RoundedCornerShape(50)
+    val glass = CurrentAppearance.snapshot.glassEnabled
     Row(
         modifier = modifier
             .then(
                 when {
                     // 渐变底（Neb）或 elevated：L1 阴影 + 受光高光描边包裹（U9i）
                     brush != null || elevated -> Modifier
-                        .shadow(
-                            ScElevation.L1,
-                            shape,
-                        )
+                        .then(if (glass) Modifier else Modifier.shadow(ScElevation.L1, shape))
                         .clip(shape)
                         .background(brush ?: ScCardBrush)
                         .border(1.dp, ScHighlightBorder, shape)
                     else -> Modifier
                         .clip(shape)
                         .background(bg)
-                        .border(1.dp, Color(0x14FFFFFF), shape)
+                        .border(1.dp, ScDecorative.BorderWhite08, shape)
                 },
             )
             .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -368,6 +373,7 @@ fun ScEffectCard(
     val dark = ScColors.Page.red < 0.3f
     val activeBorder = if (dark) ScColors.Primary.copy(alpha = 0.5f) else ScColors.Primary
     val pressed = remember { mutableStateOf(false) }
+    val glass = CurrentAppearance.snapshot.glassEnabled
     val scale by animateFloatAsState(
         targetValue = if (pressed.value) 0.98f else 1f,
         animationSpec = tween(durationMillis = 250, easing = ScMotionEasing),
@@ -397,12 +403,15 @@ fun ScEffectCard(
             .heightIn(min = 70.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .alpha(if (comingSoon) 0.55f else 1f)
-            .shadow(if (enabled) ScElevation.L2 else ScElevation.L1, shape, clip = false)
+            .then(
+                if (glass) Modifier
+                else Modifier.shadow(if (enabled) ScElevation.L2 else ScElevation.L1, shape, clip = false),
+            )
             .clip(shape)
-            .background(ScCardBrush)
+            .glassSurface(ScCardBrush, ScRadius.Card)
             .border(
                 if (enabled) 1.5.dp else 1.dp,
-                if (enabled) activeBorder else ScHighlightBorder,
+                if (enabled) activeBorder else ScCardBorder,
                 shape,
             )
             .then(clickable)
@@ -758,8 +767,14 @@ fun ScTabIcon(
 }
 
 /**
- * U5 底部 Tab 导航浮层（设计稿 .tabs：HL-3 白面 L3 阴影 圆角 24 高 64，下边距 12；
- * 激活=青绿粗体，未激活=次级灰）。三页：音效库 / 收藏 / 我的（U8k 搜索 Tab 退役，脉冲库迁卷积详情页）。
+ * U5 底部 Tab 导航浮层（HL-3 面 L3 阴影 圆角 24 高 64，下边距 12；
+ * 激活=主色粗体，未激活=次级灰）。三页：音效库 / 收藏 / 我的。
+ *
+ * 双路径（由 MainScreen 按滚动状态选择，深/浅主题一致）：
+ * - 有内容可能压到栏下 + API31+ + 毛玻璃开：先用 backdropLayer 真实模糊「滚动到栏后的内容」，
+ *   再叠全局玻璃收尾（主题遮罩/奶白层/通透度/噪点/高光/边缘），内容经过时只留雾化色块不糊字；
+ * - 无内容重合 / API<31：不录内容树，回退 `glassSurface` 全局静态背景采样（更省电、与卡片一致）。
+ * 毛玻璃关闭：不模糊，直接画不透明卡面 brush。
  */
 @Composable
 fun ScTabBar(
@@ -778,17 +793,23 @@ fun ScTabBar(
     val shape = RoundedCornerShape(ScRadius.Float)
     val density = LocalDensity.current
     var barOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    val appearance = CurrentAppearance.snapshot
+    val dark = ScColors.Page.red < 0.3f
+    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val blurEnabled = appearance.glassEnabled && backdropLayer != null && canBlur
 
-    // 真毛玻璃：内容层在 MainScreen 录进 backdropLayer，这里用 BlurEffect 真模糊「身后内容」
-    //（Compose 无 backdrop-filter，用 GraphicsLayer 重录 + RenderEffect 是标准做法）。
-    // 天花板：API 31 才支持 BlurEffect，低版本回退半透明；每帧重录整层有额外开销，
-    // 若将来 Tab 栏重绘成为瓶颈可改为只录 Tab 栏高度的切片。
-    val blurEnabled = backdropLayer != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    // 栏内内容必须始终充分糊开（不跟「照片模糊 0%」归零），否则经过的卡片文字会透上来
     val blurLayer = rememberGraphicsLayer()
     val blurRadiusPx = with(density) { 24.dp.toPx() }
-    if (blurEnabled) {
-        blurLayer.renderEffect = BlurEffect(blurRadiusPx, blurRadiusPx, TileMode.Clamp)
+    // 注意：renderEffect 不能只在组合期设置一次——record() 会用新录内容重建层属性，
+    // 必须在每帧 record 之后重新挂上再 drawLayer，否则文字只是被半透明盖住、没有真模糊。
+    val barBlurEffect = if (blurEnabled) {
+        BlurEffect(blurRadiusPx, blurRadiusPx, TileMode.Clamp)
+    } else {
+        null
     }
+    val noise = remember { makeGlassNoise() }
+    val scrimAlpha = if (appearance.glassEnabled) appearance.scrimAlpha(dark, canBlur) else 0f
 
     Box(
         modifier = modifier
@@ -800,29 +821,41 @@ fun ScTabBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .onGloballyPositioned { barOriginInRoot = it.positionInRoot() }
                 .scTabBarShadow(ScRadius.Float)
                 .clip(shape)
                 .then(
                     if (blurEnabled) {
-                        Modifier.drawBehind {
-                            val dx = backdropContentOrigin.x - barOriginInRoot.x
-                            val dy = backdropContentOrigin.y - barOriginInRoot.y
-                            // 把内容层平移到胶囊本地坐标系重新录制，再经 RenderEffect 模糊
-                            blurLayer.record(size = IntSize(size.width.toInt(), size.height.toInt())) {
-                                translate(left = dx, top = dy) {
-                                    drawLayer(backdropLayer)
+                        val layer = backdropLayer!!
+                        Modifier
+                            .onGloballyPositioned { barOriginInRoot = it.positionInRoot() }
+                            .drawBehind {
+                                val dx = backdropContentOrigin.x - barOriginInRoot.x
+                                val dy = backdropContentOrigin.y - barOriginInRoot.y
+                                // 把内容层平移到胶囊本地坐标重新录制，再经 RenderEffect 模糊
+                                blurLayer.record(size = IntSize(size.width.toInt(), size.height.toInt())) {
+                                    translate(left = dx, top = dy) {
+                                        drawLayer(layer)
+                                    }
                                 }
+                                blurLayer.renderEffect = barBlurEffect
+                                drawLayer(blurLayer)
+                                // 再叠全局玻璃收尾：深/浅主题一致、跟随通透度与毛玻璃开关
+                                drawGlassVeil(appearance, dark, scrimAlpha)
+                                drawGlassFinish(
+                                    fallback = ScCardBrush,
+                                    appearance = appearance,
+                                    dark = dark,
+                                    radiusPx = ScRadius.Float.toPx(),
+                                    noise = noise,
+                                    enabled = true,
+                                )
                             }
-                            drawLayer(blurLayer)
-                            // 半透明卡面色调：保住玻璃通透感 + 文字可读
-                            drawRect(ScColors.CardTop.copy(alpha = 0.58f))
-                        }
                     } else {
-                        Modifier.background(ScColors.CardTop.copy(alpha = 0.72f))
+                        // API<31 / 无内容层 / 毛玻璃关闭：全局静态采样材质（关闭时即不透明卡面）
+                        Modifier.glassSurface(ScCardBrush, ScRadius.Float)
                     },
                 )
-                .border(1.dp, ScHighlightBorder, shape),
+                .border(1.dp, ScCardBorder, shape),
         ) {
             Row(modifier = Modifier.fillMaxSize()) {
                 tabs.forEachIndexed { index, (title, icon, _) ->

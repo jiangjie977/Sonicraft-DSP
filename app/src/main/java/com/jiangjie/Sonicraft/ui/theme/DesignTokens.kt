@@ -65,6 +65,20 @@ val ScPrimaryBrush: Brush get() = Brush.linearGradient(listOf(ScColors.PrimaryLi
 val ScHighlightBorder: Color get() = if (CurrentPalette.snapshot.page.red < 0.3f)
     Color(0x10FFFFFF) else Color(0xE6FFFFFF)
 
+/**
+ * 内容卡外描边：
+ * - 浅色 + 纯色背景：白高光边在浅底/玻璃白卡上会消失 → 冷灰细线（TextSub 42%）定界；
+ * - 浅色 + 内置纹理/自定义照片：卡片采样自带明暗/色彩差，沿用原白高光边，不额外压线；
+ * - 深色三种背景：沿用原白受光边，不动。
+ */
+val ScCardBorder: Color get() {
+    if (CurrentPalette.snapshot.page.red < 0.3f) return ScHighlightBorder
+    return when (CurrentAppearance.snapshot.bgMode) {
+        BgMode.NONE -> ScColors.TextSub.copy(alpha = 0.42f)
+        else -> ScHighlightBorder
+    }
+}
+
 object ScRadius {
     val Card = 20.dp // HL-1 内容卡
     val Float = 18.dp // HL-3 浮层
@@ -113,4 +127,98 @@ object ScPalette {
 object ScStatus {
     val Error = Color(0xFFB00020)
     val ErrorStrong = Color(0xFFB3261E)
+}
+
+/** 组件级固定装饰色（本轮从 UI 文件全量收口；值保持不变，集中管理便于后续主题化） */
+object ScDecorative {
+    // 胶囊 / 通用边框
+    val PillWarnTextLight = Color(0xFFB07A18)
+    val BorderWhite08 = Color(0x14FFFFFF)
+    // 旋钮
+    val KnobHot = Color(0xFFE5453A)
+    val KnobSphereDarkStart = Color(0xFF8A9BA9)
+    val KnobSphereDarkMid = Color(0xFF6E7F8D)
+    val KnobSphereDarkLow = Color(0xFF55656F)
+    val KnobSphereDarkEnd = Color(0xFF3E4C58)
+    val KnobSphereLightStart = Color(0xFFFBFCFF)
+    val KnobSphereLightMid = Color(0xFFEEF1F6)
+    val KnobSphereLightLow = Color(0xFFDCE2EA)
+    val KnobSphereLightEnd = Color(0xFFCDD4DE)
+    val KnobRim = Color(0x1F5A6B7F)
+    val KnobLedGlowTeal = Color(0xB32AA0A0)
+    val KnobLedCoreHigh = Color(0xFF55CDCD)
+    val KnobLedCoreEdge = Color(0xFF249494)
+    val KnobLedDotOff = Color(0xFFD4D9E0)
+    val KnobLedDarkEdge = Color(0xFF1A1A1A)
+    // 均衡器面板
+    val EqLockRedBg = Color(0x1AB00020)
+    val EqBandGreen = Color(0xFF4CAF50)
+    val EqBandYellow = Color(0xFFFDD835)
+    val EqBandOrange = Color(0xFFFF7043)
+    val EqBandPink = Color(0xFFEC407A)
+    val EqBandCyan = Color(0xFF26C6DA)
+    val EqBandLime = Color(0xFF9CCC65)
+    val EqSpecInFill = Color(0x2E8A8A8A)
+    val EqSpecOutFill = Color(0x3D4A4A4A)
+    val EqLegendIn = Color(0x5F9E9E9E)
+    val EqLegendOut = Color(0x5F4A4A4A)
+    val EqGridFineLight = Color(0xFFE4E4E4)
+    val EqGridMajorLight = Color(0xFFBDBDBD)
+    val EqGridZeroLight = Color(0xFF6A6A6A)
+    val EqFreqTickDark = Color(0x14FFFFFF)
+    val EqFreqTickLight = Color(0x1E000000)
+    val EqCurve = Color(0xFFB25E12)
+    val EqDragGlowStart = Color(0x66888888)
+    val EqDragGlowEnd = Color(0x00888888)
+    val EqAutoGridDark = Color(0x33000000)
+    // 电平表 / 压缩器
+    val MeterGrPurple = Color(0xFF8E44AD)
+    val MeterOffSeg = Color(0xFF3A4753)
+    val MeterPeakLine = Color(0xFFE8EFF5)
+    val MeterIdleDim = Color(0xFF6B7C8A)
+    val GrGreenDark = Color(0xFF2E8B4F)
+    val GrAmberDark = Color(0xFFC08A20)
+    val GrDeepRed = Color(0xFFB02A1F)
+    val GrWarnLineGreen = Color(0x8A3BA55C)
+    val GrWarnLineRed = Color(0x8AD9483B)
+    val SliderDisabledTrackLight = Color(0xFFE2E7ED)
+    val SliderBorderLight = Color(0xFFCCD3DC)
+    val SliderThumbOffLight = Color(0xFFF7F9FB)
+    val ScrubBorderLight = Color(0xFFAAB6C4)
+    // 压限器 VFD / 分频条
+    val VfdScreenBg = Color(0xFF1A2830)
+    val VfdOffText = Color(0xFF3A5C52)
+    val VfdOffSeg = Color(0xFF2A3A42)
+    val VfdOffDigit = Color(0xFF2A423B)
+    val KnobWindowBg = Color(0xFF46545F)
+    val SplitLowBgLight = Color(0xFFF7EFE1)
+    val SplitMidBgLight = Color(0xFFDDEAF6)
+    val SplitHighBgLight = Color(0xFFEDE2F6)
+    val SplitLowBgDark = Color(0xFF3A3024)
+    val SplitMidBgDark = Color(0xFF23343E)
+    val SplitHighBgDark = Color(0xFF2E2740)
+    val SplitLowFgDark = Color(0xFFD8B36A)
+    val SplitMidFgDark = Color(0xFF8CC0E4)
+    val SplitHighFgDark = Color(0xFFC0A2E3)
+    val SplitGuideDark = Color(0xFF9AAABA)
+    val SplitHandleShadow = Color(0x2E2C3644)
+    val SplitHandleDark = Color(0xFFE8EEF5)
+    val SplitHandleLight = Color(0xFFFDFEFF)
+    // 混响 / 空间环绕 / 脚本编辑器
+    val Channel4 = Color(0xFFEF6C00)
+    val CodeBg = Color(0xFF1E1E1E)
+    val CodeBorder = Color(0xFF3A3A3A)
+    val CodeText = Color(0xFFD4D4D4)
+    val CodeComment = Color(0xFF6A9955)
+    val CodeKeyword = Color(0xFF569CD6)
+    val CodeNumber = Color(0xFFB5CEA8)
+    val CodeBuiltin = Color(0xFFDCDCAA)
+    val CodeGlobal = Color(0xFF9CDCFE)
+    val CodeGutter = Color(0xFF6E7681)
+    val CodeOverlayBg = Color(0xCC1F1F1F)
+    val ScriptErrorText = Color(0xFFFF6B6B)
+    val ScriptErrorBg = Color(0x33E5484D)
+    val ScriptOk = Color(0xFF2E9E6B)
+    val SphereRing = Color(0xFFC9D6D8)
+    val SphereAxis = Color(0xFFDCE5E7)
 }

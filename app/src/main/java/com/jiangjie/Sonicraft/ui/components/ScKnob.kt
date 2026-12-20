@@ -5,6 +5,7 @@
 
 package com.jiangjie.Sonicraft.ui.components
 
+import com.jiangjie.Sonicraft.ui.theme.ScDecorative
 import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.theme.ScColors
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
@@ -13,23 +14,25 @@ import com.jiangjie.Sonicraft.ui.theme.ScHighlightBorder
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,22 +55,28 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
 /**
  * U5：拟物旋钮公共组件（自 EqPanel.kt MiniKnob 抽出，定稿视觉原样保留）。
  * 凹面槽弧 + 白凸盘 + 青绿值弧 + LED 灯珠（BlurMaskFilter 高斯光晕，禁 radialGradient 马赫带）
- * + 盘面大数值；竖向拖动调值，label 点按可外接「点按输入」对话框。
+ * + 盘面大数值。
+ * 交互（对齐实体旋钮手感）：垂直拖动 / 绕圆心角度拖动双模（起手方向判定）、
+ * 本地拖动覆盖值（拖动期间不依赖父级回写、跟手）、dp 灵敏度 + 单次增量钳制、
+ * bipolar 过零吸附、档位切换触觉、外部值变化 180ms 过渡；label 点按可外接输入对话框。
  * `bipolar`：中点基准弧（U8d，平衡类旋钮）——值弧以 norm=0.5 为锚：右调从 12 点向右延伸，
  * 左调从 12 点向左延伸，居中无弧；false = 常规单向弧（从 min 端起画）。
  * `onDoubleTap`：双击盘面回调（可外接重置，如声道平衡回中，U8c；null = 不响应双击）。
  * `textScale`：盘面大数值字号缩放（U8e，默认 1 = 原视觉 discR×0.62；主页大旋钮中文长文本
  * 显得过大时传 ~0.7，不影响 EQ/P2 等其他调用点）。
  * `format`：盘面数值显示格式（null = 内置 log/signed 默认格式，如低切档位传自定义）。
- * `steps`：离散档位模式（U8s，>0 生效）——value=档位索引 0..steps-1，手势按步进跳档
- * （残留量累计，跨一档才回调，避免连续值被调用方量化回写形成对抗导致转不动）；
+ * `steps`：离散档位模式（U8s，>0 生效）——value=档位索引 0..steps-1；手势累计归一化
+ * 位置后四舍五入到最近档位（整程 = sizeDp×2 dp，档位等距），切档带 CLOCK_TICK 触觉；
  * 绘制：槽弧/值弧/中心单 LED 退役，改 steps 个档位 LED 点环（当前档点亮青绿光晕，其余暗点）。
  */
 @Composable
@@ -134,22 +143,63 @@ fun ScKnob(
     }
     // Canvas 里的尺寸都是像素，compact 模式的弧宽/间隙要按 dp 写、经 density 换算
     val knobDensity = androidx.compose.ui.platform.LocalDensity.current
+    val hapticView = LocalView.current
+    val currentValue by rememberUpdatedState(value)
+    val doubleTapCallback by rememberUpdatedState(onDoubleTap)
+    // pointerInput 闭包不随重组重建：所有外部回调/数据都要经 rememberUpdatedState
+    val changeValue by rememberUpdatedState(onValueChange)
+    val resetTarget by rememberUpdatedState(resetValue)
+
+    // 本地拖动覆盖值（双值模型）：
+    // 拖动期间显示和下一次增量都基于本地 dragValue，不等外部 StateFlow 重组回写，
+    // 避免高频 pointer 事件读到上一帧旧值导致发粘/丢增量；结束后等外部 value 追平再撤掉。
+    var dragValue by remember { mutableStateOf<Float?>(null) }
+    var dragging by remember { mutableStateOf(false) }
+    var tapPressed by remember { mutableStateOf(false) }
+    val pressed = dragging || tapPressed
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.95f else 1f,
+        animationSpec = tween(90),
+        label = "knobPressScale",
+    )
+    LaunchedEffect(value) {
+        val dv = dragValue
+        if (!dragging && dv != null &&
+            kotlin.math.abs(dv - value) <= kotlin.math.max(1e-4f, (max - min) * 0.0005f)
+        ) {
+            dragValue = null
+        }
+    }
+    LaunchedEffect(dragging) {
+        if (!dragging) {
+            // 兜底：若父级没有采纳回调值，120ms 后放弃本地覆盖回到 value
+            kotlinx.coroutines.delay(120)
+            if (!dragging) dragValue = null
+        }
+    }
+    val displayRaw = dragValue ?: value
+    // 外部值变化（切预设/设备快照/无障碍 setProgress）平滑过渡；拖动与档位模式即时跟手
+    val shownValue by animateFloatAsState(
+        targetValue = displayRaw,
+        animationSpec = if (dragging || steps > 0) snap() else tween(180, easing = FastOutSlowInEasing),
+        label = "knobValueAnim",
+    )
     val norm = if (log) {
-        ((kotlin.math.ln(value.coerceIn(min, max).toDouble()) -
+        ((kotlin.math.ln(shownValue.coerceIn(min, max).toDouble()) -
             kotlin.math.ln(min.toDouble())) /
             (kotlin.math.ln(max.toDouble()) - kotlin.math.ln(min.toDouble()))).coerceIn(0.0, 1.0)
     } else {
-        ((value - min) / (max - min)).coerceIn(0f, 1f).toDouble()
+        ((shownValue - min) / (max - min)).coerceIn(0f, 1f).toDouble()
     }
     // 过载标尺：overloadAmt = 超出阈值的程度（0 刚触线 → 1 顶到 max），
     // 只驱动「盘面光晕强度 + LED 红度」；值弧不参与（恒为品牌青绿）。
     val overloadAmt = if (overloadFrom < max) {
-        ((value - overloadFrom) / (max - overloadFrom)).coerceIn(0f, 1f).toFloat()
+        ((shownValue - overloadFrom) / (max - overloadFrom)).coerceIn(0f, 1f).toFloat()
     } else {
         0f
     }
     // 过载红：越靠右越浓（0.55 → 1.0 alpha），并在 0→1 之间从青绿过渡到红
-    val hotColor = Color(0xFFE5453A)
+    val hotColor = ScDecorative.KnobHot
     // 视觉映射加速：线性映射时 1.1（刚过线）只有 0.1，肉眼几乎看不出；
     // 取平方根后 0.1→0.32、0.3→0.55，刚过载就能得到明确提示。
     val overloadVis = kotlin.math.sqrt(overloadAmt)
@@ -175,18 +225,10 @@ fun ScKnob(
     } else {
         ScColors.KnobTeal
     }
-    val currentValue by rememberUpdatedState(value)
-    val doubleTapCallback by rememberUpdatedState(onDoubleTap)
-    // pointerInput(Unit) 只创建一次，闭包会捕获首帧的值——所有外部回调/数据都要过
-    // rememberUpdatedState，否则拖动到一半参数更新了，回调里读到的还是旧值。
-    val changeValue by rememberUpdatedState(onValueChange)
-    val resetTarget by rememberUpdatedState(resetValue)
     // 长按输入：与拖动、双击均不冲突——长按有独立的 500ms 阈值，
     // 不参与双击判定；拖动超出 touch slop 会先消费事件，长按自然失效。
     var showInput by remember { mutableStateOf(false) }
     var inputText by remember { mutableStateOf("") }
-    // U8s：档位手势残留累计器——跨满一档跨度才回调，量化回写不再吃掉 delta
-    val stepAcc = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0f) }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -207,49 +249,165 @@ fun ScKnob(
         Canvas(
             modifier = Modifier
                 .size(sizeDp.dp)
-                .pointerInput(min, max, log, steps) {
-                    detectVerticalDragGestures(
-                        onVerticalDrag = { change, dragAmount ->
-                            change.consume()
-                            if (steps > 0) {
-                                stepAcc.value += (-dragAmount / 220f) * (steps - 1)
-                                val whole = kotlin.math.floor(stepAcc.value)
-                                if (whole != 0f) {
-                                    stepAcc.value -= whole
-                                    val next = (currentValue.toInt() + whole.toInt()).coerceIn(0, steps - 1)
-                                    onValueChange(next.toFloat())
-                                }
-                            } else {
-                                val span = if (log) {
-                                    kotlin.math.ln(max.toDouble()) - kotlin.math.ln(min.toDouble())
-                                } else {
-                                    (max - min).toDouble()
-                                }
-                                // 灵敏度：220px 走完全范围，对 72dp 旋钮来说
-                                // 拖过整个旋钮（约 180px）只走到 82%，微调手感发滞；compact 提到 160px
-                                val sens = if (compact) 160.0 else 220.0
-                                val delta = (-dragAmount / sens) * span
-                                onValueChange(
-                                    if (log) {
-                                        kotlin.math.exp(
-                                            kotlin.math.ln(
-                                                currentValue.coerceIn(min, max).toDouble(),
-                                            ) + delta,
-                                        ).toFloat()
-                                    } else {
-                                        (currentValue + delta).toFloat()
-                                    },
-                                )
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                // 手势：兼容「垂直拖动」与「绕圆心角度拖动」（起手方向判定）——
+                // 垂直：dp 灵敏度（sizeDp×2 拖完全量程，跨密度一致）+ 单步钳制；
+                // 角度：atan2(cross,dot) 差分 + ±30°/event 钳制，270° 满量程（对应弧长）；
+                // 全程 consume 事件，抢占详情页 verticalScroll 父容器。
+                .pointerInput(min, max, log, steps, sizeDp) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val minDim = kotlin.math.min(size.width, size.height).toFloat()
+                    // 灵敏度按 dp 计：整只旋钮高度（sizeDp）拖 2 倍距离走完全范围
+                    val fullRangePx = (sizeDp * 2f).dp.toPx()
+                    val lnMin = if (log && min > 0f) kotlin.math.ln(min.toDouble()) else 0.0
+                    val lnSpan = if (log && min > 0f && max > min) {
+                        kotlin.math.ln(max.toDouble()) - lnMin
+                    } else {
+                        1.0
+                    }
+                    fun toNorm(v: Float): Float = if (log) {
+                        ((kotlin.math.ln(v.coerceIn(min, max).toDouble()) - lnMin) / lnSpan)
+                            .toFloat().coerceIn(0f, 1f)
+                    } else {
+                        ((v - min) / (max - min)).coerceIn(0f, 1f)
+                    }
+                    fun fromNorm(n: Float): Float = if (log) {
+                        kotlin.math.exp(lnMin + n.coerceIn(0f, 1f) * lnSpan).toFloat()
+                    } else {
+                        min + n.coerceIn(0f, 1f) * (max - min)
+                    }
+                    var mode = 0                   // 0 未定 / 1 垂直 / 2 绕圆心角度
+                    var accDx = 0f
+                    var accDy = 0f
+                    val decidePx = 4.dp.toPx()
+                    var prevPos = Offset.Zero
+                    var normAcc = 0f
+                    var lastEmitted = Float.NaN
+                    var lastStep = -1
+                    var snapLatched = false
+                    fun tick() {
+                        hapticView.performHapticFeedback(
+                            android.view.HapticFeedbackConstants.CLOCK_TICK,
+                        )
+                    }
+                    fun emitNorm(newNorm: Float) {
+                        if (steps > 0) {
+                            val spanSteps = (steps - 1).coerceAtLeast(1)
+                            val idx = (newNorm.coerceIn(0f, 1f) * spanSteps)
+                                .roundToInt().coerceIn(0, steps - 1)
+                            if (idx != lastStep) {
+                                lastStep = idx
+                                dragValue = idx.toFloat()
+                                changeValue(idx.toFloat())
+                                tick()
                             }
+                        } else {
+                            var v = fromNorm(newNorm)
+                            if (bipolar && min < 0f && max > 0f) {
+                                val snapTol = (max - min) * 0.012f
+                                if (kotlin.math.abs(v) <= snapTol) {
+                                    v = 0f
+                                    if (!snapLatched) {
+                                        snapLatched = true
+                                        tick()
+                                    }
+                                } else if (kotlin.math.abs(v) > snapTol * 2f) {
+                                    snapLatched = false
+                                }
+                            }
+                            if (lastEmitted.isNaN() ||
+                                kotlin.math.abs(v - lastEmitted) >
+                                kotlin.math.max(1e-6f, (max - min) * 0.0002f)
+                            ) {
+                                lastEmitted = v
+                                dragValue = v
+                                changeValue(v)
+                            }
+                        }
+                    }
+                    detectDragGestures(
+                        onDragStart = { start ->
+                            dragging = true
+                            prevPos = start
+                            accDx = 0f
+                            accDy = 0f
+                            val spanSteps = (steps - 1).coerceAtLeast(1)
+                            normAcc = if (steps > 0) {
+                                (currentValue / spanSteps).coerceIn(0f, 1f)
+                            } else {
+                                toNorm(currentValue)
+                            }
+                            lastEmitted = Float.NaN
+                            lastStep = if (steps > 0) {
+                                currentValue.roundToInt().coerceIn(0, steps - 1)
+                            } else {
+                                -1
+                            }
+                            snapLatched = false
+                            val r = kotlin.math.hypot(
+                                (start.x - cx).toDouble(), (start.y - cy).toDouble(),
+                            )
+                            // 起点贴近圆心时角度不稳定 → 直接走垂直模式
+                            mode = if (r < minDim * 0.15) 1 else 0
                         },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            val pos = change.position
+                            if (mode == 0) {
+                                // 用累计位移判方向：onDragStart 给的是越过 touch slop 后的位置，
+                                // 不能用 pos-start 判（首帧恒为 0 会永远判成垂直）。
+                                accDx += dragAmount.x
+                                accDy += dragAmount.y
+                                if (kotlin.math.abs(accDx) + kotlin.math.abs(accDy) >= decidePx) {
+                                    mode = if (kotlin.math.abs(accDy) >= kotlin.math.abs(accDx)) 1 else 2
+                                }
+                            }
+                            val deltaNorm = if (mode == 1) {
+                                // 对齐角度模式 ±30°/270° ≈ ±11%：单次事件增量钳制，防跳变
+                                (-dragAmount.y / fullRangePx).coerceIn(-0.12f, 0.12f)
+                            } else {
+                                val ax = (prevPos.x - cx).toDouble()
+                                val ay = (prevPos.y - cy).toDouble()
+                                val bx = (pos.x - cx).toDouble()
+                                val by = (pos.y - cy).toDouble()
+                                val rNow = kotlin.math.hypot(bx, by)
+                                if (rNow < minDim * 0.12) {
+                                    0f
+                                } else {
+                                    val cross = ax * by - ay * bx
+                                    val dot = ax * bx + ay * by
+                                    val deg = Math.toDegrees(kotlin.math.atan2(cross, dot))
+                                        .coerceIn(-30.0, 30.0)
+                                    (deg / 270.0).toFloat()
+                                }
+                            }
+                            normAcc = (normAcc + deltaNorm).coerceIn(0f, 1f)
+                            prevPos = pos
+                            emitNorm(normAcc)
+                        },
+                        onDragEnd = { dragging = false },
+                        onDragCancel = { dragging = false },
                     )
                 }
                 .pointerInput(Unit) {
                     // 独立 pointerInput 与拖动共存：tap 无位移不触发 drag。
+                    //   单击/按压 → 提供按压缩放反馈
                     //   双击 → 归位（优先外部 onDoubleTap，其次 resetValue）
                     //   长按 → 弹数字输入框（精调，避免为「输入一个精确值」去反复微拖）
                     // 两者与单击都不冲突，故没有「单击要等双击超时」的 300ms 延迟问题。
                     detectTapGestures(
+                        onPress = {
+                            tapPressed = true
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                tapPressed = false
+                            }
+                        },
                         onDoubleTap = {
                             if (doubleTapCallback != null) {
                                 doubleTapCallback?.invoke()
@@ -411,15 +569,15 @@ fun ScKnob(
             // 高光明显亮于窗底（形成球面），边缘略暗于窗底（形成下沉边界）。
             // 边缘不能提太多：一旦接近窗底，盘面与窗就糊成一块、失去轮廓。
             val sphereStops = if (darkFace) arrayOf(
-                0f to Color(0xFF8A9BA9),    // 高光（原 7A8B99，+16）
-                0.38f to Color(0xFF6E7F8D), // 中间调（原 5F707E，+15）
-                0.74f to Color(0xFF55656F), // 暗部（原 4A5A67，+11）
-                1f to Color(0xFF3E4C58),    // 边缘（原 3A4854，+4，仍暗于窗底）
+                0f to ScDecorative.KnobSphereDarkStart,    // 高光（原 7A8B99，+16）
+                0.38f to ScDecorative.KnobSphereDarkMid, // 中间调（原 5F707E，+15）
+                0.74f to ScDecorative.KnobSphereDarkLow, // 暗部（原 4A5A67，+11）
+                1f to ScDecorative.KnobSphereDarkEnd,    // 边缘（原 3A4854，+4，仍暗于窗底）
             ) else arrayOf(
-                0f to Color(0xFFFBFCFF),   // 高光：略亮于背景，不刺眼
-                0.38f to Color(0xFFEEF1F6), // 中间调
-                0.74f to Color(0xFFDCE2EA), // 暗部
-                1f to Color(0xFFCDD4DE),    // 边缘：明显下沉，形成实体边界
+                0f to ScDecorative.KnobSphereLightStart,   // 高光：略亮于背景，不刺眼
+                0.38f to ScDecorative.KnobSphereLightMid, // 中间调
+                0.74f to ScDecorative.KnobSphereLightLow, // 暗部
+                1f to ScDecorative.KnobSphereLightEnd,    // 边缘：明显下沉，形成实体边界
             )
             drawCircle(
                 brush = Brush.radialGradient(
@@ -435,7 +593,7 @@ fun ScKnob(
 
             // 淡描边：不论坐在什么底色上，旋钮边界都能立住
             drawCircle(
-                color = Color(0x1F5A6B7F),
+                color = ScDecorative.KnobRim,
                 radius = discR,
                 center = Offset(cx, cy),
                 style = Stroke(width = 1.2f),
@@ -446,7 +604,7 @@ fun ScKnob(
             if (steps > 0) {
                 // U8s 档位 LED 点环：steps 个点均布 270° 弧（槽轨道半径上），当前档点亮
                 val dotR = size.width * 0.05f
-                val litIdx = currentValue.toInt().coerceIn(0, steps - 1)
+                val litIdx = shownValue.roundToInt().coerceIn(0, steps - 1)
                 for (i in 0 until steps) {
                     val a = Math.toRadians(-225.0 + 270.0 * i / (steps - 1))
                     val px = cx + (trackR * kotlin.math.cos(a)).toFloat()
@@ -454,7 +612,7 @@ fun ScKnob(
                     if (i == litIdx) {
                         drawIntoCanvas { cv ->
                             val gp = android.graphics.Paint().apply {
-                                setColor(0xB32AA0A0.toInt())
+                                setColor(ScDecorative.KnobLedGlowTeal.toArgb())
                                 maskFilter = android.graphics.BlurMaskFilter(dotR * 2f, android.graphics.BlurMaskFilter.Blur.NORMAL)
                                 isAntiAlias = true
                             }
@@ -462,7 +620,7 @@ fun ScKnob(
                         }
                         drawCircle(
                             Brush.radialGradient(
-                                0f to Color(0xFF55CDCD), 0.7f to ScColors.KnobTeal, 1f to Color(0xFF249494),
+                                0f to ScDecorative.KnobLedCoreHigh, 0.7f to ScColors.KnobTeal, 1f to ScDecorative.KnobLedCoreEdge,
                             ),
                             radius = dotR,
                             center = Offset(px, py),
@@ -472,7 +630,7 @@ fun ScKnob(
                             center = Offset(px - dotR * 0.3f, py - dotR * 0.3f),
                         )
                     } else {
-                        drawCircle(Color(0xFFD4D9E0), radius = dotR * 0.72f, center = Offset(px, py))
+                        drawCircle(ScDecorative.KnobLedDotOff, radius = dotR * 0.72f, center = Offset(px, py))
                     }
                 }
             } else {
@@ -496,7 +654,7 @@ fun ScKnob(
                     Brush.radialGradient(
                         0f to androidx.compose.ui.graphics.lerp(Color.White, ledColor, 0.72f),
                         0.7f to ledColor,
-                        1f to androidx.compose.ui.graphics.lerp(ledColor, Color(0xFF1A1A1A), 0.15f),
+                        1f to androidx.compose.ui.graphics.lerp(ledColor, ScDecorative.KnobLedDarkEdge, 0.15f),
                     ),
                     radius = ledR,
                     center = Offset(ledCx, ledCy),
@@ -515,10 +673,10 @@ fun ScKnob(
                     textSize = (discR) * 0.62f * textScale
                     isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER
                 }
-                val shown = format?.invoke(value) ?: if (log) {
-                    if (value >= 1000f) "%.1fk".format(value / 1000f) else "%.0f".format(value)
+                val shown = format?.invoke(shownValue) ?: if (log) {
+                    if (shownValue >= 1000f) "%.1fk".format(shownValue / 1000f) else "%.0f".format(shownValue)
                 } else {
-                    if (signed) "%+.1f".format(value) else "%.1f".format(value)
+                    if (signed) "%+.1f".format(shownValue) else "%.1f".format(shownValue)
                 }
                 cv.nativeCanvas.drawText(shown, cx, cy + (discR) * 0.24f, pt)
             }
@@ -537,7 +695,7 @@ fun ScKnob(
         // 长按输入框：Dialog 独立浮层，不参与 Column 布局。
         // 输入越界自动钳到 [min, max]，非法文本直接忽略（不改变原值）。
         if (showInput) {
-            AlertDialog(
+            ScAlertDialog(
                 onDismissRequest = { showInput = false },
                 title = { Text(label, fontSize = 15.sp) },
                 text = {

@@ -65,9 +65,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -174,6 +172,7 @@ import com.jiangjie.Sonicraft.ui.theme.resolvePalette
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 
 // 设备健康 / 诊断 / 设置（从 ScScreens.kt 拆出，纯移动，无逻辑变更）。
 
@@ -801,7 +800,7 @@ internal fun ScSectionTitle(text: String) {
 
 /** 行间分割线：1dp 极淡，条条通到卡片内边距（不做左侧缩进，与 早期定制版 一致） */
 @Composable
-private fun ScSettingDivider() {
+internal fun ScSettingDivider() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -970,38 +969,48 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                     }
                 }
             }
-        }
-    }
 
-    // ============ 界面缩放============
-    // 早期定制版 是三级：autoScale(按 440dp 基准自动算) × uiScale(粗调) × uiFineScale(微调)。
-    // 这里把三者的乘积直接显示出来，用户改滑块就能看到「总 X%」跟着动。
-    val uiScale by viewModel.uiScale.collectAsStateWithLifecycle()
-    val uiFineScale by viewModel.uiFineScale.collectAsStateWithLifecycle()
+            // 背景设置：内置纹理 / 自定义照片 / 暗化 / 模糊 / 毛玻璃（紧接配色方案下方）
+            ScAppearanceSection()
 
-    // **拖动只改本地值，松手才提交**：
-    // 应用缩放 = 覆盖 LocalDensity = 整棵树重新测量与布局，是一次全局操作。
-    // 若在 onValueChange 里直接提交，拖动时每帧都触发全量重排，
-    // 输入事件被挤压 → 滑块跟不上手指，用户感受到的就是「卡、不连续」。
-    // 改成 pending：拖动期间仅更新本块内的数字（重组范围极小），
-    // 松手（onValueChangeFinished）才真正写入 StateFlow 应用一次。
-    var pendingScale by remember { mutableStateOf<Float?>(null) }
-    var pendingFine by remember { mutableStateOf<Float?>(null) }
-    val shownScale = pendingScale ?: uiScale
-    val shownFine = pendingFine ?: uiFineScale
+            // ============ 界面缩放（原独立卡融入外观卡）============
+            // 早期定制版 是三级：autoScale(按 440dp 基准自动算) × uiScale(粗调) × uiFineScale(微调)。
+            // 这里把三者的乘积直接显示出来，用户改滑块就能看到「总 X%」跟着动。
+            val uiScale by viewModel.uiScale.collectAsStateWithLifecycle()
+            val uiFineScale by viewModel.uiFineScale.collectAsStateWithLifecycle()
 
-    // 与 MainScreen 同口径：**按短边**算自动缩放（横屏时短边=高，不会顶到 1.3 上限）
-    val cfg = LocalConfiguration.current
-    val minSideDp = minOf(cfg.screenWidthDp, cfg.screenHeightDp).toFloat()
-    val autoScale = (minSideDp / 440f).coerceIn(0.85f, 1.3f)
-    // 预览值：拖动时就按新倍率算，用户能看到「松手后会变成多少」
-    val shownTotal = (autoScale * shownScale * shownFine).coerceIn(0.68f, 1.69f)
-    val totalHint = stringResource(R.string.dev_ui_total, (shownTotal * 100).roundToInt()) +
-        if (pendingScale != null || pendingFine != null) stringResource(R.string.dev_ui_release_to_apply) else ""
+            // **拖动只改本地值，松手才提交**：
+            // 应用缩放 = 覆盖 LocalDensity = 整棵树重新测量与布局，是一次全局操作。
+            // 若在 onValueChange 里直接提交，拖动时每帧都触发全量重排，
+            // 输入事件被挤压 → 滑块跟不上手指，用户感受到的就是「卡、不连续」。
+            // 改成 pending：拖动期间仅更新本块内的数字（重组范围极小），
+            // 松手（onValueChangeFinished）才真正写入 StateFlow 应用一次。
+            var pendingScale by remember { mutableStateOf<Float?>(null) }
+            var pendingFine by remember { mutableStateOf<Float?>(null) }
+            val shownScale = pendingScale ?: uiScale
+            val shownFine = pendingFine ?: uiFineScale
 
-    ScSectionTitle(stringResource(R.string.dev_ui_scale_section))
-    ScCard {
-        Column {
+            // 与 MainScreen 同口径：**按短边**算自动缩放（横屏时短边=高，不会顶到 1.3 上限）
+            val cfg = LocalConfiguration.current
+            val minSideDp = minOf(cfg.screenWidthDp, cfg.screenHeightDp).toFloat()
+            val autoScale = (minSideDp / 440f).coerceIn(0.85f, 1.3f)
+            // 预览值：拖动时就按新倍率算，用户能看到「松手后会变成多少」
+            val shownTotal = (autoScale * shownScale * shownFine).coerceIn(0.68f, 1.69f)
+            val totalHint = stringResource(R.string.dev_ui_total, (shownTotal * 100).roundToInt()) +
+                if (pendingScale != null || pendingFine != null) stringResource(R.string.dev_ui_release_to_apply) else ""
+
+            Spacer(modifier = Modifier.height(6.dp))
+            ScSettingDivider()
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 11.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.dev_ui_scale_section),
+                    fontSize = 14.sp,
+                    color = ScColors.TextMain,
+                )
+            }
             ScSettingBlock(
                 title = stringResource(R.string.dev_ui_scale_rate),
                 subtitle = stringResource(R.string.dev_ui_scale_sub, (autoScale * 100).roundToInt(), totalHint),
@@ -1295,7 +1304,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
             )
 
             backupMsg?.let { msg ->
-                AlertDialog(
+                ScAlertDialog(
                     onDismissRequest = { backupMsg = null },
                     title = { Text(if (needRestart) stringResource(R.string.dev_imported_title) else stringResource(R.string.dev_backup_title)) },
                     text = { Text(msg) },
@@ -1316,6 +1325,8 @@ fun ScSettingsSection(viewModel: MainViewModel) {
         }
     }
 
+
+    ScUpdateSection()
 
     pickerMode?.let { mode ->
         AppPickDialog(
