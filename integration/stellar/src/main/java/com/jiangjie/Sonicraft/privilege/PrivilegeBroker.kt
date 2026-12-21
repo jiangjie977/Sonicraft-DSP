@@ -49,6 +49,7 @@ class PrivilegeBroker @Inject constructor(
     @ApplicationContext private val context: Context,
     private val stellar: StellarPrivilegedClient,
     private val shizuku: ShizukuPrivilegedClient,
+    private val root: RootPrivilegedClient,
 ) : PrivilegedClient {
 
     private val noop = NoopPrivilegedClient()
@@ -102,10 +103,13 @@ class PrivilegeBroker @Inject constructor(
             stellarGranted = stellar.state.value.permissionGranted,
             shizukuAlive = shizuku.isAlive(),
             shizukuGranted = shizuku.state.value.permissionGranted,
+            rootAlive = root.isAlive(),
+            rootGranted = root.state.value.permissionGranted,
         )
         val now: PrivilegedClient = when (kind) {
             BackendKind.STELLAR -> stellar
             BackendKind.SHIZUKU -> shizuku
+            BackendKind.ROOT -> root
             BackendKind.NONE -> noop
         }
         val old = _active.value
@@ -126,6 +130,7 @@ class PrivilegeBroker @Inject constructor(
     override fun refresh() {
         runCatching { stellar.refresh() }
         runCatching { shizuku.refresh() }
+        runCatching { root.refresh() }
         reevaluate("refresh")
     }
 

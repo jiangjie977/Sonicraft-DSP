@@ -44,6 +44,10 @@
     <string name="home_restore_msg">No custom configuration was found. An automatic backup for %1$s was detected.\nRestore it? (The app will restart afterwards)</string>
     <string name="home_restore_confirm">Restore &amp; restart</string>
     <string name="home_restore_decline">Not now</string>
+    <string name="auth_guide_title">Authorization required</string>
+    <string name="auth_guide_msg">Grant privileged access on first use to capture and process playing audio. Detected 「%1$s」 is not authorized — authorize now?</string>
+    <string name="auth_guide_go">Authorize</string>
+    <string name="auth_guide_later">Later</string>
     <string name="home_sub_compressor">Multiband + single-band compression (mutually exclusive)</string>
     <string name="home_sub_width">M/S matrix · 0 mono / 1 unchanged / 2 widened</string>
     <string name="home_sub_limiter">Final anti-clipping safety net · output ceiling clamp</string>
@@ -58,7 +62,7 @@
     <string name="home_page_mine_sub">Settings · Privacy · Diagnostics</string>
     <string name="home_reauth">Re-authorize</string>
     <string name="home_loopback_unavailable">Loopback mode unavailable</string>
-    <string name="home_switch_to_mp">Switch to Stellar+MP</string>
+    <string name="home_switch_to_mp">Switch to MediaProjection</string>
     <string name="home_not_now">Not now</string>
     <string name="home_battery_title">Battery optimization not exempted</string>
     <string name="home_battery_msg">Without exemption, vendor power saving may freeze or kill this app at night.\nWe recommend exempting it with one tap, allowing background activity in 「Battery → Background power management」,\nand locking this app in the recent-task list.</string>
@@ -97,7 +101,7 @@
     <string name="home_output">Output: %1$s</string>
     <string name="home_pill_loopback">System loopback</string>
     <string name="home_pill_capture">Capture grant</string>
-    <string name="home_backend_authorized">Shell authorized</string>
+    <string name="home_backend_authorized">Privilege ready</string>
     <string name="home_backend_pending">%1$s pending auth</string>
     <string name="home_backend_not_ready">Privileged framework not ready</string>
     <string name="home_no_backend">No backend</string>

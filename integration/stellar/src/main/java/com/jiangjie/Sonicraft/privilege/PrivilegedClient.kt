@@ -35,7 +35,7 @@ import javax.inject.Singleton
  * 选择策略：Stellar 优先（现有链路已验证），Shizuku（含 Shevery fork）兜底；
  * 两者都不可用时 [NONE]，由 UI 弹窗引导处理。
  */
-enum class BackendKind { STELLAR, SHIZUKU, NONE }
+enum class BackendKind { STELLAR, SHIZUKU, ROOT, NONE }
 
 /** 特权框架状态快照 */
 data class PrivilegeState(

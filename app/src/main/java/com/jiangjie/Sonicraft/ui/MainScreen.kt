@@ -229,6 +229,51 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         )
     }
 
+    // 首次授权引导：首次使用 + 特权未就绪时引导授权（检测顺序由 Broker 保证先 root 后 shell）
+    val privState by viewModel.privilegeState.collectAsStateWithLifecycle()
+    var showAuthGuide by remember { mutableStateOf(false) }
+    var authGuideChecked by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (authGuideChecked) return@LaunchedEffect
+        authGuideChecked = true
+        val p = context.getSharedPreferences("sonicraft_settings", Context.MODE_PRIVATE)
+        if (!p.getBoolean("onboarding_auth_done", false) && !privState.permissionGranted) {
+            showAuthGuide = true
+        }
+    }
+    if (showAuthGuide) {
+        val backendLabel = when (privState.backend) {
+            com.jiangjie.Sonicraft.privilege.BackendKind.ROOT -> "Root"
+            com.jiangjie.Sonicraft.privilege.BackendKind.STELLAR -> "Stellar"
+            com.jiangjie.Sonicraft.privilege.BackendKind.SHIZUKU -> "Shizuku"
+            else -> stringResource(R.string.home_no_backend)
+        }
+        ScAlertDialog(
+            onDismissRequest = {
+                showAuthGuide = false
+                context.getSharedPreferences("sonicraft_settings", Context.MODE_PRIVATE)
+                    .edit().putBoolean("onboarding_auth_done", true).apply()
+            },
+            title = { Text(stringResource(R.string.auth_guide_title)) },
+            text = { Text(stringResource(R.string.auth_guide_msg, backendLabel)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showAuthGuide = false
+                    context.getSharedPreferences("sonicraft_settings", Context.MODE_PRIVATE)
+                        .edit().putBoolean("onboarding_auth_done", true).apply()
+                    viewModel.requestPermission()
+                }) { Text(stringResource(R.string.auth_guide_go)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showAuthGuide = false
+                    context.getSharedPreferences("sonicraft_settings", Context.MODE_PRIVATE)
+                        .edit().putBoolean("onboarding_auth_done", true).apply()
+                }) { Text(stringResource(R.string.auth_guide_later)) }
+            },
+        )
+    }
+
     UpdateCenterDialog()
 
     // 通知运行时权限（Android 13+，targetSdk 35 下必须请求）：未授予时所有通知

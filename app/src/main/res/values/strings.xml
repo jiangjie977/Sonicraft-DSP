@@ -44,6 +44,10 @@
     <string name="home_restore_msg">当前没有任何自定义配置，检测到 %1$s 的自动备份。\n是否恢复到该备份？（恢复后需要重启应用）</string>
     <string name="home_restore_confirm">恢复并重启</string>
     <string name="home_restore_decline">不用</string>
+    <string name="auth_guide_title">需要授权才能使用</string>
+    <string name="auth_guide_msg">首次使用需先授予特权权限，用于抓取本机正在播放的音频并实时处理。检测到「%1$s」未授权，是否现在去授权？</string>
+    <string name="auth_guide_go">去授权</string>
+    <string name="auth_guide_later">稍后</string>
     <string name="home_sub_compressor">多段压限 + 单段压缩器（互斥联动）</string>
     <string name="home_sub_width">M/S 矩阵 · 0 单声道 / 1 原样 / 2 加倍</string>
     <string name="home_sub_limiter">末级防削波安全网 · 输出上限钳位</string>
@@ -58,7 +62,7 @@
     <string name="home_page_mine_sub">设置 · 隐私 · 诊断</string>
     <string name="home_reauth">重新授权</string>
     <string name="home_loopback_unavailable">Loopback 模式不可用</string>
-    <string name="home_switch_to_mp">切换到 Stellar+MP</string>
+    <string name="home_switch_to_mp">切换到 MediaProjection</string>
     <string name="home_not_now">暂不切换</string>
     <string name="home_battery_title">电池优化未豁免</string>
     <string name="home_battery_msg">未豁免时厂商省电策略可能在夜间冻结/终止本应用。\n建议一键豁免，并在系统「电池 → 后台耗电管理」中允许本应用后台运行、\n在最近任务中锁定后台卡片。</string>
@@ -97,7 +101,7 @@
     <string name="home_output">输出：%1$s</string>
     <string name="home_pill_loopback">系统回环</string>
     <string name="home_pill_capture">录制授权</string>
-    <string name="home_backend_authorized">Shell已授权</string>
+    <string name="home_backend_authorized">提权就绪</string>
     <string name="home_backend_pending">%1$s 待授权</string>
     <string name="home_backend_not_ready">特权框架未就绪</string>
     <string name="home_no_backend">无后端</string>

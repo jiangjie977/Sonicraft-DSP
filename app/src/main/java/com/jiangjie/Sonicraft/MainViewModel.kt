@@ -3672,6 +3672,7 @@ class MainViewModel @Inject constructor(
             state.managerPackage?.contains("shevery", ignoreCase = true) == true -> "Shevery"
             state.managerPackage?.contains("moe.shizuku", ignoreCase = true) == true -> "Shizuku"
             state.backend == BackendKind.STELLAR -> "Stellar"
+            state.backend == BackendKind.ROOT -> "Root"
             else -> "无后端"
         }
         when {
@@ -4002,6 +4003,11 @@ class MainViewModel @Inject constructor(
 
     /** 向 Stellar 请求本 App 的 stellar 权限（用户在 Stellar 侧确认一次） */
     fun requestStellarPermission() {
+        privileged.requestPermission()
+    }
+
+    /** 向当前特权后端请求授权（Stellar 确认页 / Shizuku 弹窗 / ROOT 的 su 弹窗）。 */
+    fun requestPermission() {
         privileged.requestPermission()
     }
 

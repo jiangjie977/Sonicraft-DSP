@@ -413,8 +413,8 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                     )
                 }
                 // 路由行已移到左侧信息区（48kHz 下方），此处不再重复
-                // 特权胶囊：已授权统一显示「Shell已授权」（三种后端同协议、同一 shell 身份，
-                // 都是 Manager 的应用授权开关，不再按后端名区分）；待授权/无后端仍显示后端名或提示
+                // 特权胶囊：已授权统一显示「提权已就绪」（后端身份不同：Stellar/Shizuku=shell、
+                // ROOT=root(0)，用「提权」这一共性词覆盖，不按后端名区分）；待授权/无后端仍显示后端名或提示
                 //   已授权 → 绿，不可点
                 //   待授权 → 黄，点击拉起对应客户端（Stellar Manager / Shevery）
                 //   无后端 → 红呼吸，点击浏览器打开下载页（中性引导）
@@ -428,6 +428,12 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                     privState.managerPackage?.contains("moe.shizuku", ignoreCase = true) == true ->
                         "Shizuku"
                     backend == BackendKind.STELLAR -> "Stellar"
+                    backend == BackendKind.ROOT -> when {
+                        privState.managerPackage?.contains("kernelsu", ignoreCase = true) == true -> "KernelSU"
+                        privState.managerPackage?.contains("magisk", ignoreCase = true) == true -> "Magisk"
+                        privState.managerPackage?.contains("apatch", ignoreCase = true) == true -> "APatch"
+                        else -> "Root"
+                    }
                     else -> stringResource(R.string.home_no_backend)
                 }
                 ScPill(
@@ -443,6 +449,8 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                     },
                     // U9i：按上方 Running pill 样式包裹（L1 阴影 + 受光高光描边）
                     elevated = true,
+                    // 与「系统回环」pill 一致：加状态圆点
+                    showDot = true,
                     modifier = Modifier
                         // 仅「无后端」呼吸：持续可见但不刺眼；待授权用静态黄色即可
                         .alpha(if (backendInstalled) 1f else breatheAlpha)
@@ -474,6 +482,19 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                                             context.startActivity(
                                                 Intent(Intent.ACTION_VIEW, Uri.parse(SHIZUKU_DOWNLOAD_URL))
                                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                            )
+                                        }
+                                    }
+                                }
+                                BackendKind.ROOT -> {
+                                    // 待授权：触发一次 su（弹 root 授权窗）+ 打开 root 管理器辅助授权。
+                                    viewModel.requestPermission()
+                                    privState.managerPackage?.let { pkg ->
+                                        runCatching {
+                                            context.startActivity(
+                                                context.packageManager
+                                                    .getLaunchIntentForPackage(pkg)
+                                                    ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                                             )
                                         }
                                     }
@@ -1084,7 +1105,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 ) {
-                    for ((label, mode) in listOf("Loopback" to "loopback", "Stellar + MP" to "stellar_mp")) {
+                    for ((label, mode) in listOf("Loopback" to "loopback", "MediaProjection" to "stellar_mp")) {
                         val active = audioMode == mode
                         Text(
                             text = label,

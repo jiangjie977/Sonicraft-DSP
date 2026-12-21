@@ -9,11 +9,11 @@ package com.jiangjie.Sonicraft.privilege
 /**
  * 决定当前该用哪个特权后端。
  *
- * 优先级（踩过的坑都在这几条里）：
- * 1. **已授权优先于「先到先得」**——只看 `isAlive` 会让「Stellar 活着但没授权」
- *    一直占位，绑定报 `code=-3`，而旁边已授权的 Shevery 永远用不上；
- * 2. 两者都未授权时仍优先 Stellar（等用户回 Stellar Manager 授权，行为可预期）；
- * 3. 都不可用 → `NONE`，由 UI 弹「特权框架未就绪」。
+ * 优先级（先 root 后 shell，2026-12-21 用户指定）：
+ * 1. **已授权优先于「先到先得」**——只看 `isAlive` 会让「活着但未授权」的占位；
+ * 2. **ROOT 最优先**——已 root 设备用 su 最直接（不依赖第三方框架常驻）；
+ * 3. 其次 shell 端（Stellar > Shizuku，Stellar 链路已验证、坑都踩过）；
+ * 4. 都不可用 → `NONE`，由 UI 弹「特权框架未就绪」。
  */
 object BackendChoice {
 
@@ -22,9 +22,13 @@ object BackendChoice {
         stellarGranted: Boolean,
         shizukuAlive: Boolean,
         shizukuGranted: Boolean,
+        rootAlive: Boolean,
+        rootGranted: Boolean,
     ): BackendKind = when {
+        rootAlive && rootGranted -> BackendKind.ROOT
         stellarAlive && stellarGranted -> BackendKind.STELLAR
         shizukuAlive && shizukuGranted -> BackendKind.SHIZUKU
+        rootAlive -> BackendKind.ROOT
         stellarAlive -> BackendKind.STELLAR
         shizukuAlive -> BackendKind.SHIZUKU
         else -> BackendKind.NONE
