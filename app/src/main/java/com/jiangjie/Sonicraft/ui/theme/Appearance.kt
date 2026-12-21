@@ -41,7 +41,8 @@ enum class BgTexture(val key: String, val labelZh: String, val labelEn: String) 
  * 外观设置快照。
  *
  * @param dim 暗化强度 0..1（背景层叠 ScColors.Page 遮罩；越高纹理/照片越退到主题底色后面）
- * @param blur 模糊强度 0..1（仅毛玻璃开启且 API 31+ 对背景层做 BlurEffect；上限 24dp）
+ * @param blur 背景模糊强度 0..1（毛玻璃开启且 API 31+ 时对背景照片做实时 BlurEffect；半径 = blur × 24dp）
+ * @param frost 卡片雾化半径 0..1（毛玻璃开启时卡片自身磨砂的模糊半径 = frost × 32dp，独立于背景模糊）
  * @param glassEnabled 毛玻璃总开关：开 = 卡片半透明 + 背景层模糊；关 = 卡片恢复不透明 + 背景不模糊
  * @param glassClarity 玻璃通透度偏移 -1..1：0=自动（随背景亮度适配）；
  *   正值更透（降卡面底/减奶白层/提高光），负值更实（加奶白层/卡面底）
@@ -55,6 +56,7 @@ data class AppearanceState(
     val photoLuma: Float? = null,
     val dim: Float = 0.30f,
     val blur: Float = 0.35f,
+    val frost: Float = 0.6f,
     val glassEnabled: Boolean = true,
     val glassClarity: Float = 0f,
 ) {
@@ -159,6 +161,7 @@ object AppearanceManager {
     const val KEY_BG_LUMA = "appearance_bg_luma"
     const val KEY_BG_DIM = "appearance_bg_dim"
     const val KEY_BG_BLUR = "appearance_bg_blur"
+    const val KEY_FROST = "appearance_frost"
     const val KEY_GLASS = "appearance_glass_enabled"
     const val KEY_GLASS_CLARITY = "appearance_glass_clarity"
 
@@ -171,7 +174,7 @@ object AppearanceManager {
     }
 
     private val WATCH_KEYS = setOf(
-        KEY_BG_MODE, KEY_BG_TEXTURE, KEY_BG_PHOTO, KEY_BG_LUMA, KEY_BG_DIM, KEY_BG_BLUR,
+        KEY_BG_MODE, KEY_BG_TEXTURE, KEY_BG_PHOTO, KEY_BG_LUMA, KEY_BG_DIM, KEY_BG_BLUR, KEY_FROST,
         KEY_GLASS, KEY_GLASS_CLARITY,
     )
 
@@ -210,6 +213,7 @@ object AppearanceManager {
             },
             dim = sp.getFloat(KEY_BG_DIM, 0.30f).coerceIn(0f, 1f),
             blur = sp.getFloat(KEY_BG_BLUR, 0.35f).coerceIn(0f, 1f),
+            frost = sp.getFloat(KEY_FROST, 0.6f).coerceIn(0f, 1f),
             glassEnabled = sp.getBoolean(KEY_GLASS, true),
             glassClarity = sp.getFloat(KEY_GLASS_CLARITY, 0f).coerceIn(-1f, 1f),
         )
@@ -220,6 +224,7 @@ object AppearanceManager {
             it.copy(
                 dim = it.dim.coerceIn(0f, 1f),
                 blur = it.blur.coerceIn(0f, 1f),
+                frost = it.frost.coerceIn(0f, 1f),
                 glassClarity = it.glassClarity.coerceIn(-1f, 1f),
             )
         }
@@ -232,6 +237,7 @@ object AppearanceManager {
             else remove(KEY_BG_LUMA)
             putFloat(KEY_BG_DIM, next.dim)
             putFloat(KEY_BG_BLUR, next.blur)
+            putFloat(KEY_FROST, next.frost)
             putBoolean(KEY_GLASS, next.glassEnabled)
             putFloat(KEY_GLASS_CLARITY, next.glassClarity)
             apply()
@@ -264,6 +270,8 @@ object AppearanceManager {
     fun setDim(v: Float) = apply { it.copy(dim = v) }
 
     fun setBlur(v: Float) = apply { it.copy(blur = v) }
+
+    fun setFrost(v: Float) = apply { it.copy(frost = v) }
 
     fun setGlassEnabled(enabled: Boolean) = apply { it.copy(glassEnabled = enabled) }
 

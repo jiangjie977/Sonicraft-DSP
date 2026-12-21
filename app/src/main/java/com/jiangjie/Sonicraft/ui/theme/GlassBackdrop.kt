@@ -22,14 +22,14 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * 玻璃卡片采样的背景快照。
+ * 弹窗采样的背景快照。
  *
- * 与听汐思路一致：背景一次性降采样 + box blur 成静态位图，卡片按自身在窗口中的位置
- * 从这张图裁一小块，避免每张卡做实时模糊。这里**保留**原有的 `ScAppBackground`
- * BlurEffect 真毛玻璃（API 31+），快照只用于卡片材质，不取代背景层。
+ * 与听汐思路一致：背景一次性降采样 + box blur 成静态位图，**弹窗**按自身在窗口中的
+ * 位置从这张图裁一小块，避免每次弹窗做实时模糊。卡片不消费快照（直接半透明透出
+ * `ScAppBackground` 已模糊的背景层）；Tab 栏走内容层真 backdrop，也不消费快照。
  *
- * 天花板：快照是静态的，卡片透出的是背景纹理/照片，不折射滚动中的其它 UI；
- * 若将来要真·动态折射，需要改为每卡 GraphicsLayer.record + BlurEffect（高开销，不建议）。
+ * 天花板：快照是静态的，弹窗透出的是背景纹理/照片，不折射身后页面内容；
+ * 若将来要真·动态折射，需要 GraphicsLayer.record + BlurEffect（高开销，不建议）。
  */
 data class GlassBackdrop(
     val image: ImageBitmap,
@@ -89,7 +89,7 @@ object GlassBackdropStore {
             BgMode.PHOTO -> {
                 val path = appearance.photoPath
                 val src = if (path != null) {
-                    runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+                    runCatching { decodeSampledPhoto(path, w, h) }.getOrNull()
                 } else {
                     null
                 }
@@ -106,13 +106,13 @@ object GlassBackdropStore {
             }
         }
 
-        // 模糊强度 0~1 → 与背景层 BlurEffect 同口径（blur×24dp 屏幕像素），
-        // 再按快照宽度比例换算：radiusSnapshot = blur × 24dp × density × (w / viewW)。
-        // 卡片材质另设最低雾化 12dp：模糊强度=0（背景保持清晰）时，卡片也不会把
-        // 清晰花瓣/文字等照片细节直接漏进卡面——否则落花区的卡像残留、平滑绿底区看不出，
-        // 各卡观感不一致（2026-12-19 实机反馈）。
+        // 快照雾化半径只由卡片雾化参数 frost 决定（frost × 32dp，独立于背景模糊 blur），
+        // 按快照宽度比例换算：radiusSnapshot = effectiveDp × density × (w / viewW)。
+        // 最低雾化 12dp 兜底：frost=0 时弹窗也不会把清晰花瓣/文字等照片细节
+        // 直接漏进玻璃面——否则落花区像残留、平滑绿底区看不出，观感不一致
+        //（2026-12-19 实机反馈）。
         val density = context.resources.displayMetrics.density
-        val effectiveDp = maxOf(appearance.blur.coerceIn(0f, 1f) * 24f, MIN_CARD_FROST_DP)
+        val effectiveDp = maxOf(appearance.frost.coerceIn(0f, 1f) * 32f, MIN_CARD_FROST_DP)
         val radius = (effectiveDp * density * (w.toFloat() / viewW.toFloat())).roundToInt()
         if (radius >= 1 && appearance.glassEnabled) {
             val pixels = IntArray(w * h)
@@ -122,6 +122,27 @@ object GlassBackdropStore {
         }
         GlassBackdrop(bmp.asImageBitmap(), viewW, viewH)
     }.getOrNull()
+
+    /**
+     * 按快照目标尺寸降采样解码照片（inSampleSize 取 2 的幂，解码结果两边都 ≥ 目标，
+     * 保证后续 center-crop 不放大）。快照只有 540px 宽，原尺寸解码几千像素的照片
+     * 纯属浪费——拖动 frost 滑杆时每次重建都要全尺寸解码一遍（jank + 内存 churn）。
+     */
+    private fun decodeSampledPhoto(path: String, reqW: Int, reqH: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= reqW &&
+            bounds.outHeight / (sample * 2) >= reqH
+        ) {
+            sample *= 2
+        }
+        return BitmapFactory.decodeFile(
+            path,
+            BitmapFactory.Options().apply { inSampleSize = sample },
+        )
+    }
 
     /**
      * 三遍可分离 box blur（水平 + 垂直），近似高斯；纯 Java，无 API 依赖。

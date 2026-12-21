@@ -298,7 +298,7 @@ fun ScAppearanceSection() {
                 }
             }
 
-            // ---- 暗化强度 / 模糊强度 ----
+            // ---- 暗化强度 / 模糊强度（背景） ----
             SliderRow(
                 label = stringResource(R.string.appearance_dim),
                 value = appearance.dim,

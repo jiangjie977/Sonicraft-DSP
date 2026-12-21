@@ -9,7 +9,7 @@
  *    缺失/畸形直接判失败，不带病进入下载。
  *  - 更新源失败自动回退：当前源失败（网络/HTTP/解析）才试其余源；已拿到
  *    “有新版本 / 已最新”的有效结果则不再请求别的源。
- *  - 所有网络调用在 Dispatchers.IO；单次连接/读取超时 10s。
+ *  - 所有网络调用在 Dispatchers.IO；单次连接/读取超时 8s（主源失败再回退另一源）。
  */
 package com.jiangjie.Sonicraft.update
 
@@ -26,8 +26,8 @@ import java.net.URL
 
 object UpdateChecker {
     private const val TAG = "UpdateChecker"
-    private const val CONNECT_TIMEOUT_MS = 10_000
-    private const val READ_TIMEOUT_MS = 10_000
+    private const val CONNECT_TIMEOUT_MS = 8_000
+    private const val READ_TIMEOUT_MS = 8_000
     private const val MAX_MANIFEST_CHARS = 256 * 1024
     private val SHA256_RE = Regex("^[0-9a-f]{64}$")
 

@@ -663,6 +663,7 @@
     <string name="appearance_texture_diagonal">Diagonal</string>
     <string name="appearance_dim">Dim strength</string>
     <string name="appearance_blur">Blur strength</string>
+    <string name="appearance_frost">Frost radius</string>
     <string name="appearance_glass">Glass effect</string>
     <string name="appearance_glass_clarity">Glass clarity</string>
     <string name="appearance_glass_clarity_auto">Auto</string>

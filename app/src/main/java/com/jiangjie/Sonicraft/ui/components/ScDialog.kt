@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 import com.jiangjie.Sonicraft.ui.theme.GlassBackdropHolder
 import com.jiangjie.Sonicraft.ui.theme.LocalGlassBackdrop
@@ -88,6 +89,12 @@ fun ScAlertDialog(
             // 仅压低弹窗遮罩，让弹窗玻璃与周围背景通透衔接（模糊不靠系统窗口模糊）
             val window = windowProvider?.window ?: return@SideEffect
             runCatching { window.setDimAmount(if (dark) 0.28f else 0.16f) }
+            // 快照采样坐标对齐：主窗口 enableEdgeToEdge，快照根视图含状态栏/导航栏；
+            // Dialog 窗口默认 decorFitsSystemWindows=true，其 Compose root 从状态栏下方
+            // 开始 → positionInRoot 与快照坐标空间错位（采样整体偏上、纵向比例偏差）。
+            // 关掉 decor 适配后两个窗口 root 同为全屏，坐标直接可比。
+            // 弹窗内容自身有 24/40dp padding + 居中，不会顶进系统栏。
+            runCatching { WindowCompat.setDecorFitsSystemWindows(window, false) }
         }
 
         Box(

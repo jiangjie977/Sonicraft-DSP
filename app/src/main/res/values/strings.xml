@@ -663,6 +663,7 @@
     <string name="appearance_texture_diagonal">斜纹</string>
     <string name="appearance_dim">暗化强度</string>
     <string name="appearance_blur">模糊强度</string>
+    <string name="appearance_frost">雾化半径</string>
     <string name="appearance_glass">毛玻璃效果</string>
     <string name="appearance_glass_clarity">玻璃通透度</string>
     <string name="appearance_glass_clarity_auto">自动</string>

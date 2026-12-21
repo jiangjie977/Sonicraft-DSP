@@ -183,9 +183,11 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         viewModel.refreshDiagnostics()
         viewModel.refreshBatteryState()
     }
-    // 每日一次自动检查更新（仅在隐私同意后的 MainScreen 才触发；失败静默，不打扰）
+    // 每日一次自动检查更新（仅在隐私同意后的 MainScreen 才触发；失败静默，不打扰）。
+    // 延迟 4s 再发：避开冷启动建链/首帧渲染与首次 HTTPS 握手争抢，避免「正在检查…」挂太久。
     LaunchedEffect(Unit) {
         UpdateCenter.init(context)
+        kotlinx.coroutines.delay(4000L)
         UpdateCenter.autoCheckIfDue(context)
     }
 

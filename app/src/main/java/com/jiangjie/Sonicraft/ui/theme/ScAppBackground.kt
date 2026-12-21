@@ -91,17 +91,20 @@ fun ScAppBackground(
     val density = LocalDensity.current
     val context = LocalContext.current
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    // 背景照片模糊 = 「背景模糊强度」blur（blur × 24dp）；卡片磨砂是独立参数 frost，走卡片快照。
     val blurRadiusPx = with(density) { (appearance.blur.coerceIn(0f, 1f) * 24f).dp.toPx() }
 
-    // 玻璃卡片采样用的预模糊背景快照：只依赖背景内容/模糊强度/尺寸，不依赖 dim
-    //（dim 由卡片绘制时叠加，避免拖动暗化滑杆反复重建位图）。
+    // 弹窗采样用的预模糊背景快照：只依赖背景内容/雾化半径 frost/尺寸。
+    // 不依赖 dim（遮罩由消费方绘制时叠加）；也不依赖 blur——create() 的模糊半径
+    // 只用 frost，背景模糊 blur 只作用于背景层 BlurEffect，挂进 key 会让拖动
+    // 「背景模糊」滑杆每格都白白重建一次位图（解码 + 三遍 box blur）。
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     val backdrop by produceState<GlassBackdrop?>(
         initialValue = null,
         appearance.bgMode,
         appearance.texture,
         appearance.photoPath,
-        appearance.blur,
+        appearance.frost,
         appearance.glassEnabled,
         dark,
         viewSize,
@@ -141,7 +144,7 @@ fun ScAppBackground(
                     dark = dark,
                     modifier = Modifier.fillMaxSize().background(base),
                 )
-                BgMode.PHOTO -> PhotoBackground(appearance.photoPath, base)
+                BgMode.PHOTO -> PhotoBackground(appearance.photoPath, base, dark)
             }
         }
 
@@ -164,7 +167,7 @@ fun ScAppBackground(
 }
 
 @Composable
-private fun PhotoBackground(path: String?, base: androidx.compose.ui.graphics.Color) {
+private fun PhotoBackground(path: String?, base: androidx.compose.ui.graphics.Color, dark: Boolean) {
     val bitmap by produceState<ImageBitmap?>(initialValue = null, path) {
         value = withContext(Dispatchers.IO) {
             if (path == null) return@withContext null
@@ -175,10 +178,18 @@ private fun PhotoBackground(path: String?, base: androidx.compose.ui.graphics.Co
     }
     val bmp = bitmap
     if (bmp != null) {
+        // 提饱和：深色 1.35、浅色 0.95——把 B 方案里卡片采样的提饱和质感下沉到背景层，
+        // 这样卡片不贴快照也能保留同样的玻璃色泽。
+        val saturation = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+            androidx.compose.ui.graphics.ColorMatrix().apply {
+                setToSaturation(if (dark) 1.35f else 0.95f)
+            },
+        )
         Image(
             bitmap = bmp,
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            colorFilter = saturation,
             modifier = Modifier.fillMaxSize(),
         )
     } else {
