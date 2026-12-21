@@ -25,8 +25,8 @@ android {
         // 35 → 36（Android 16）。国内商店与 Play 均按年度要求跟进最新 targetSdk；
         // compileSdk 早已是 36，升 target 只是启用 A16 的 targetSdk 门控行为。
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.7.2"
+        versionCode = 18
+        versionName = "0.7.3"
     }
 
     buildFeatures {
@@ -89,6 +89,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.profileinstaller)
     implementation(libs.compose.icons.extended)
+    implementation(libs.backdrop)
     implementation(libs.kotlinx.coroutines.android)
 
     // zip 导入：Android 自带 ZipFile 对 GBK 文件名（无 EFS 标志）解码行为不一致，

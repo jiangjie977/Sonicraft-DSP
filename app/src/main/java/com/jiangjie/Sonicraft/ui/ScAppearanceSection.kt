@@ -55,6 +55,7 @@ import com.jiangjie.Sonicraft.ui.components.ScSwitch
 import com.jiangjie.Sonicraft.ui.theme.AppearanceManager
 import com.jiangjie.Sonicraft.ui.theme.BgMode
 import com.jiangjie.Sonicraft.ui.theme.BgTexture
+import com.jiangjie.Sonicraft.ui.theme.GlassStyle
 import com.jiangjie.Sonicraft.ui.theme.ScColors
 import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScTextureFill
@@ -313,6 +314,13 @@ fun ScAppearanceSection() {
                 enabled = appearance.glassEnabled && appearance.bgMode == BgMode.PHOTO && canBlur,
                 onValueChange = { AppearanceManager.setBlur(it) },
             )
+            SliderRow(
+                label = stringResource(R.string.appearance_frost),
+                value = appearance.frost,
+                valueText = "${(appearance.frost * 100).toInt()}%",
+                enabled = appearance.glassEnabled,
+                onValueChange = { AppearanceManager.setFrost(it) },
+            )
 
             // ---- 毛玻璃总开关 ----
             ScSettingDivider()
@@ -339,6 +347,38 @@ fun ScAppearanceSection() {
                     checked = appearance.glassEnabled,
                     onCheckedChange = { AppearanceManager.setGlassEnabled(!appearance.glassEnabled) },
                 )
+            }
+
+            // ---- 玻璃样式：毛玻璃 / 液态玻璃 并排单选 ----
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                GlassStyle.entries.forEach { style ->
+                    val selected = appearance.glassStyle == style
+                    val label = when (style) {
+                        GlassStyle.FROST -> stringResource(R.string.appearance_glass_frost)
+                        GlassStyle.LIQUID -> stringResource(R.string.appearance_glass_liquid)
+                    }
+                    val shape = RoundedCornerShape(10.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(shape)
+                            .background(if (selected) ScColors.Primary.copy(alpha = 0.16f) else ScColors.Inset)
+                            .border(1.dp, if (selected) ScColors.Primary.copy(alpha = 0.55f) else ScColors.Divider, shape)
+                            .clickable(enabled = appearance.glassEnabled) { AppearanceManager.setGlassStyle(style) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = ScType.S12,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) ScColors.Primary else ScColors.TextSub,
+                        )
+                    }
+                }
             }
 
             // 玻璃通透度：中线=自动（随背景亮度），向右更透、向左更实；毛玻璃关闭时置灰

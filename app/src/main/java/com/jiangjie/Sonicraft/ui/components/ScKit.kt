@@ -15,6 +15,12 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -62,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -782,8 +789,7 @@ fun ScTabBar(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    backdropLayer: GraphicsLayer? = null,
-    backdropContentOrigin: Offset = Offset.Zero,
+    contentBackdrop: LayerBackdrop? = null,
 ) {
     // U8k：搜索 Tab 退役（脉冲库迁入卷积详情页），三页导航
     val tabs = listOf(
@@ -793,24 +799,24 @@ fun ScTabBar(
     )
     val shape = RoundedCornerShape(ScRadius.Float)
     val density = LocalDensity.current
-    var barOriginInRoot by remember { mutableStateOf(Offset.Zero) }
     val appearance = CurrentAppearance.snapshot
     val dark = ScColors.Page.red < 0.3f
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val blurEnabled = appearance.glassEnabled && backdropLayer != null && canBlur
+    val blurEnabled = appearance.glassEnabled && contentBackdrop != null && canBlur
 
-    // 栏内内容必须始终充分糊开（不跟「照片模糊 0%」归零），否则经过的卡片文字会透上来
-    val blurLayer = rememberGraphicsLayer()
-    val blurRadiusPx = with(density) { 24.dp.toPx() }
-    // 注意：renderEffect 不能只在组合期设置一次——record() 会用新录内容重建层属性，
-    // 必须在每帧 record 之后重新挂上再 drawLayer，否则文字只是被半透明盖住、没有真模糊。
-    val barBlurEffect = if (blurEnabled) {
-        BlurEffect(blurRadiusPx, blurRadiusPx, TileMode.Clamp)
-    } else {
-        null
-    }
+    // 栏内内容必须始终充分糊开（不跟「照片模糊 0%」归零），否则经过的卡片文字会透上来。
+    // 折射参数（lens）+ 色散（chromaticAberration）只在 API 33+ 生效；API 31/32 自动降级为纯模糊。
+    val blurPx = with(density) { 18.dp.toPx() }
+    val lensHeightPx = with(density) { 20.dp.toPx() }
+    val lensAmountPx = with(density) { 55.dp.toPx() }
     val noise = remember { makeGlassNoise() }
-    val scrimAlpha = if (appearance.glassEnabled) appearance.scrimAlpha(dark, canBlur) else 0f
+    // 液态玻璃更通透：卡面 alpha 降到 55%，露出折射 + 色散（与卡片玻璃一致，不再叠奶白遮罩）
+    val liqFallback = Brush.verticalGradient(
+        listOf(
+            ScColors.CardTop.copy(alpha = ScColors.CardTop.alpha * 0.55f),
+            ScColors.CardBottom.copy(alpha = ScColors.CardBottom.alpha * 0.55f),
+        ),
+    )
 
     Box(
         modifier = modifier
@@ -826,31 +832,28 @@ fun ScTabBar(
                 .clip(shape)
                 .then(
                     if (blurEnabled) {
-                        val layer = backdropLayer!!
-                        Modifier
-                            .onGloballyPositioned { barOriginInRoot = it.positionInRoot() }
-                            .drawBehind {
-                                val dx = backdropContentOrigin.x - barOriginInRoot.x
-                                val dy = backdropContentOrigin.y - barOriginInRoot.y
-                                // 把内容层平移到胶囊本地坐标重新录制，再经 RenderEffect 模糊
-                                blurLayer.record(size = IntSize(size.width.toInt(), size.height.toInt())) {
-                                    translate(left = dx, top = dy) {
-                                        drawLayer(layer)
-                                    }
-                                }
-                                blurLayer.renderEffect = barBlurEffect
-                                drawLayer(blurLayer)
-                                // 再叠全局玻璃收尾：深/浅主题一致、跟随通透度与毛玻璃开关
-                                drawGlassVeil(appearance, dark, scrimAlpha)
+                        Modifier.drawBackdrop(
+                            backdrop = contentBackdrop!!,
+                            shape = { shape },
+                            effects = {
+                                blur(blurPx)
+                                // 折射 + 色散：内容经过栏时发生发散折射（lens）+ 颜色折射（chromaticAberration）
+                                lens(lensHeightPx, lensAmountPx, depthEffect = true, chromaticAberration = true)
+                            },
+                            highlight = { Highlight(1.dp) },
+                            innerShadow = { InnerShadow(radius = 10.dp, offset = DpOffset(0.dp, -6.dp), color = Color.Black.copy(alpha = 0.16f)) },
+                            onDrawSurface = {
+                                // 收尾与卡片液态玻璃一致：通透卡面 + 噪点/高光/阴影/边缘
                                 drawGlassFinish(
-                                    fallback = ScCardBrush,
+                                    fallback = liqFallback,
                                     appearance = appearance,
                                     dark = dark,
                                     radiusPx = ScRadius.Float.toPx(),
                                     noise = noise,
                                     enabled = true,
                                 )
-                            }
+                            },
+                        )
                     } else {
                         // API<31 / 无内容层 / 毛玻璃关闭：全局静态采样材质（关闭时即不透明卡面）
                         Modifier.glassSurface(ScCardBrush, ScRadius.Float)

@@ -666,9 +666,11 @@
     <string name="appearance_texture_stars">星点</string>
     <string name="appearance_texture_diagonal">斜纹</string>
     <string name="appearance_dim">暗化强度</string>
-    <string name="appearance_blur">模糊强度</string>
-    <string name="appearance_frost">雾化半径</string>
-    <string name="appearance_glass">毛玻璃效果</string>
+    <string name="appearance_blur">背景模糊</string>
+    <string name="appearance_frost">卡片磨砂</string>
+    <string name="appearance_glass_frost">毛玻璃</string>
+    <string name="appearance_glass_liquid">液态玻璃</string>
+    <string name="appearance_glass">玻璃样式</string>
     <string name="appearance_glass_clarity">玻璃通透度</string>
     <string name="appearance_glass_clarity_auto">自动</string>
     <string name="appearance_glass_clarity_clearer">更透 +%1$d%%</string>

@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.jiangjie.Sonicraft.R
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -91,8 +93,10 @@ fun ScAppBackground(
     val density = LocalDensity.current
     val context = LocalContext.current
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    // 背景照片模糊 = 「背景模糊强度」blur（blur × 24dp）；卡片磨砂是独立参数 frost，走卡片快照。
+    // 背景照片模糊 = 「背景模糊强度」blur（blur × 24dp）；卡片磨砂是独立参数 frost，走 backdrop 局部磨砂。
     val blurRadiusPx = with(density) { (appearance.blur.coerceIn(0f, 1f) * 24f).dp.toPx() }
+    // 液态玻璃背景录制层：卡片磨砂（frost）从这里采样，与背景模糊（blur）独立控制。
+    val layerBackdrop = rememberLayerBackdrop()
 
     // 弹窗采样用的预模糊背景快照：只依赖背景内容/雾化半径 frost/尺寸。
     // 不依赖 dim（遮罩由消费方绘制时叠加）；也不依赖 blur——create() 的模糊半径
@@ -121,6 +125,12 @@ fun ScAppBackground(
     }
 
     Box(modifier = modifier.onSizeChanged { viewSize = it }) {
+        // 背景本体 + 遮罩合成一层，录制给卡片磨砂采样（frost）
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .layerBackdrop(layerBackdrop),
+        ) {
         // 背景本体（模糊只作用于这一层）
         Box(
             modifier = Modifier
@@ -157,10 +167,14 @@ fun ScAppBackground(
                     .background(base.copy(alpha = scrimAlpha)),
             )
         }
+        }  // 闭合 layerBackdrop Box（背景+遮罩录制层）
 
         // Dialog 等独立窗口子组合可能继承不到上面的 CompositionLocal，同步一份全局快照
         SideEffect { GlassBackdropHolder.current.value = backdrop }
-        CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+        CompositionLocalProvider(
+            LocalGlassBackdrop provides backdrop,
+            LocalLiquidGlassBackdrop provides layerBackdrop,
+        ) {
             content()
         }
     }

@@ -88,6 +88,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -550,19 +553,13 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         }
     }
     val useTrueBackdrop = glassOn && contentUnderBar
-    val backdropLayer = rememberGraphicsLayer()
-    var contentOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    val contentBackdrop = rememberLayerBackdrop()
     Box(
         modifier = Modifier
             .fillMaxSize()
             .then(
                 if (useTrueBackdrop) {
-                    Modifier
-                        .onGloballyPositioned { contentOriginInRoot = it.positionInRoot() }
-                        .drawWithContent {
-                            backdropLayer.record { this@drawWithContent.drawContent() }
-                            drawLayer(backdropLayer)
-                        }
+                    Modifier.layerBackdrop(contentBackdrop)
                 } else {
                     Modifier
                 },
@@ -816,8 +813,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             selected = page,
             onSelect = { page = it },
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
-            backdropLayer = if (useTrueBackdrop) backdropLayer else null,
-            backdropContentOrigin = contentOriginInRoot,
+            contentBackdrop = if (useTrueBackdrop) contentBackdrop else null,
         )
         // 双后端提示：底部浮层（不占内容流，避免污染设备卡布局）
         // 切换提示 6s 自动收起；「均不可用」必须常驻，由用户手动关闭。

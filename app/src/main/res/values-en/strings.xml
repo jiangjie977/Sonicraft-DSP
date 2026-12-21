@@ -666,9 +666,11 @@
     <string name="appearance_texture_stars">Stars</string>
     <string name="appearance_texture_diagonal">Diagonal</string>
     <string name="appearance_dim">Dim strength</string>
-    <string name="appearance_blur">Blur strength</string>
-    <string name="appearance_frost">Frost radius</string>
-    <string name="appearance_glass">Glass effect</string>
+    <string name="appearance_blur">Background blur</string>
+    <string name="appearance_frost">Card frost</string>
+    <string name="appearance_glass_frost">Frosted glass</string>
+    <string name="appearance_glass_liquid">Liquid glass</string>
+    <string name="appearance_glass">Glass style</string>
     <string name="appearance_glass_clarity">Glass clarity</string>
     <string name="appearance_glass_clarity_auto">Auto</string>
     <string name="appearance_glass_clarity_clearer">Clearer +%1$d%%</string>

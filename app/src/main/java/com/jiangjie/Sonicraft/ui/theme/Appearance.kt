@@ -49,6 +49,9 @@ enum class BgTexture(val key: String, val labelZh: String, val labelEn: String) 
  * @param photoPath 自定义照片的私有缓存绝对路径（app filesDir/appearance/wallpaper.jpg）
  * @param photoLuma 裁剪后照片的平均感知亮度 0..1（保存时计算；供卡片透明度与遮罩自适应）
  */
+/** 玻璃样式：毛玻璃（磨砂）或液态玻璃（折射 + 小模糊）。 */
+enum class GlassStyle { FROST, LIQUID }
+
 data class AppearanceState(
     val bgMode: BgMode = BgMode.BUILTIN,
     val texture: BgTexture = BgTexture.PAPER,
@@ -59,6 +62,7 @@ data class AppearanceState(
     val frost: Float = 0.6f,
     val glassEnabled: Boolean = true,
     val glassClarity: Float = 0f,
+    val glassStyle: GlassStyle = GlassStyle.FROST,
 ) {
     /**
      * 供「玻璃卡面透明度自动融合」使用的背景亮度代理：
@@ -164,6 +168,7 @@ object AppearanceManager {
     const val KEY_FROST = "appearance_frost"
     const val KEY_GLASS = "appearance_glass_enabled"
     const val KEY_GLASS_CLARITY = "appearance_glass_clarity"
+    const val KEY_GLASS_STYLE = "appearance_glass_style"
 
     private val _state = MutableStateFlow(AppearanceState())
     val state: StateFlow<AppearanceState> = _state.asStateFlow()
@@ -175,7 +180,7 @@ object AppearanceManager {
 
     private val WATCH_KEYS = setOf(
         KEY_BG_MODE, KEY_BG_TEXTURE, KEY_BG_PHOTO, KEY_BG_LUMA, KEY_BG_DIM, KEY_BG_BLUR, KEY_FROST,
-        KEY_GLASS, KEY_GLASS_CLARITY,
+        KEY_GLASS, KEY_GLASS_CLARITY, KEY_GLASS_STYLE,
     )
 
     /** 在 Activity.onCreate 尽早调用；重复调用幂等 */
@@ -216,6 +221,7 @@ object AppearanceManager {
             frost = sp.getFloat(KEY_FROST, 0.6f).coerceIn(0f, 1f),
             glassEnabled = sp.getBoolean(KEY_GLASS, true),
             glassClarity = sp.getFloat(KEY_GLASS_CLARITY, 0f).coerceIn(-1f, 1f),
+            glassStyle = runCatching { GlassStyle.valueOf(sp.getString(KEY_GLASS_STYLE, GlassStyle.FROST.name)!!) }.getOrDefault(GlassStyle.FROST),
         )
     }
 
@@ -240,6 +246,7 @@ object AppearanceManager {
             putFloat(KEY_FROST, next.frost)
             putBoolean(KEY_GLASS, next.glassEnabled)
             putFloat(KEY_GLASS_CLARITY, next.glassClarity)
+            putString(KEY_GLASS_STYLE, next.glassStyle.name)
             apply()
         }
     }
@@ -276,6 +283,8 @@ object AppearanceManager {
     fun setGlassEnabled(enabled: Boolean) = apply { it.copy(glassEnabled = enabled) }
 
     fun setGlassClarity(v: Float) = apply { it.copy(glassClarity = v) }
+
+    fun setGlassStyle(v: GlassStyle) = apply { it.copy(glassStyle = v) }
 
     fun resetDefaults() = apply { AppearanceState() }
 }
