@@ -163,6 +163,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
@@ -205,7 +206,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                         eqPresets.size,
                         favEntries.size,
                     ),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = ScColors.TextSub,
                 )
             },
@@ -229,12 +230,12 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                 ) {
                     Text(
                         text = stringResource(R.string.fav_section_combos),
-                        fontSize = 13.sp,
+                        fontSize = ScType.S13,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
                     )
                     TextButton(onClick = { showSaveDialog = true }) {
-                        Text(stringResource(R.string.fav_save_current), fontSize = 12.sp)
+                        Text(stringResource(R.string.fav_save_current), fontSize = ScType.S12)
                     }
                 }
                 userPresets.forEach { preset ->
@@ -249,7 +250,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                 if (userPresets.isEmpty()) {
                     Text(
                         text = stringResource(R.string.fav_empty_user),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.TextSub,
                     )
                 }
@@ -263,19 +264,19 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                 ) {
                     Text(
                         text = stringResource(R.string.fav_builtin_count, viewModel.builtinPresets.size),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
                     )
                     Text(
                         text = stringResource(R.string.fav_builtin_ro),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.TextSub,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = if (builtinExpanded) stringResource(R.string.fav_collapse) else stringResource(R.string.fav_expand),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.Primary,
                     )
                 }
@@ -296,7 +297,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                     ScPill(text = stringResource(R.string.fav_snapshot_pill), variant = ScPillVariant.Teal)
                     Text(
                         text = stringResource(R.string.fav_snapshot_desc),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.TextSub,
                     )
                 }
@@ -342,7 +343,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                 ) {
                     Text(
                         text = stringResource(R.string.fav_eq_section),
-                        fontSize = 13.sp,
+                        fontSize = ScType.S13,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
                     )
@@ -350,7 +351,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                     // 历史 bug：此处曾连到 onGoToLibrary = { reverbOpen = true }，
                     // 点它会打开「混响」页，与 AutoEq 毫无关系。
                     TextButton(onClick = onOpenEq) {
-                        Text(stringResource(R.string.fav_autoeq_import), fontSize = 12.sp)
+                        Text(stringResource(R.string.fav_autoeq_import), fontSize = ScType.S12)
                     }
                 }
                 if (eqPresets.isEmpty()) {
@@ -358,7 +359,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                         // 文案与行为对齐：applyAutoEq 只改写「当前 EQ 段」，
                         // 不会自动生成预设条目（要进这个列表必须先「保存当前」）
                         text = stringResource(R.string.fav_eq_empty),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextSub,
                     )
                 } else {
@@ -379,7 +380,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                                     .background(ScCardBrush),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(text = "≡", fontSize = 12.sp, color = ScColors.Primary)
+                                Text(text = "≡", fontSize = ScType.S12, color = ScColors.Primary)
                             }
                             Column(
                                 modifier = Modifier
@@ -388,7 +389,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                             ) {
                                 Text(
                                     text = preset.name,
-                                    fontSize = 12.sp,
+                                    fontSize = ScType.S12,
                                     fontWeight = FontWeight.Bold,
                                     color = ScColors.TextMain,
                                     maxLines = 1,
@@ -398,12 +399,12 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                                         (if (preset.freqs.isNotEmpty()) {
                                             " · ${"%.0f".format(preset.freqs.first())}Hz~${"%.1f".format(preset.freqs.last() / 1000f)}kHz"
                                         } else ""),
-                                    fontSize = 10.sp,
+                                    fontSize = ScType.S10,
                                     color = ScColors.TextSub,
                                 )
                             }
                             TextButton(onClick = { viewModel.applyEqUserPreset(preset) }) {
-                                Text(stringResource(R.string.common_apply), fontSize = 12.sp)
+                                Text(stringResource(R.string.common_apply), fontSize = ScType.S12)
                             }
                         }
                     }
@@ -424,18 +425,18 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                 ) {
                     Text(
                         text = stringResource(R.string.fav_autoeq_section),
-                        fontSize = 13.sp,
+                        fontSize = ScType.S13,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
                     )
                     TextButton(onClick = onOpenEq) {
-                        Text(stringResource(R.string.fav_go_import), fontSize = 12.sp)
+                        Text(stringResource(R.string.fav_go_import), fontSize = ScType.S12)
                     }
                 }
                 if (autoEqLibrary.isEmpty()) {
                     Text(
                         text = stringResource(R.string.fav_autoeq_empty),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextSub,
                     )
                 } else {
@@ -457,7 +458,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                                     .background(ScCardBrush),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(text = "AE", fontSize = 11.sp, color = ScColors.Primary)
+                                Text(text = "AE", fontSize = ScType.S11, color = ScColors.Primary)
                             }
                             Column(
                                 modifier = Modifier
@@ -466,22 +467,22 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                             ) {
                                 Text(
                                     text = curve.name + if (isActive) stringResource(R.string.fav_current_tag) else "",
-                                    fontSize = 12.sp,
+                                    fontSize = ScType.S12,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isActive) ScColors.Primary else ScColors.TextMain,
                                     maxLines = 1,
                                 )
                                 Text(
                                     text = stringResource(R.string.fav_eq_meta, curve.mode, "%+.1f".format(curve.preampDb)),
-                                    fontSize = 10.sp,
+                                    fontSize = ScType.S10,
                                     color = ScColors.TextSub,
                                 )
                             }
                             TextButton(onClick = { viewModel.applyAutoEqCurve(curve.name) }) {
-                                Text(stringResource(R.string.common_apply), fontSize = 12.sp)
+                                Text(stringResource(R.string.common_apply), fontSize = ScType.S12)
                             }
                             TextButton(onClick = { viewModel.deleteAutoEqCurve(curve.name) }) {
-                                Text(stringResource(R.string.common_delete), fontSize = 12.sp, color = ScColors.DangerStrong)
+                                Text(stringResource(R.string.common_delete), fontSize = ScType.S12, color = ScColors.DangerStrong)
                             }
                         }
                     }
@@ -502,20 +503,20 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                 ) {
                     Text(
                         text = stringResource(R.string.fav_irs_section),
-                        fontSize = 13.sp,
+                        fontSize = ScType.S13,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
                     )
                     Text(
                         text = stringResource(R.string.fav_items, favEntries.size),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.TextSub,
                     )
                 }
                 if (favEntries.isEmpty()) {
                     Text(
                         text = stringResource(R.string.fav_empty_irs),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextSub,
                     )
                 } else {
@@ -539,7 +540,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                             ) {
                                 Text(
                                     text = "IR",
-                                    fontSize = 9.sp,
+                                    fontSize = ScType.S10,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isActive) Color.White else ScColors.TextSub,
                                 )
@@ -551,13 +552,13 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                             ) {
                                 Text(
                                     text = entry.file.removePrefix("ir_"),
-                                    fontSize = 12.sp,
+                                    fontSize = ScType.S12,
                                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                                     color = ScColors.TextMain,
                                     maxLines = 1,
                                 )
                                 if (isActive) {
-                                    Text(text = stringResource(R.string.fav_in_use), fontSize = 10.sp, color = ScColors.Primary)
+                                    Text(text = stringResource(R.string.fav_in_use), fontSize = ScType.S10, color = ScColors.Primary)
                                 }
                             }
                             Box(
@@ -568,7 +569,7 @@ fun ScFavoritesScreen(viewModel: MainViewModel, onOpenEq: () -> Unit) {
                                     .clickable { viewModel.loadLibraryIr(entry) },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(text = "▶", fontSize = 11.sp, color = Color.White)
+                                Text(text = "▶", fontSize = ScType.S11, color = Color.White)
                             }
                         }
                     }
@@ -614,14 +615,14 @@ private fun ScSceneCard(
             ) {
                 Text(
                     text = preset.name,
-                    fontSize = 13.sp,
+                    fontSize = ScType.S13,
                     fontWeight = FontWeight.Bold,
                     color = ScColors.TextMain,
                 )
                 if (isUser) {
                     Text(
                         text = stringResource(R.string.common_delete),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.Danger,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
@@ -634,7 +635,7 @@ private fun ScSceneCard(
                 presetSceneChips(preset, LocalContext.current).forEach { chip ->
                     Text(
                         text = chip,
-                        fontSize = 10.sp,
+                        fontSize = ScType.S10,
                         color = ScColors.TextMain,
                         modifier = Modifier
                             .clip(RoundedCornerShape(99.dp))
@@ -650,12 +651,12 @@ private fun ScSceneCard(
             ) {
                 Text(
                     text = if (preset.builtin) stringResource(R.string.fav_scene_builtin) else stringResource(R.string.fav_scene_user),
-                    fontSize = 10.sp,
+                    fontSize = ScType.S10,
                     color = ScColors.TextSub,
                 )
                 Text(
                     text = stringResource(R.string.fav_apply_one),
-                    fontSize = 11.sp,
+                    fontSize = ScType.S11,
                     fontWeight = FontWeight.Bold,
                     color = accentText,
                     modifier = Modifier

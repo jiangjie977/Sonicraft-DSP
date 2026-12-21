@@ -56,6 +56,7 @@ import com.jiangjie.Sonicraft.ui.theme.AppearanceManager
 import com.jiangjie.Sonicraft.ui.theme.BgMode
 import com.jiangjie.Sonicraft.ui.theme.BgTexture
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScTextureFill
 import com.jiangjie.Sonicraft.ui.theme.WallpaperStore
 import kotlinx.coroutines.Dispatchers
@@ -102,12 +103,12 @@ fun ScAppearanceSection() {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = stringResource(R.string.appearance_title),
-                fontSize = 14.sp,
+                fontSize = ScType.S14,
                 color = ScColors.TextMain,
             )
             Text(
                 text = stringResource(R.string.appearance_subtitle),
-                fontSize = 11.sp,
+                fontSize = ScType.S11,
                 color = ScColors.TextSub,
             )
         }
@@ -155,7 +156,7 @@ fun ScAppearanceSection() {
                     ) {
                         Text(
                             text = label,
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             color = if (selected) ScColors.Primary else ScColors.TextSub,
                             maxLines = 1,
@@ -205,7 +206,7 @@ fun ScAppearanceSection() {
                                 BgTexture.STARS -> stringResource(R.string.appearance_texture_stars)
                                 BgTexture.DIAGONAL -> stringResource(R.string.appearance_texture_diagonal)
                             },
-                            fontSize = 10.sp,
+                            fontSize = ScType.S10,
                             color = if (selected) ScColors.Primary else ScColors.TextSub,
                             maxLines = 1,
                         )
@@ -256,7 +257,7 @@ fun ScAppearanceSection() {
                     } else {
                         Text(
                             text = stringResource(R.string.appearance_photo_none),
-                            fontSize = 9.sp,
+                            fontSize = ScType.S10,
                             color = ScColors.TextSub,
                         )
                     }
@@ -267,13 +268,13 @@ fun ScAppearanceSection() {
                 ) {
                     Text(
                         text = stringResource(R.string.appearance_mode_photo),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
                     )
                     Text(
                         text = stringResource(R.string.appearance_photo_hint),
-                        fontSize = 10.sp,
+                        fontSize = ScType.S10,
                         color = ScColors.TextSub,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -283,7 +284,7 @@ fun ScAppearanceSection() {
                                     if (appearance.photoPath != null) R.string.appearance_photo_replace
                                     else R.string.appearance_photo_pick,
                                 ),
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                             )
                         }
                         if (appearance.photoPath != null) {
@@ -291,7 +292,7 @@ fun ScAppearanceSection() {
                                 WallpaperStore.delete(context)
                                 AppearanceManager.removePhoto()
                             }) {
-                                Text(text = stringResource(R.string.appearance_photo_remove), fontSize = 12.sp)
+                                Text(text = stringResource(R.string.appearance_photo_remove), fontSize = ScType.S12)
                             }
                         }
                     }
@@ -322,7 +323,7 @@ fun ScAppearanceSection() {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = stringResource(R.string.appearance_glass),
-                        fontSize = 13.sp,
+                        fontSize = ScType.S13,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
                     )
@@ -330,7 +331,7 @@ fun ScAppearanceSection() {
                         text = stringResource(
                             if (canBlur) R.string.appearance_glass_sub else R.string.appearance_blur_low_api,
                         ),
-                        fontSize = 10.sp,
+                        fontSize = ScType.S10,
                         color = ScColors.TextSub,
                     )
                 }
@@ -366,7 +367,7 @@ fun ScAppearanceSection() {
                     AppearanceManager.resetDefaults()
                     WallpaperStore.delete(context)
                 }) {
-                    Text(text = stringResource(R.string.appearance_reset), fontSize = 12.sp)
+                    Text(text = stringResource(R.string.appearance_reset), fontSize = ScType.S12)
                 }
             }
     }
@@ -409,13 +410,13 @@ private fun SliderRow(
         ) {
             Text(
                 text = label,
-                fontSize = 12.sp,
+                fontSize = ScType.S12,
                 color = if (enabled) ScColors.TextMain else ScColors.TextSub.copy(alpha = 0.55f),
                 modifier = Modifier.weight(1f),
             )
             Text(
                 text = valueText,
-                fontSize = 11.sp,
+                fontSize = ScType.S11,
                 color = if (enabled) ScColors.TextSub else ScColors.TextSub.copy(alpha = 0.55f),
             )
         }

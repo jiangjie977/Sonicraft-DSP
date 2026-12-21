@@ -26,6 +26,7 @@ import com.jiangjie.Sonicraft.ui.components.ScEffectCard
 import com.jiangjie.Sonicraft.ui.components.ScInset
 import com.jiangjie.Sonicraft.ui.components.ScKnob
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.SonicraftTheme
 
 /**
@@ -108,7 +109,7 @@ private fun PreviewCardAndInset() {
             Column(modifier = Modifier.padding(20.dp)) {
                 ScCardHeader(title = "输出电平")
                 ScInset(modifier = Modifier.fillMaxWidth()) {
-                    Text("凹面内容区", fontSize = 12.sp, color = ScColors.TextSub)
+                    Text("凹面内容区", fontSize = ScType.S12, color = ScColors.TextSub)
                 }
             }
         }

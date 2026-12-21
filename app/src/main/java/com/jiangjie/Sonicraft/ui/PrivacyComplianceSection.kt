@@ -38,6 +38,7 @@ import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.MainViewModel
 import com.jiangjie.Sonicraft.ui.components.ScCard
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 
 /** 弹窗类型（一个 state 管三种全文展示，避免三个布尔量互相打架） */
@@ -76,7 +77,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
         ) {
             Text(
                 text = stringResource(R.string.pv_title),
-                fontSize = 15.sp,
+                fontSize = ScType.S15,
                 fontWeight = FontWeight.Bold,
                 color = ScColors.TextMain,
                 modifier = Modifier.padding(bottom = 4.dp),
@@ -85,7 +86,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
             ComplianceRow(stringResource(R.string.pv_permission), stringResource(R.string.pv_permission_sub)) { doc = ComplianceDoc.PERMISSION }
             Text(
                 text = stringResource(R.string.pv_collect_none),
-                fontSize = 11.sp,
+                fontSize = ScType.S11,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
@@ -99,7 +100,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
             }
             Text(
                 text = stringResource(R.string.pv_version, version),
-                fontSize = 11.sp,
+                fontSize = ScType.S11,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
@@ -116,7 +117,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
     if (doc != null) {
         ScAlertDialog(
             onDismissRequest = { doc = null },
-            title = { Text(text = docTitle, fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+            title = { Text(text = docTitle, fontSize = ScType.S16, fontWeight = FontWeight.Bold) },
             text = {
                 Column(
                     modifier = Modifier
@@ -126,14 +127,14 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                 ) {
                     when (doc) {
                         ComplianceDoc.POLICY -> {
-                            Text(text = privacySummary(), fontSize = 12.sp)
+                            Text(text = privacySummary(), fontSize = ScType.S12)
                             for ((t, b) in privacySections()) {
                                 Text(
                                     text = t,
-                                    fontSize = 13.sp,
+                                    fontSize = ScType.S13,
                                     fontWeight = FontWeight.Bold,
                                 )
-                                Text(text = b, fontSize = 12.sp, lineHeight = 17.sp)
+                                Text(text = b, fontSize = ScType.S12, lineHeight = 17.sp)
                             }
                         }
 
@@ -142,15 +143,15 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                                 Row(modifier = Modifier.fillMaxWidth()) {
                                     Text(
                                         text = "$name：",
-                                        fontSize = 12.sp,
+                                        fontSize = ScType.S12,
                                         fontWeight = FontWeight.Bold,
                                     )
-                                    Text(text = why, fontSize = 12.sp)
+                                    Text(text = why, fontSize = ScType.S12)
                                 }
                             }
                             Text(
                                 text = stringResource(R.string.pv_perm_note),
-                                fontSize = 11.sp,
+                                fontSize = ScType.S11,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             TextButton(
@@ -164,34 +165,34 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                                         )
                                     }
                                 },
-                            ) { Text(text = stringResource(R.string.pv_open_settings), fontSize = 12.sp) }
+                            ) { Text(text = stringResource(R.string.pv_open_settings), fontSize = ScType.S12) }
                         }
 
                         ComplianceDoc.LICENSE -> {
                             Text(
                                 text = stringResource(R.string.pv_license_body1),
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 lineHeight = 17.sp,
                             )
                             // 混合许可必须写清：Stellar 代码是 MPL-2.0，不能笼统说"全项目 GPL"
                             Text(
                                 text = stringResource(R.string.pv_license_body2),
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 lineHeight = 17.sp,
                             )
                             Text(
                                 text = stringResource(R.string.pv_license_body3),
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 lineHeight = 17.sp,
                             )
                             Text(
                                 text = stringResource(R.string.pv_license_contact),
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
                                 text = stringResource(R.string.pv_license_footnote),
-                                fontSize = 11.sp,
+                                fontSize = ScType.S11,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 lineHeight = 16.sp,
                             )
@@ -215,7 +216,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
             text = {
                 Text(
                     text = stringResource(R.string.pv_clear_msg),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                 )
             },
             confirmButton = {
@@ -238,7 +239,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
             text = {
                 Text(
                     text = stringResource(R.string.pv_revoke_msg),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                 )
             },
             confirmButton = {
@@ -273,14 +274,14 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                 ) {
                     Text(
                         text = stringResource(R.string.readme_title),
-                        fontSize = 16.sp,
+                        fontSize = ScType.S16,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = { readmeZh = true }) {
                         Text(
                             text = stringResource(R.string.readme_lang_zh),
-                            fontSize = 11.sp,
+                            fontSize = ScType.S11,
                             fontWeight = if (readmeZh) FontWeight.Bold else FontWeight.Normal,
                             color = if (readmeZh) ScColors.Primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -288,7 +289,7 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                     TextButton(onClick = { readmeZh = false }) {
                         Text(
                             text = stringResource(R.string.readme_lang_en),
-                            fontSize = 11.sp,
+                            fontSize = ScType.S11,
                             fontWeight = if (readmeZh) FontWeight.Normal else FontWeight.Bold,
                             color = if (readmeZh) MaterialTheme.colorScheme.onSurfaceVariant else ScColors.Primary,
                         )
@@ -304,8 +305,8 @@ fun PrivacyComplianceSection(viewModel: MainViewModel) {
                 ) {
                     val sections = if (readmeZh) README_SECTIONS_ZH else README_SECTIONS_EN
                     for (sec in sections) {
-                        Text(text = sec.title, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text(text = sec.body, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text(text = sec.title, fontSize = ScType.S13, fontWeight = FontWeight.Bold)
+                        Text(text = sec.body, fontSize = ScType.S12, lineHeight = 17.sp)
                     }
                 }
             },
@@ -327,16 +328,16 @@ private fun ComplianceRow(title: String, subtitle: String, onClick: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, fontSize = 13.sp)
+            Text(text = title, fontSize = ScType.S13)
             Text(
                 text = subtitle,
-                fontSize = 11.sp,
+                fontSize = ScType.S11,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Text(
             text = "›",
-            fontSize = 18.sp,
+            fontSize = ScType.S18,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

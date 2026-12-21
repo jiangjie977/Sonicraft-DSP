@@ -165,6 +165,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
@@ -217,7 +218,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
             Column {
                 Text(
                     text = stringResource(R.string.ir_title),
-                    fontSize = 13.sp,
+                    fontSize = ScType.S13,
                     fontWeight = FontWeight.Bold,
                     color = ScColors.TextMain,
                 )
@@ -228,7 +229,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                         val totalMb = irLibrary.sumOf { it.sizeBytes } / 1048576.0
                         stringResource(R.string.ir_summary, irLibrary.size, "%.1f".format(totalMb))
                     },
-                    fontSize = 11.sp,
+                    fontSize = ScType.S11,
                     color = ScColors.TextSub,
                 )
             }
@@ -244,7 +245,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                     value = irQuery,
                     onValueChange = { irQuery = it },
                     singleLine = true,
-                    textStyle = TextStyle(fontSize = 13.sp, color = ScColors.TextMain),
+                    textStyle = TextStyle(fontSize = ScType.S13, color = ScColors.TextMain),
                     cursorBrush = Brush.verticalGradient(
                         listOf(ScColors.Primary, ScColors.Primary),
                     ),
@@ -253,7 +254,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                             if (irQuery.isEmpty()) {
                                 Text(
                                     text = stringResource(R.string.ir_search_placeholder),
-                                    fontSize = 13.sp,
+                                    fontSize = ScType.S13,
                                     color = ScColors.TextSub,
                                 )
                             }
@@ -265,7 +266,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                 if (irQuery.isNotEmpty()) {
                     Text(
                         text = stringResource(R.string.ir_clear),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.Primary,
                         modifier = Modifier
                             .clip(rowShape)
@@ -326,7 +327,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                         if (irProgress.total > 0) append("${irProgress.done}/${irProgress.total}") else append("…")
                         if (irProgress.current.isNotBlank()) append("：${irProgress.current}")
                     },
-                    fontSize = 11.sp,
+                    fontSize = ScType.S11,
                     color = ScColors.TextSub,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -359,13 +360,13 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = stringResource(R.string.ir_dir_empty),
-                        fontSize = 13.sp,
+                        fontSize = ScType.S13,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextSub,
                     )
                     Text(
                         text = stringResource(R.string.ir_dir_empty_hint),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.TextSub,
                     )
                 }
@@ -385,13 +386,13 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                     ) {
                         Text(
                             text = stringResource(R.string.ir_all_files, irLibrary.size),
-                            fontSize = 11.sp,
+                            fontSize = ScType.S11,
                             color = ScColors.TextSub,
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         Text(
                             text = if (irListShown) stringResource(R.string.ss_collapse) else stringResource(R.string.ss_expand),
-                            fontSize = 10.sp,
+                            fontSize = ScType.S10,
                             color = ScColors.Primary,
                         )
                     }
@@ -443,7 +444,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                                 ) {
                                     Text(
                                         text = "IR",
-                                        fontSize = 9.sp,
+                                        fontSize = ScType.S10,
                                         fontWeight = FontWeight.Bold,
                                         color = if (active) Color.White else ScColors.TextSub,
                                     )
@@ -456,7 +457,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                                     Text(
                                         // 完整文件名（含后缀，去 ir_ 旧前缀）——区分 .irs/.wav 来源格式
                                         text = entry.file.removePrefix("ir_") + if (active) "  ✓" else "",
-                                        fontSize = 12.sp,
+                                        fontSize = ScType.S12,
                                         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                         color = ScColors.TextMain,
                                         maxLines = 1,
@@ -468,7 +469,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                                             entry.sizeBytes >= 1048576 -> "%.2fMB".format(entry.sizeBytes / 1048576.0)
                                             else -> "%.0fKB".format(entry.sizeBytes / 1024.0)
                                         },
-                                        fontSize = 10.sp,
+                                        fontSize = ScType.S10,
                                         color = ScColors.TextSub,
                                     )
                                 }
@@ -489,7 +490,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
                                 Text(
                                     text = if (isFav) "★" else "☆",
                                     color = if (isFav) ScColors.Star else ScColors.TextSub,
-                                    fontSize = 15.sp,
+                                    fontSize = ScType.S15,
                                     modifier = Modifier
                                         .clip(rowShape)
                                         .clickable { viewModel.toggleIrFavorite(entry.name) }
@@ -502,7 +503,7 @@ fun ScIrLibraryContent(viewModel: MainViewModel) {
             if (visibleIrLibrary.isEmpty()) {
                 Text(
                     text = stringResource(R.string.ir_no_match, irQuery.trim()),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = ScColors.TextSub,
                     modifier = Modifier.padding(start = 2.dp),
                 )

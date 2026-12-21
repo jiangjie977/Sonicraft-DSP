@@ -11,6 +11,7 @@ import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.components.ScKnob
 import com.jiangjie.Sonicraft.ui.components.scNoRippleClick
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScStatus
 import androidx.compose.foundation.Canvas
@@ -174,14 +175,14 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         ) {
             Text(
                 text = stringResource(R.string.eq_bands_count, eqMode),
-                fontSize = 12.sp,
+                fontSize = ScType.S12,
                 modifier = Modifier
                     .clickable { numEditValue = eqMode.toString(); numEditField = "bands" }
                     .padding(vertical = 4.dp),
             )
             Text(
                 text = stringResource(R.string.eq_add_band),
-                fontSize = 12.sp,
+                fontSize = ScType.S12,
                 color = if (eqMode < 31) Color.Unspecified else ScPalette.Gray,
                 modifier = Modifier
                     .clickable(enabled = eqMode < 31) {
@@ -192,7 +193,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             )
             Text(
                 text = stringResource(R.string.eq_remove_band),
-                fontSize = 12.sp,
+                fontSize = ScType.S12,
                 color = if (eqMode > 1) Color.Unspecified else ScPalette.Gray,
                 modifier = Modifier
                     .clickable(enabled = eqMode > 1) { viewModel.removeEqBand(selectedBand) }
@@ -218,7 +219,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             listOf(10, 15, 31).forEach { m ->
                 Text(
                     text = if (eqMode == m) "● $m" else "$m",
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     fontWeight = if (eqMode == m) androidx.compose.ui.text.font.FontWeight.Bold
                     else androidx.compose.ui.text.font.FontWeight.Normal,
                     modifier = Modifier
@@ -228,7 +229,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             }
             Text(
                 text = stringResource(R.string.eq_selected_band, selectedBand + 1),
-                fontSize = 12.sp,
+                fontSize = ScType.S12,
                 modifier = Modifier.clickable(enabled = debuggable) {
                     axisTapCount++
                     if (axisTapCount >= 8) {
@@ -246,11 +247,11 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         // 连点「选中段 N」8 次打开，release 包永不显示。
         CompositionLocalProvider(LocalMinimumInteractiveComponentEnforcement provides false) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "<", fontSize = 11.sp, modifier = Modifier.clickable { applyAxisTransform((axisLo + axisHi) / 2f, -80f, 1f, 300f) }.padding(horizontal = 10.dp, vertical = 2.dp))
-            Text(text = "+", fontSize = 11.sp, modifier = Modifier.clickable { applyAxisTransform((axisLo + axisHi) / 2f, 0f, 0.5f, 300f) }.padding(horizontal = 10.dp, vertical = 2.dp))
-            Text(text = "view %.0fHz ~ %.1fkHz (tap=reset)".format(axisLo.toDouble(), (axisHi / 1000f).toDouble()), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable { axisLo = 20f; axisHi = 20000f })
-            Text(text = "-", fontSize = 11.sp, modifier = Modifier.clickable { applyAxisTransform((axisLo + axisHi) / 2f, 0f, 2f, 300f) }.padding(horizontal = 10.dp, vertical = 2.dp))
-            Text(text = ">", fontSize = 11.sp, modifier = Modifier.clickable { applyAxisTransform((axisLo + axisHi) / 2f, 80f, 1f, 300f) }.padding(horizontal = 10.dp, vertical = 2.dp))
+            Text(text = "<", fontSize = ScType.S11, modifier = Modifier.clickable { applyAxisTransform((axisLo + axisHi) / 2f, -80f, 1f, 300f) }.padding(horizontal = 10.dp, vertical = 2.dp))
+            Text(text = "+", fontSize = ScType.S11, modifier = Modifier.clickable { applyAxisTransform((axisLo + axisHi) / 2f, 0f, 0.5f, 300f) }.padding(horizontal = 10.dp, vertical = 2.dp))
+            Text(text = "view %.0fHz ~ %.1fkHz (tap=reset)".format(axisLo.toDouble(), (axisHi / 1000f).toDouble()), fontSize = ScType.S11, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable { axisLo = 20f; axisHi = 20000f })
+            Text(text = "-", fontSize = ScType.S11, modifier = Modifier.clickable { applyAxisTransform((axisLo + axisHi) / 2f, 0f, 2f, 300f) }.padding(horizontal = 10.dp, vertical = 2.dp))
+            Text(text = ">", fontSize = ScType.S11, modifier = Modifier.clickable { applyAxisTransform((axisLo + axisHi) / 2f, 80f, 1f, 300f) }.padding(horizontal = 10.dp, vertical = 2.dp))
         }
         }
         }
@@ -400,7 +401,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 ) {
                     Text(
                         text = EqMath.label(f),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = if (sel) Color.White else ScColors.TextMain,
                     )
                 }
@@ -449,12 +450,12 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         val selType = eqBandTypes.getOrElse(selectedBand) { 0 }
         // 段类型（对齐 早期定制版 PK/LSC/HSC 下拉）：PK=钟形峰、LSC=低架、HSC=高架
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(text = stringResource(R.string.eq_type), fontSize = 13.sp)
+            Text(text = stringResource(R.string.eq_type), fontSize = ScType.S13)
             listOf(0 to "PK", 1 to "LSC", 2 to "HSC").forEach { (t, name) ->
                 TextButton(onClick = { viewModel.setEqBandType(selectedBand, t) }) {
                     Text(
                         text = if (selType == t) "● $name" else name,
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         fontWeight = if (selType == t) androidx.compose.ui.text.font.FontWeight.Bold
                         else androidx.compose.ui.text.font.FontWeight.Normal,
                     )
@@ -464,12 +465,12 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         if (selType != 0) {
             Text(
                 text = stringResource(R.string.eq_shelf_note),
-                fontSize = 11.sp,
+                fontSize = ScType.S11,
                 color = ScColors.TextSub,
             )
         }
         Row {
-            Text(text = stringResource(R.string.eq_presets), fontSize = 13.sp)
+            Text(text = stringResource(R.string.eq_presets), fontSize = ScType.S13)
             Spacer(modifier = Modifier.weight(1f))
         }
         // 内置预设：10 个一行铺不下（人声之后被截断）→ U9p5 改横向可滑动。
@@ -481,16 +482,16 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         ) {
             EqMath.BUILTIN.forEach { (name, points) ->
                 TextButton(onClick = { viewModel.applyEqPresetCurve(points) }) {
-                    Text(text = name, fontSize = 12.sp)
+                    Text(text = name, fontSize = ScType.S12)
                 }
             }
         }
         // 自定义预设（关键帧：完整快照=模式+增益+Q+频率）
         Row(modifier = Modifier.fillMaxWidth()) {
-            Text(text = stringResource(R.string.eq_custom_presets), fontSize = 13.sp)
+            Text(text = stringResource(R.string.eq_custom_presets), fontSize = ScType.S13)
             Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = { presetName = ""; showSaveDialog = true }) {
-                Text(text = stringResource(R.string.eq_save_current_btn), fontSize = 12.sp)
+                Text(text = stringResource(R.string.eq_save_current_btn), fontSize = ScType.S12)
             }
         }
         // 自定义预设列表：同样横向可滑动（U9p5，与内置预设行一致）
@@ -502,10 +503,10 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             eqUserPresets.forEach { p ->
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     TextButton(onClick = { viewModel.applyEqUserPreset(p) }) {
-                        Text(text = p.name, fontSize = 12.sp)
+                        Text(text = p.name, fontSize = ScType.S12)
                     }
                     TextButton(onClick = { viewModel.deleteEqUserPreset(p.name) }) {
-                        Text(text = "\u00d7", fontSize = 12.sp)
+                        Text(text = "\u00d7", fontSize = ScType.S12)
                     }
                 }
             }
@@ -562,7 +563,7 @@ fun MultiBandEqPanel(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 title = { Text(text = title) },
                 text = {
                     Column {
-                        Text(text = stringResource(R.string.eq_range, hint), fontSize = 12.sp, color = ScColors.TextSub)
+                        Text(text = stringResource(R.string.eq_range, hint), fontSize = ScType.S12, color = ScColors.TextSub)
                         androidx.compose.material3.OutlinedTextField(
                             value = numEditValue,
                             onValueChange = { numEditValue = it },
@@ -1078,13 +1079,13 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
             ) {
                 Text(
                     text = stringResource(R.string.eq_actual_response),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     color = ScColors.TextMain,
                 )
                 Text(
                     text = if (enabled) "PEQ + AutoEq" else stringResource(R.string.eq_peq_only),
-                    fontSize = 10.sp,
+                    fontSize = ScType.S10,
                     color = ScColors.TextSub,
                 )
             }
@@ -1100,13 +1101,13 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
             )
             Text(
                 text = stringResource(R.string.eq_curve_note),
-                fontSize = 10.sp,
+                fontSize = ScType.S10,
                 color = ScColors.TextSub,
             )
             // ---- 导入（下移到曲线下方；按钮样式，标签在上）----
             Text(
                 text = stringResource(R.string.eq_import_autoeq),
-                fontSize = 12.sp,
+                fontSize = ScType.S12,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 color = ScColors.TextMain,
             )
@@ -1131,7 +1132,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         horizontal = 6.dp, vertical = 6.dp,
                     ),
                 ) {
-                    Text(stringResource(R.string.eq_import_file), fontSize = 12.sp, maxLines = 1)
+                    Text(stringResource(R.string.eq_import_file), fontSize = ScType.S12, maxLines = 1)
                 }
                 androidx.compose.material3.OutlinedButton(
                     onClick = {
@@ -1149,7 +1150,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         horizontal = 6.dp, vertical = 6.dp,
                     ),
                 ) {
-                    Text(stringResource(R.string.eq_import_zip), fontSize = 12.sp, maxLines = 1)
+                    Text(stringResource(R.string.eq_import_zip), fontSize = ScType.S12, maxLines = 1)
                 }
                 androidx.compose.material3.OutlinedButton(
                     onClick = {
@@ -1164,13 +1165,13 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         horizontal = 6.dp, vertical = 6.dp,
                     ),
                 ) {
-                    Text(stringResource(R.string.eq_import_paste), fontSize = 12.sp, maxLines = 1)
+                    Text(stringResource(R.string.eq_import_paste), fontSize = ScType.S12, maxLines = 1)
                 }
             }
             autoEqMsg?.let {
                 Text(
                     text = it,
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = if (autoEqOk == false) ScStatus.Error else ScColors.Primary,
                 )
             }
@@ -1194,12 +1195,12 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                     (if (libQuery.isNotBlank()) stringResource(R.string.eq_lib_match, libFiltered.size) else "") +
                                     stringResource(R.string.eq_lib_tap_load) +
                                     (if (libFiltered.size > 5) stringResource(R.string.eq_lib_scroll) else ""),
-                            fontSize = 11.sp,
+                            fontSize = ScType.S11,
                             color = ScColors.TextSub,
                         )
                         Text(
                             text = if (libExpanded) " ▾" else " ▸",
-                            fontSize = 11.sp,
+                            fontSize = ScType.S11,
                             color = ScColors.TextSub,
                         )
                     }
@@ -1207,7 +1208,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                     if (libSelectMode) {
                         Text(
                             text = stringResource(R.string.eq_delete_selected),
-                            fontSize = 11.sp,
+                            fontSize = ScType.S11,
                             color = ScColors.DangerStrong,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -1220,7 +1221,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         )
                         Text(
                             text = stringResource(R.string.eq_done),
-                            fontSize = 11.sp,
+                            fontSize = ScType.S11,
                             color = ScColors.Primary,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -1233,7 +1234,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                     } else {
                         Text(
                             text = stringResource(R.string.eq_multi_select),
-                            fontSize = 11.sp,
+                            fontSize = ScType.S11,
                             color = ScColors.TextSub,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -1245,7 +1246,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         )
                         Text(
                             text = stringResource(R.string.eq_save_current),
-                            fontSize = 11.sp,
+                            fontSize = ScType.S11,
                             color = ScColors.Primary,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -1260,15 +1261,15 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         value = libQuery,
                         onValueChange = { libQuery = it },
                         singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp),
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = ScType.S12),
                         placeholder = {
-                            Text(stringResource(R.string.eq_search_placeholder), fontSize = 12.sp, color = ScColors.TextSub)
+                            Text(stringResource(R.string.eq_search_placeholder), fontSize = ScType.S12, color = ScColors.TextSub)
                         },
                         trailingIcon = {
                             if (libQuery.isNotEmpty()) {
                                 Text(
                                     text = "✕",
-                                    fontSize = 13.sp,
+                                    fontSize = ScType.S13,
                                     color = ScColors.TextSub,
                                     modifier = Modifier
                                         .clickable { libQuery = "" }
@@ -1291,7 +1292,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                 if (libFiltered.isEmpty() && libQuery.isNotBlank()) {
                     Text(
                         text = stringResource(R.string.eq_no_match, libQuery),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.TextSub,
                         modifier = Modifier.padding(vertical = 6.dp),
                     )
@@ -1331,20 +1332,20 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = item.name,
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 color = ScColors.TextMain,
                             )
                             Text(
                                 text = stringResource(R.string.eq_item_meta, item.mode, "%+.1f".format(item.preampDb)) +
                                     if (item.name == source) stringResource(R.string.eq_item_active) else "",
-                                fontSize = 10.sp,
+                                fontSize = ScType.S10,
                                 color = ScColors.TextSub,
                             )
                         }
                         if (!libSelectMode) {
                             Text(
                                 text = stringResource(R.string.eq_rename),
-                                fontSize = 11.sp,
+                                fontSize = ScType.S11,
                                 color = ScColors.Primary,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
@@ -1357,7 +1358,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                             )
                             Text(
                                 text = stringResource(R.string.common_delete),
-                                fontSize = 11.sp,
+                                fontSize = ScType.S11,
                                 color = ScColors.DangerStrong,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
@@ -1373,11 +1374,11 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
             if (importError != null) {
                 ScAlertDialog(
                     onDismissRequest = { importError = null },
-                    title = { Text(stringResource(R.string.eq_import_failed), fontSize = 14.sp) },
+                    title = { Text(stringResource(R.string.eq_import_failed), fontSize = ScType.S14) },
                     text = {
                         Text(
                             text = importError ?: "",
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             color = ScColors.TextSub,
                         )
                     },
@@ -1389,11 +1390,11 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
             if (zipSummary != null) {
                 ScAlertDialog(
                     onDismissRequest = { zipSummary = null },
-                    title = { Text(stringResource(R.string.eq_batch_result_title), fontSize = 14.sp) },
+                    title = { Text(stringResource(R.string.eq_batch_result_title), fontSize = ScType.S14) },
                     text = {
                         Text(
                             text = zipSummary ?: "",
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             color = ScColors.TextSub,
                         )
                     },
@@ -1408,7 +1409,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         renameTarget = null
                         renameErr = null
                     },
-                    title = { Text(stringResource(R.string.eq_rename_title), fontSize = 14.sp) },
+                    title = { Text(stringResource(R.string.eq_rename_title), fontSize = ScType.S14) },
                     text = {
                         Column {
                             androidx.compose.material3.OutlinedTextField(
@@ -1418,13 +1419,13 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                     renameErr = null
                                 },
                                 singleLine = true,
-                                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
+                                textStyle = androidx.compose.ui.text.TextStyle(fontSize = ScType.S13),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             renameErr?.let {
                                 Text(
                                     text = it,
-                                    fontSize = 11.sp,
+                                    fontSize = ScType.S11,
                                     color = ScStatus.Error,
                                     modifier = Modifier.padding(top = 6.dp),
                                 )
@@ -1471,7 +1472,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                         Text(
                             text = autoEqFileName?.let { stringResource(R.string.eq_autoeq_import_with_name, it) }
                                 ?: stringResource(R.string.eq_paste_autoeq_placeholder),
-                            fontSize = 15.sp,
+                            fontSize = ScType.S15,
                         )
                     },
                     text = {
@@ -1487,7 +1488,7 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                 placeholder = {
                                     Text(
                                         text = stringResource(R.string.eq_autoeq_supported),
-                                        fontSize = 11.sp,
+                                        fontSize = ScType.S11,
                                     )
                                 },
                                 minLines = 3,
@@ -1524,11 +1525,11 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                                 }
                             }
                             if (previewInfo != null) {
-                                Text(text = previewInfo, fontSize = 11.sp, color = ScColors.TextSub)
+                                Text(text = previewInfo, fontSize = ScType.S11, color = ScColors.TextSub)
                             } else if (autoEqText.isNotBlank()) {
                                 Text(
                                     text = stringResource(R.string.eq_autoeq_unrecognized),
-                                    fontSize = 11.sp,
+                                    fontSize = ScType.S11,
                                     color = ScStatus.Error,
                                 )
                             }

@@ -27,7 +27,7 @@ import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 import com.jiangjie.Sonicraft.ui.theme.ScColors
 
 /**
- * 玻璃卡面材质层（听汐式，Compose 实现）。
+ * 玻璃卡面材质层（Compose 实现）。
  *
  * 卡片**不贴背景快照**：背景层 BlurEffect（API 31+）+ 卡片半透明令牌直接透出
  * 已模糊/提饱和的背景，本 Modifier 只补材质收尾：
@@ -89,12 +89,12 @@ internal fun DrawScope.drawGlassFinish(
     drawRect(brush = fallback)
 
     if (enabled) {
-        // 极淡噪点（听汐 alpha 2/255）
+        // 极淡噪点（alpha 2/255）
         drawRect(
             brush = ShaderBrush(ImageShader(noise, TileMode.Repeated, TileMode.Repeated)),
             alpha = 2f / 255f,
         )
-        // 顶部高光 + 底部阴影（弱于听汐，避免压过主题色）；
+        // 顶部高光 + 底部阴影（强度收着，避免压过主题色）；
         // 浅色高光随通透度略增，让更透时仍保持清亮光泽
         val clar = appearance.glassClarityBias()
         drawRect(

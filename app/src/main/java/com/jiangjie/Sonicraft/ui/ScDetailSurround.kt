@@ -168,6 +168,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
@@ -237,11 +238,11 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
     vsReport?.let { report ->
         ScAlertDialog(
             onDismissRequest = { vsReport = null },
-            title = { Text(stringResource(R.string.sur_selftest_title), fontSize = 14.sp) },
+            title = { Text(stringResource(R.string.sur_selftest_title), fontSize = ScType.S14) },
             text = {
                 Text(
                     text = report,
-                    fontSize = 9.sp,
+                    fontSize = ScType.S10,
                     lineHeight = 13.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                     softWrap = false,
@@ -299,7 +300,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
 
                     Text(
                         text = stringResource(R.string.sur_sound_mode),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
                     )
@@ -398,7 +399,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     // 解码方式：同一组 12 只虚拟扬声器，两种算法
                     Text(
                         text = stringResource(R.string.sur_decode_type),
-                        fontSize = 11.5.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextSub,
                     )
                     VsChoiceRow(
@@ -555,7 +556,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         } else {
                             stringResource(R.string.sur_not_enabled)
                         },
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = if (s71Enabled) ScColors.Primary else ScColors.TextSub,
                     )
                     ScInfoChip(body = stringResource(R.string.sur_71_info), title = stringResource(R.string.effect_surround))
@@ -583,7 +584,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     // 0 = 参数化（低算力）；1..5 = 实测 HRIR，557 tap 卷积
                     Text(
                         text = stringResource(R.string.sur_hrtf_model),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -616,18 +617,18 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         ) {
                             Text(
                                 text = hrtfModelNames.getOrElse(vsHrtfModel) { stringResource(R.string.sur_hrtf_param) },
-                                fontSize = 13.sp,
+                                fontSize = ScType.S13,
                                 color = ScColors.TextMain,
                             )
                             Spacer(modifier = Modifier.weight(1f))
-                            Text("▾", fontSize = 12.sp, color = ScColors.TextSub)
+                            Text("▾", fontSize = ScType.S12, color = ScColors.TextSub)
                         }
                         DropdownMenu(expanded = hrtfMenu, onDismissRequest = { hrtfMenu = false }) {
                             hrtfModelNames.forEachIndexed { i, name ->
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            name, fontSize = 13.sp,
+                                            name, fontSize = ScType.S13,
                                             color = if (i == vsHrtfModel) ScColors.Primary else ScColors.TextMain,
                                         )
                                     },
@@ -643,7 +644,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     // ---- HRTF 方位密度（仅实测模型生效；参数化模型忽略）----
                     Text(
                         text = stringResource(R.string.sur_hrtf_density),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -657,7 +658,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     // ---- 房间（RIR 卷积，预设名与卷积器一致：小房间/客厅/音乐厅/大教堂）----
                     Text(
                         text = stringResource(R.string.sur_room),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -671,7 +672,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     // ---- 中置模式（关 / 前中置 / 混入前置）----
                     Text(
                         text = stringResource(R.string.sur_center_mode),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -713,7 +714,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         ) {
                             Text(
                                 text = centerModeName,
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 maxLines = 1,
                                 fontWeight = FontWeight.Bold,
                                 color = when {
@@ -739,7 +740,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
 
                     Text(
                         text = stringResource(R.string.sur_lfe_source),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -753,7 +754,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     // ---- 其他控制：声道 Trim（折叠）/ 声像定位自检 ----
                     Text(
                         text = stringResource(R.string.sur_other_controls),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 14.dp),
                     )
@@ -776,7 +777,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         ) {
                             Text(
                                 stringResource(R.string.sur_channel_trim),
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 color = if (vsTrimOpen) Color.White else ScColors.TextMain,
                             )
                         }
@@ -816,7 +817,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         ) {
                             Text(
                                 if (vsTesting) stringResource(R.string.sur_selftest_running) else stringResource(R.string.sur_selftest_btn),
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 color = ScColors.TextMain,
                             )
                         }
@@ -986,7 +987,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                                                 TextButton(onClick = {
                                                     if (s71Enabled && !vsEnabled) viewModel.resetS71Trims() else viewModel.resetVsTrims()
                                                 }) {
-                                                    Text(stringResource(R.string.sur_reset_defaults), fontSize = 12.sp)
+                                                    Text(stringResource(R.string.sur_reset_defaults), fontSize = ScType.S12)
                                                 }
                                             }
                         
@@ -996,7 +997,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                                             ) {
                                                 Text(
                                                     text = stringResource(R.string.sur_decode_only),
-                                                    fontSize = 12.sp,
+                                                    fontSize = ScType.S12,
                                                     color = ScColors.TextMain,
                                                     modifier = Modifier.weight(1f),
                                                 )
@@ -1007,7 +1008,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                                             }
                                             Text(
                                                 text = stringResource(R.string.sur_scroll_channels),
-                                                fontSize = 10.sp,
+                                                fontSize = ScType.S10,
                                                 color = ScColors.TextSub,
                                                 modifier = Modifier.padding(bottom = 4.dp),
                                             )
@@ -1113,8 +1114,8 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(stringResource(R.string.sur_fb_enhance), fontSize = 11.sp, color = ScColors.TextMain)
-                        Text(stringResource(R.string.sur_fb_note), fontSize = 10.sp, color = ScColors.TextSub)
+                        Text(stringResource(R.string.sur_fb_enhance), fontSize = ScType.S11, color = ScColors.TextMain)
+                        Text(stringResource(R.string.sur_fb_note), fontSize = ScType.S10, color = ScColors.TextSub)
                         Spacer(modifier = Modifier.weight(1f))
                         ScTinySwitch(
                             checked = spatial3DFrontBack,
@@ -1128,14 +1129,14 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(stringResource(R.string.sur_speed), fontSize = 11.sp, color = ScColors.TextMain)
+                            Text(stringResource(R.string.sur_speed), fontSize = ScType.S11, color = ScColors.TextMain)
                             androidx.compose.material3.Slider(
                                 value = spatial3DSpeed,
                                 onValueChange = { viewModel.setSpatial3DSpeed(it) },
                                 valueRange = 10f..360f,
                                 modifier = Modifier.weight(1f),
                             )
-                            Text("%.0f°/s".format(spatial3DSpeed), fontSize = 11.sp, color = ScColors.TextSub)
+                            Text("%.0f°/s".format(spatial3DSpeed), fontSize = ScType.S11, color = ScColors.TextSub)
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         ScInfoChip(
@@ -1176,7 +1177,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     )
                     Text(
                         text = stringResource(R.string.sur_diff_delay, "%.1f".format(diffSurroundDelayMs)),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.TextSub,
                     )
                 }
@@ -1197,8 +1198,8 @@ private fun Spatial3DReadout(label: String, value: String, modifier: Modifier = 
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(label, fontSize = 10.sp, color = ScColors.TextSub)
-        Text(value, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        Text(label, fontSize = ScType.S10, color = ScColors.TextSub)
+        Text(value, fontSize = ScType.S14, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             color = ScColors.TextMain)
     }
 }
@@ -1229,7 +1230,7 @@ private fun Spatial3DModeButton(
     ) {
         Text(
             text = text,
-            fontSize = 12.sp,
+            fontSize = ScType.S12,
             fontWeight = if (active) androidx.compose.ui.text.font.FontWeight.Bold
             else androidx.compose.ui.text.font.FontWeight.Normal,
             color = if (active) Color.White else ScColors.TextMain,
@@ -1348,17 +1349,17 @@ private fun Spatial3DStage(
                 style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f))
         }
         // 方位/高度标签
-        Text(stringResource(R.string.sur_deg_front), fontSize = 10.sp, color = ScColors.TextSub,
+        Text(stringResource(R.string.sur_deg_front), fontSize = ScType.S10, color = ScColors.TextSub,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp))
-        Text(stringResource(R.string.sur_deg_back), fontSize = 10.sp, color = ScColors.TextSub,
+        Text(stringResource(R.string.sur_deg_back), fontSize = ScType.S10, color = ScColors.TextSub,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp))
-        Text(stringResource(R.string.sur_deg_left), fontSize = 10.sp, color = ScColors.TextSub,
+        Text(stringResource(R.string.sur_deg_left), fontSize = ScType.S10, color = ScColors.TextSub,
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp))
-        Text(stringResource(R.string.sur_deg_right), fontSize = 10.sp, color = ScColors.TextSub,
+        Text(stringResource(R.string.sur_deg_right), fontSize = ScType.S10, color = ScColors.TextSub,
             modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
-        Text(stringResource(R.string.sur_deg_up), fontSize = 9.sp, color = ScColors.TextSub.copy(alpha = 0.75f),
+        Text(stringResource(R.string.sur_deg_up), fontSize = ScType.S10, color = ScColors.TextSub.copy(alpha = 0.75f),
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 22.dp))
-        Text(stringResource(R.string.sur_deg_down), fontSize = 9.sp, color = ScColors.TextSub.copy(alpha = 0.75f),
+        Text(stringResource(R.string.sur_deg_down), fontSize = ScType.S10, color = ScColors.TextSub.copy(alpha = 0.75f),
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp))
     }
 }
@@ -1402,10 +1403,10 @@ private fun VsGainRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(text = label, fontSize = 12.sp, color = ScColors.TextMain)
+            Text(text = label, fontSize = ScType.S12, color = ScColors.TextMain)
             Text(
                 text = if (suffix == " dB") "%+.1f dB".format(value) else "%.2f%s".format(value, suffix),
-                fontSize = 11.sp,
+                fontSize = ScType.S11,
                 color = ScColors.TextSub,
             )
         }
@@ -1455,14 +1456,14 @@ private fun VsTrimColumn(
         }
         Text(
             text = if (muted) stringResource(R.string.sur_muted) else "%.1f".format(value),
-            fontSize = 10.sp,
+            fontSize = ScType.S10,
             color = if (muted) ScColors.TextSub else ScColors.TextMain,
         )
         ScTinySwitch(
             checked = muted,
             onCheckedChange = onMute,
         )
-        Text(text = name, fontSize = 11.sp, color = ScColors.TextSub)
+        Text(text = name, fontSize = ScType.S11, color = ScColors.TextSub)
     }
 }
 
@@ -1513,7 +1514,7 @@ private fun VsChoiceRow(
             ) {
                 Text(
                     text = text,
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     maxLines = 1,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                     color = when {
@@ -1558,7 +1559,7 @@ internal fun VsButtonToggle(
     ) {
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = ScType.S11,
             maxLines = 1,
             fontWeight = if (checked) FontWeight.Bold else FontWeight.Normal,
             color = when {

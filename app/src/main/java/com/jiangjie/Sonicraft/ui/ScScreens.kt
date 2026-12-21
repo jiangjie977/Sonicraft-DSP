@@ -165,6 +165,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
@@ -208,7 +209,7 @@ internal fun ScEffectDetailPage(
             ) {
                 Text(
                     text = "‹",
-                    fontSize = 16.sp,
+                    fontSize = ScType.S16,
                     fontWeight = FontWeight.Bold,
                     color = ScColors.TextMain,
                 )
@@ -216,12 +217,12 @@ internal fun ScEffectDetailPage(
             Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
                 Text(
                     text = title,
-                    fontSize = 17.sp,
+                    fontSize = ScType.S16,
                     fontWeight = FontWeight.Bold,
                     color = ScColors.TextMain,
                 )
                 if (subtitle.isNotBlank()) {
-                    Text(text = subtitle, fontSize = 11.sp, color = ScColors.TextSub)
+                    Text(text = subtitle, fontSize = ScType.S11, color = ScColors.TextSub)
                 }
             }
             if (enabled != null && onEnabledChange != null) {

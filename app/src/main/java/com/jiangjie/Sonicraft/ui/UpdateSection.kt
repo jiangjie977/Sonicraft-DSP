@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.components.ScCard
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.update.UpdateCenter
 import com.jiangjie.Sonicraft.update.UpdateSource
 import kotlinx.coroutines.launch
@@ -78,7 +79,7 @@ fun ScUpdateSection() {
                         )
                     }
                     message?.let {
-                        Text(text = it, fontSize = 11.sp, color = ScColors.TextSub)
+                        Text(text = it, fontSize = ScType.S11, color = ScColors.TextSub)
                     }
                 }
             }

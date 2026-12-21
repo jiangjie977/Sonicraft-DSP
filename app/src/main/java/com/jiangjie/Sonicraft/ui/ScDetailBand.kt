@@ -164,6 +164,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
@@ -236,7 +237,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                 // 联动开关（P2）：开 = 改任一段的段内参数同步三段；关 = 各段独立
                 Text(
                     text = if (linked) stringResource(R.string.band_linked) else stringResource(R.string.band_independent),
-                    fontSize = 10.sp,
+                    fontSize = ScType.S10,
                     fontWeight = if (linked) FontWeight.Bold else FontWeight.Normal,
                     color = if (linked) ScColors.Primary else ScColors.TextSub,
                     modifier = Modifier
@@ -251,7 +252,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                 for (slot in listOf('A', 'B')) {
                     Text(
                         text = slot.toString(),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         fontWeight = if (abSlot == slot) FontWeight.Bold else FontWeight.Normal,
                         color = if (abSlot == slot) ScColors.Primary else ScColors.TextSub,
                         modifier = Modifier
@@ -276,7 +277,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
             if (multibandExpanded) {
             Text(
                 text = stringResource(R.string.band_info),
-                fontSize = 11.sp,
+                fontSize = ScType.S11,
                 color = ScColors.TextSub,
             )
             // 计量数据在此 collect：标题行的总 GR 与三段表共用同一份，
@@ -326,7 +327,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                     ) {
                         Text(
                             text = stringResource(R.string.band_total_gr),
-                            fontSize = 9.sp,
+                            fontSize = ScType.S10,
                             fontWeight = if (mbOn) FontWeight.Bold else FontWeight.Normal,
                             color = if (mbOn) ScColors.GlowGreen else ScDecorative.VfdOffText,
                         )
@@ -390,7 +391,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                         Text(
                             text = if (kotlin.math.abs(grMax) < 0.05f) "0.0 dB"
                             else "%.1f dB".format(grMax),
-                            fontSize = 10.sp,
+                            fontSize = ScType.S10,
                             fontWeight = FontWeight.Bold,
                             // 等宽 + 右对齐 + **固定宽度**：
                             // 数字是 Row 里除 weight(1f) 之外的固定项，若让它按内容自适应，
@@ -508,7 +509,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                "LOW", fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                "LOW", fontSize = ScType.S13, fontWeight = FontWeight.Bold,
                                 color = lowFg, maxLines = 1,
                             )
                         }
@@ -523,13 +524,13 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                "MID", fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                "MID", fontSize = ScType.S13, fontWeight = FontWeight.Bold,
                                 color = midFg, maxLines = 1,
                             )
                         }
                         Box(Modifier.weight((1f - n2).coerceAtLeast(0.02f)), contentAlignment = Alignment.Center) {
                             Text(
-                                "HIGH", fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                "HIGH", fontSize = ScType.S13, fontWeight = FontWeight.Bold,
                                 color = highFg, maxLines = 1,
                             )
                         }
@@ -625,7 +626,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                         title = {
                             Text(
                                 text = if (splitInput == 1) stringResource(R.string.band_xover_low) else stringResource(R.string.band_xover_mid),
-                                fontSize = 15.sp,
+                                fontSize = ScType.S15,
                             )
                         },
                         text = {
@@ -637,7 +638,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                                 label = {
                                     Text(
                                         "${"%.0f".format(r.start)} ~ ${"%.0f".format(r.endInclusive)} Hz",
-                                        fontSize = 11.sp,
+                                        fontSize = ScType.S11,
                                     )
                                 },
                             )
@@ -669,7 +670,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                     // 用竖线对应的段色，省掉「低/中」这类文字前缀
                     Text(
                         text = "${"%.0f".format(multibandParams[18])} Hz",
-                        fontSize = 10.sp,
+                        fontSize = ScType.S10,
                         color = lowFg,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -678,7 +679,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                     )
                     Text(
                         text = "${"%.0f".format(multibandParams[19])} Hz",
-                        fontSize = 10.sp,
+                        fontSize = ScType.S10,
                         color = highFg,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -756,7 +757,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = names[b],
-                                    fontSize = 11.sp,
+                                    fontSize = ScType.S11,
                                     fontWeight = FontWeight.Bold,
                                     color = accents[b],
                                 )
@@ -834,7 +835,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                                 val tint = if (active) accents[b] else ScColors.TextSub
                                 Text(
                                     text = stringResource(R.string.band_makeup, "%+.0fdB".format(-grNow)),
-                                    fontSize = 10.sp,
+                                    fontSize = ScType.S10,
                                     fontWeight = FontWeight.Bold,
                                     color = if (active) tint else tint.copy(alpha = 0.38f),
                                     modifier = Modifier
@@ -851,7 +852,7 @@ private fun ScMultibandCard(viewModel: MainViewModel) {
                             // 默认收起省约 60dp；点任一段三段同步展开，保持三等高。
                             Text(
                                 text = if (paramsExpandedAll) stringResource(R.string.band_collapse) else stringResource(R.string.band_more),
-                                fontSize = 10.sp,
+                                fontSize = ScType.S10,
                                 color = ScColors.TextSub,
                                 modifier = Modifier
                                     .padding(top = 2.dp)
@@ -1175,14 +1176,14 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                 ) {
                     Text(
                         text = stringResource(R.string.band_advanced),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         fontWeight = FontWeight.Medium,
                         color = ScColors.TextSub,
                     )
                     Spacer(modifier = Modifier.weight(1f))
                     Text(
                         text = if (advOpen) "▾" else "▸",
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextSub,
                     )
                 }
@@ -1225,13 +1226,13 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.band_detect), fontSize = 11.sp, color = ScColors.TextSub)
+                        Text(stringResource(R.string.band_detect), fontSize = ScType.S11, color = ScColors.TextSub)
                         Spacer(modifier = Modifier.width(6.dp))
                         ScAdvChip("Peak", compressorDetect < 0.5f) { viewModel.setCompressorDetect(0f) }
                         Spacer(modifier = Modifier.width(4.dp))
                         ScAdvChip("RMS", compressorDetect >= 0.5f) { viewModel.setCompressorDetect(1f) }
                         Spacer(modifier = Modifier.weight(1f))
-                        Text(stringResource(R.string.band_oversample), fontSize = 11.sp, color = ScColors.TextSub)
+                        Text(stringResource(R.string.band_oversample), fontSize = ScType.S11, color = ScColors.TextSub)
                         Spacer(modifier = Modifier.width(6.dp))
                         ScAdvChip(stringResource(R.string.common_off), compressorOversample < 1.5f) { viewModel.setCompressorOversample(1f) }
                         Spacer(modifier = Modifier.width(4.dp))
@@ -1247,7 +1248,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.band_sidechain_hp), fontSize = 11.sp, color = ScColors.TextSub)
+                        Text(stringResource(R.string.band_sidechain_hp), fontSize = ScType.S11, color = ScColors.TextSub)
                         Spacer(modifier = Modifier.width(6.dp))
                         for ((hz, label) in listOf(0f to stringResource(R.string.common_off), 80f to "80", 120f to "120", 200f to "200")) {
                             ScAdvChip(
@@ -1262,7 +1263,7 @@ private fun ScCompressorCard(viewModel: MainViewModel) {
                     if (compressorLookahead > 0.05f) {
                         Text(
                             text = stringResource(R.string.band_lookahead_latency, "%.1f".format(compressorLookahead)),
-                            fontSize = 10.sp,
+                            fontSize = ScType.S10,
                             color = ScColors.TextSub,
                             modifier = Modifier.padding(top = 4.dp),
                         )
@@ -1305,7 +1306,7 @@ internal fun ScWidthDetailContent(viewModel: MainViewModel) {
                     )
                     Text(
                         text = stringResource(R.string.band_ms_desc),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.TextSub,
                     )
                 }

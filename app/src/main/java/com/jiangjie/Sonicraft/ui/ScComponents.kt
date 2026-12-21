@@ -167,6 +167,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
@@ -215,7 +216,7 @@ internal fun ScBandMeterGroup(
             specs.forEach { s ->
                 Text(
                     text = s.tag,
-                    fontSize = 10.sp,
+                    fontSize = ScType.S10,
                     color = ScColors.TextSub,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -245,7 +246,7 @@ internal fun ScBandMeterGroup(
             specs.forEach { s ->
                 Text(
                     text = meterText(s.value, s.isGr),
-                    fontSize = 10.sp,
+                    fontSize = ScType.S10,
                     color = meterTextColor(s.value, s.isGr),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -314,7 +315,7 @@ internal fun ScVfdMeterColumn(
         // 不是发光段——真实设备断电时丝印依然清晰，不随 dim 变暗。
         Text(
             text = label,
-            fontSize = 9.sp,
+            fontSize = ScType.S10,
             fontWeight = FontWeight.Medium,
             color = ScColors.TextMuted,
             maxLines = 1,
@@ -373,7 +374,7 @@ internal fun ScVfdMeterColumn(
         }
         Text(
             text = meterText(value, isGr),
-            fontSize = 8.5.sp,
+            fontSize = ScType.S10,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,   // 等宽：数值宽度恒定，三列对齐稳定
             textAlign = TextAlign.Center,
@@ -532,7 +533,7 @@ internal fun ScSlotHeader(
     ) {
         Text(
             text = title,
-            fontSize = 13.sp,
+            fontSize = ScType.S13,
             fontWeight = FontWeight.Bold,
             color = ScColors.TextMain,
             modifier = Modifier.weight(1f),
@@ -547,7 +548,7 @@ internal fun ScSlotHeader(
         }
         Text(
             text = if (expanded) "▾" else "▸",
-            fontSize = 13.sp,
+            fontSize = ScType.S13,
             color = ScColors.TextSub,
             modifier = Modifier.padding(start = 8.dp),
         )
@@ -578,11 +579,11 @@ internal fun ScParamValueCell(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 10.sp, color = ScColors.TextSub, maxLines = 1)
+        Text(label, fontSize = ScType.S10, color = ScColors.TextSub, maxLines = 1)
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = "%.${decimals}f%s".format(value, unit),
-            fontSize = 11.sp,
+            fontSize = ScType.S11,
             color = ScColors.TextMain,
             maxLines = 1,
             modifier = Modifier.clickable {
@@ -594,7 +595,7 @@ internal fun ScParamValueCell(
     if (showInput) {
         ScAlertDialog(
             onDismissRequest = { showInput = false },
-            title = { Text(label, fontSize = 15.sp) },
+            title = { Text(label, fontSize = ScType.S15) },
             text = {
                 OutlinedTextField(
                     value = inputText,
@@ -602,7 +603,7 @@ internal fun ScParamValueCell(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     label = {
-                        Text("${range.start} ~ ${range.endInclusive}", fontSize = 11.sp)
+                        Text("${range.start} ~ ${range.endInclusive}", fontSize = ScType.S11)
                     },
                 )
             },
@@ -794,7 +795,7 @@ internal fun ScInfoChip(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // 双换行分段落，单换行保留在同一段内（避免把列表拆散）
                     body.split("\n\n").forEach { para ->
-                        if (para.isNotBlank()) Text(para, fontSize = 12.sp)
+                        if (para.isNotBlank()) Text(para, fontSize = ScType.S12)
                     }
                 }
             },

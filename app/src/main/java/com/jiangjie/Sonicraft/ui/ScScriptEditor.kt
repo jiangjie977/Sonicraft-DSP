@@ -166,6 +166,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScStatus
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
@@ -229,7 +230,7 @@ internal fun ScScriptEditorPage(
             EditorBarIcon(glyph = "←", color = ScColors.TextMain, enabled = true) { onBack() }
             Text(
                 text = if (startBlank) stringResource(R.string.se_new_script) else stringResource(R.string.se_editor_title),
-                fontSize = 15.sp,
+                fontSize = ScType.S15,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 fontWeight = FontWeight.SemiBold,
@@ -273,7 +274,7 @@ internal fun ScScriptEditorPage(
             // 保存 / 查找 提到顶栏（原来是 ⋮ 菜单里的二级入口）
             Text(
                 text = stringResource(R.string.common_save),
-                fontSize = 11.sp,
+                fontSize = ScType.S11,
                 color = ScColors.Primary,
                 modifier = Modifier
                     .padding(start = 2.dp)
@@ -287,7 +288,7 @@ internal fun ScScriptEditorPage(
             )
             Text(
                 text = stringResource(R.string.common_search),
-                fontSize = 11.sp,
+                fontSize = ScType.S11,
                 color = ScColors.Primary,
                 modifier = Modifier
                     .padding(start = 6.dp)
@@ -302,14 +303,14 @@ internal fun ScScriptEditorPage(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.se_font_size), fontSize = 13.sp) },
+                        text = { Text(stringResource(R.string.se_font_size), fontSize = ScType.S13) },
                         onClick = {
                             menuOpen = false
                             fontOpen = true
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.se_help), fontSize = 13.sp) },
+                        text = { Text(stringResource(R.string.se_help), fontSize = ScType.S13) },
                         onClick = {
                             menuOpen = false
                             helpOpen = true
@@ -332,7 +333,7 @@ internal fun ScScriptEditorPage(
                 for (n in 1..lineCount) {
                     Text(
                         text = "$n",
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         lineHeight = 18.sp,
                         color = ScDecorative.CodeGutter,
                     )
@@ -392,14 +393,14 @@ internal fun ScScriptEditorPage(
             ) {
                 Text(
                     text = msg,
-                    fontSize = 11.sp,
+                    fontSize = ScType.S11,
                     lineHeight = 16.sp,
                     color = ScStatus.ErrorStrong,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = stringResource(R.string.common_close),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = ScColors.DangerStrong,
                     modifier = Modifier
                         .clickable {
@@ -420,7 +421,7 @@ internal fun ScScriptEditorPage(
             Popup(alignment = Alignment.Center) {
                 Text(
                     text = stringResource(R.string.se_saved_toast),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = Color.White,
                     modifier = Modifier
                         .clip(RoundedCornerShape(16.dp))
@@ -437,11 +438,11 @@ internal fun ScScriptEditorPage(
         ) {
             Text(
                 text = labels.getOrElse(lane) { stringResource(R.string.se_no_script) },
-                fontSize = 11.sp,
+                fontSize = ScType.S11,
                 color = ScColors.TextSub,
             )
             Spacer(modifier = Modifier.weight(1f))
-            Text(text = stringResource(R.string.se_status, lineCount, codeSp), fontSize = 11.sp, color = ScColors.TextSub)
+            Text(text = stringResource(R.string.se_status, lineCount, codeSp), fontSize = ScType.S11, color = ScColors.TextSub)
         }
 
         // ---- 符号键行 ----
@@ -455,7 +456,7 @@ internal fun ScScriptEditorPage(
                 "," to ",", "." to ".").forEach { (label, insert) ->
                 Text(
                     text = label,
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = ScColors.TextMain,
                     modifier = Modifier
                         .weight(1f)
@@ -478,27 +479,27 @@ internal fun ScScriptEditorPage(
         Dialog(onDismissRequest = { findOpen = false }) {
             ScCard {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text(stringResource(R.string.se_find_replace_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.se_find_replace_title), fontSize = ScType.S15, fontWeight = FontWeight.SemiBold)
                     OutlinedTextField(
                         value = findText,
                         onValueChange = { findText = it; findMsg = "" },
                         singleLine = true,
-                        label = { Text(stringResource(R.string.common_search), fontSize = 11.sp) },
-                        textStyle = TextStyle(fontSize = 13.sp),
+                        label = { Text(stringResource(R.string.common_search), fontSize = ScType.S11) },
+                        textStyle = TextStyle(fontSize = ScType.S13),
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
                     OutlinedTextField(
                         value = replText,
                         onValueChange = { replText = it },
                         singleLine = true,
-                        label = { Text(stringResource(R.string.se_replace_with), fontSize = 11.sp) },
-                        textStyle = TextStyle(fontSize = 13.sp),
+                        label = { Text(stringResource(R.string.se_replace_with), fontSize = ScType.S11) },
+                        textStyle = TextStyle(fontSize = ScType.S13),
                         modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     )
                     if (findMsg.isNotEmpty()) {
                         Text(
                             text = findMsg,
-                            fontSize = 11.sp,
+                            fontSize = ScType.S11,
                             color = ScColors.Primary,
                             modifier = Modifier.padding(top = 6.dp),
                         )
@@ -538,7 +539,7 @@ internal fun ScScriptEditorPage(
                     }
                     Text(
                         text = stringResource(R.string.common_close),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.Primary,
                         modifier = Modifier
                             .padding(top = 12.dp)
@@ -557,10 +558,10 @@ internal fun ScScriptEditorPage(
         Dialog(onDismissRequest = { fontOpen = false }) {
             ScCard {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text(stringResource(R.string.se_font_size), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.se_font_size), fontSize = ScType.S15, fontWeight = FontWeight.SemiBold)
                     Text(
                         text = stringResource(R.string.se_current_size, codeSp),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextSub,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -573,7 +574,7 @@ internal fun ScScriptEditorPage(
                     )
                     Text(
                         text = stringResource(R.string.common_close),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.Primary,
                         modifier = Modifier
                             .padding(top = 8.dp)
@@ -597,17 +598,17 @@ internal fun ScScriptEditorPage(
                         .heightIn(max = 520.dp)
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    Text(stringResource(R.string.se_help_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.se_help_title), fontSize = ScType.S15, fontWeight = FontWeight.SemiBold)
                     Text(
                         text = stringResource(R.string.script_help_text),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         lineHeight = 17.sp,
                         color = ScColors.TextMain,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                     Text(
                         text = stringResource(R.string.common_close),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.Primary,
                         modifier = Modifier
                             .padding(top = 12.dp)
@@ -640,7 +641,7 @@ private fun EditorBarIcon(
     ) {
         Text(
             text = glyph,
-            fontSize = 16.sp,
+            fontSize = ScType.S16,
             color = color,
             textAlign = TextAlign.Center,
         )

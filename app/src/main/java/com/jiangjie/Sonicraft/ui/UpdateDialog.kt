@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.update.DownloadState
 import com.jiangjie.Sonicraft.update.UpdateCenter
 import com.jiangjie.Sonicraft.update.UpdateChecker
@@ -56,11 +57,11 @@ fun UpdateCenterDialog() {
             ) {
                 Text(
                     text = stringResource(R.string.update_current_version, currentVersion.ifBlank { "-" }),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = ScColors.TextSub,
                 )
                 if (manifest.note.isNotBlank()) {
-                    Text(text = manifest.note, fontSize = 13.sp, color = ScColors.TextMain)
+                    Text(text = manifest.note, fontSize = ScType.S13, color = ScColors.TextMain)
                 }
                 when (val d = download) {
                     is DownloadState.Downloading -> {
@@ -69,27 +70,27 @@ fun UpdateCenterDialog() {
                         val total = if (d.total > 0L) Formatter.formatShortFileSize(context, d.total) else "?"
                         Text(
                             text = stringResource(R.string.update_downloading, pct, done, total),
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             color = ScColors.TextSub,
                         )
                     }
                     is DownloadState.Failed -> {
                         Text(
                             text = stringResource(R.string.update_download_failed, d.message),
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             color = ScColors.Danger,
                         )
                     }
                     is DownloadState.Ready -> {
                         Text(
                             text = installMessage ?: stringResource(R.string.update_install_ready),
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             color = if (installMessage != null) ScColors.Danger else ScColors.TextSub,
                         )
                     }
                     DownloadState.Idle -> {
                         installMessage?.let {
-                            Text(text = it, fontSize = 12.sp, color = ScColors.Danger)
+                            Text(text = it, fontSize = ScType.S12, color = ScColors.Danger)
                         }
                     }
                 }
@@ -100,7 +101,7 @@ fun UpdateCenterDialog() {
                 is DownloadState.Downloading -> {
                     Text(
                         text = "${(d.progress * 100).toInt()}%",
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.Primary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     )

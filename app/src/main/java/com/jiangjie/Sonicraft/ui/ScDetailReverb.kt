@@ -166,6 +166,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
@@ -199,7 +200,7 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.rev_dc_block), fontSize = 11.sp, color = ScColors.TextSub)
+                    Text(stringResource(R.string.rev_dc_block), fontSize = ScType.S11, color = ScColors.TextSub)
                     Spacer(modifier = Modifier.width(8.dp))
                     ScAdvChip(
                         text = if (dcBlock) stringResource(R.string.common_on) else stringResource(R.string.common_off),
@@ -287,7 +288,7 @@ internal fun ScLimiterDetailContent(viewModel: MainViewModel) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = stringResource(R.string.rev_gate_line, if (gateThreshold <= 0f) stringResource(R.string.rev_gate_disabled) else "%.4f RMS".format(gateThreshold)),
-                fontSize = 12.sp,
+                fontSize = ScType.S12,
                 color = ScColors.TextMain,
             )
             Slider(
@@ -428,7 +429,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                                 stringResource(R.string.label_dry),
                                 stringResource(R.string.rev_preset_fallback, preset),
                             ),
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             color = if (selected) Color.White else ScColors.TextSub,
                             // 四等分 chip：窄屏预设名较长时不折成两行
@@ -453,7 +454,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                 val customSelected = reverbPreset == 5 && reverbEnabled
                 Text(
                     text = if (customSelected) stringResource(R.string.rev_custom_ir_sel) else stringResource(R.string.rev_custom_ir),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     fontWeight = if (customSelected) FontWeight.Bold else FontWeight.Normal,
                     color = if (customSelected) Color.White else ScColors.TextSub,
                     maxLines = 1,
@@ -482,7 +483,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                 // U6 header；U8t：「平滑斜坡」提示徽章退役（纯实现细节无操作价值，用户拍板不暴露）
                 Text(
                     text = stringResource(R.string.rev_params),
-                    fontSize = 13.sp,
+                    fontSize = ScType.S13,
                     fontWeight = FontWeight.Bold,
                     color = ScColors.TextMain,
                     modifier = Modifier.padding(bottom = 10.dp),
@@ -586,9 +587,9 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 ) {
-                    Text(text = stringResource(R.string.label_dry), fontSize = 10.sp, color = ScColors.TextSub)
-                    Text(text = stringResource(R.string.rev_mix), fontSize = 10.sp, color = ScColors.TextSub)
-                    Text(text = stringResource(R.string.rev_wet), fontSize = 10.sp, color = ScColors.TextSub)
+                    Text(text = stringResource(R.string.label_dry), fontSize = ScType.S10, color = ScColors.TextSub)
+                    Text(text = stringResource(R.string.rev_mix), fontSize = ScType.S10, color = ScColors.TextSub)
+                    Text(text = stringResource(R.string.rev_wet), fontSize = ScType.S10, color = ScColors.TextSub)
                 }
             }
         }
@@ -601,7 +602,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = stringResource(R.string.rev_auto_cal),
-                                fontSize = 13.sp,
+                                fontSize = ScType.S13,
                                 fontWeight = FontWeight.Bold,
                                 color = ScColors.TextMain,
                                 modifier = Modifier.weight(1f),
@@ -610,7 +611,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                         }
                         Text(
                             text = stringResource(R.string.rev_auto_cal_note),
-                            fontSize = 11.sp,
+                            fontSize = ScType.S11,
                             color = ScColors.TextSub,
                         )
                     }
@@ -630,7 +631,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                         if (trimmed > 0.5f) {
                             Text(
                                 text = stringResource(R.string.rev_auto_aligned, "%.0f".format(trimmed)),
-                                fontSize = 11.sp,
+                                fontSize = ScType.S11,
                                 color = ScColors.Primary,
                             )
                         }
@@ -673,7 +674,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                                     if (risk >= 2) stringResource(R.string.rev_risk_severe) else stringResource(R.string.rev_risk_audible),
                                     lines.joinToString("\n"),
                                 ),
-                                fontSize = 11.sp,
+                                fontSize = ScType.S11,
                                 color = if (risk >= 2) ScColors.Danger else ScColors.Warn,
                             )
                         }
@@ -721,27 +722,27 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
-                            Text(text = stringResource(R.string.rev_left_energy), fontSize = 11.sp, color = ScColors.TextSub)
+                            Text(text = stringResource(R.string.rev_left_energy), fontSize = ScType.S11, color = ScColors.TextSub)
                             Text(
                                 text = "%.5f".format(analysis[0]),
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 fontWeight = FontWeight.SemiBold,
                                 color = ScColors.TextMain,
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(text = stringResource(R.string.rev_right_energy), fontSize = 11.sp, color = ScColors.TextSub)
+                            Text(text = stringResource(R.string.rev_right_energy), fontSize = ScType.S11, color = ScColors.TextSub)
                             if (isMonoIr) {
                                 Text(
                                     text = stringResource(R.string.rev_mono_file),
-                                    fontSize = 12.sp,
+                                    fontSize = ScType.S12,
                                     fontWeight = FontWeight.SemiBold,
                                     color = ScColors.TextMain,
                                 )
                             } else {
                                 Text(
                                     text = "%.5f".format(analysis[1]),
-                                    fontSize = 12.sp,
+                                    fontSize = ScType.S12,
                                     fontWeight = FontWeight.SemiBold,
                                     color = ScColors.TextMain,
                                 )
@@ -767,7 +768,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                                     chNames.take(specN).joinToString("/"),
                                     srcRate,
                                 ),
-                                fontSize = 11.sp,
+                                fontSize = ScType.S11,
                                 color = ScColors.TextSub,
                             )
                             val specTextMeasurer = rememberTextMeasurer()
@@ -797,7 +798,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                                         textMeasurer = specTextMeasurer,
                                         text = if (db == 0) "0dB" else db.toString(),
                                         topLeft = Offset(3.dp.toPx(), y - 5.sp.toPx()),
-                                        style = TextStyle(fontSize = 9.sp, color = labelColor),
+                                        style = TextStyle(fontSize = ScType.S10, color = labelColor),
                                     )
                                 }
                                 for (c in 0 until specN) {
@@ -828,7 +829,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.rev_align_sick),
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 fontWeight = FontWeight.Bold,
                                 color = ScColors.TextMain,
                             )
@@ -838,7 +839,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                                 } else {
                                     stringResource(R.string.rev_align_off)
                                 },
-                                fontSize = 10.sp,
+                                fontSize = ScType.S10,
                                 color = ScColors.TextSub,
                             )
                         }
@@ -848,7 +849,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.rev_wet_autocal),
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 fontWeight = FontWeight.Bold,
                                 color = ScColors.TextMain,
                             )
@@ -858,7 +859,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                                 } else {
                                     stringResource(R.string.rev_wet_autocal_off)
                                 },
-                                fontSize = 10.sp,
+                                fontSize = ScType.S10,
                                 color = ScColors.TextSub,
                             )
                         }

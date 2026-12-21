@@ -129,6 +129,7 @@ import com.jiangjie.Sonicraft.ui.components.ScInset
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.update.UpdateCenter
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
@@ -552,7 +553,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             1 -> stringResource(R.string.home_page_presets)
                             else -> stringResource(R.string.home_page_mine)
                         },
-                        fontSize = 22.sp,
+                        fontSize = ScType.S22,
                         fontWeight = FontWeight.Bold,
                         color = ScColors.TextMain,
                     )
@@ -566,7 +567,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             1 -> stringResource(R.string.home_page_presets_sub)
                             else -> stringResource(R.string.home_page_mine_sub)
                         },
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextSub,
                     )
                 }
@@ -590,7 +591,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         Text(
                             text = captureBroken ?: "",
                             modifier = Modifier.weight(1f),
-                            fontSize = 13.sp,
+                            fontSize = ScType.S13,
                             lineHeight = 18.sp,
                             color = ScColors.Danger,
                         )
@@ -598,7 +599,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                             viewModel.clearCaptureBrokenWarning()
                             startAudioByMode()
                         }) {
-                            Text(stringResource(R.string.home_reauth), fontSize = 13.sp, color = ScColors.Primary)
+                            Text(stringResource(R.string.home_reauth), fontSize = ScType.S13, color = ScColors.Primary)
                         }
                     }
                 }
@@ -621,12 +622,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         Text(
                             text = selfAudioWarn ?: "",
                             modifier = Modifier.weight(1f),
-                            fontSize = 13.sp,
+                            fontSize = ScType.S13,
                             lineHeight = 18.sp,
                             color = ScColors.Warn,
                         )
                         TextButton(onClick = { viewModel.clearSelfAudioWarning() }) {
-                            Text(stringResource(R.string.common_got_it), fontSize = 13.sp, color = ScColors.Primary)
+                            Text(stringResource(R.string.common_got_it), fontSize = ScType.S13, color = ScColors.Primary)
                         }
                     }
                 }
@@ -644,7 +645,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     Text(
                         text = outputStalledMsg ?: "",
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        fontSize = 13.sp,
+                        fontSize = ScType.S13,
                         lineHeight = 18.sp,
                         color = ScColors.Danger,
                     )
@@ -800,13 +801,13 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 ) {
                     Text(
                         text = backendNotice ?: "",
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = stringResource(R.string.common_got_it),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.Primary,
                         modifier = Modifier
                             .clickable { viewModel.dismissBackendNotice() }
@@ -937,7 +938,7 @@ private fun P1LibrarySection(
                     )
                     Text(
                         text = stringResource(R.string.home_side_left),
-                        fontSize = 10.sp,
+                        fontSize = ScType.S10,
                         color = ScColors.TextSub,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -945,7 +946,7 @@ private fun P1LibrarySection(
                     )
                     Text(
                         text = stringResource(R.string.home_side_right),
-                        fontSize = 10.sp,
+                        fontSize = ScType.S10,
                         color = ScColors.TextSub,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
@@ -1140,7 +1141,7 @@ internal fun AppPickDialog(
                         ) {
                             Checkbox(checked = checked, onCheckedChange = null)
                             Column {
-                                Text(label, fontSize = 14.sp)
+                                Text(label, fontSize = ScType.S14)
                                 if (conflict) {
                                     Text(
                                         text = stringResource(
@@ -1150,7 +1151,7 @@ internal fun AppPickDialog(
                                                 else R.string.home_pick_conflict_takeover,
                                             ),
                                         ),
-                                        fontSize = 11.sp,
+                                        fontSize = ScType.S11,
                                         color = MaterialTheme.colorScheme.tertiary,
                                     )
                                 }

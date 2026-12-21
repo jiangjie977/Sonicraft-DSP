@@ -165,6 +165,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScStatus
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
@@ -349,7 +350,7 @@ internal fun ScScriptRackSection(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp),
                         textStyle = TextStyle(
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             lineHeight = 18.sp,
                             color = ScriptColors.Text,
                         ),
@@ -371,7 +372,7 @@ internal fun ScScriptRackSection(
                     ) {
                         Text(
                             text = stringResource(R.string.common_save),
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             color = ScColors.Primary,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -392,7 +393,7 @@ internal fun ScScriptRackSection(
                         )
                         Text(
                             text = stringResource(R.string.ss_apply_script),
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             color = ScColors.Primary,
                             modifier = Modifier
                                 .padding(start = 8.dp)
@@ -405,12 +406,12 @@ internal fun ScScriptRackSection(
                                 scriptErrDialog?.let { msg ->
                                 ScAlertDialog(
                                 onDismissRequest = { scriptErrDialog = null },
-                                title = { Text(stringResource(R.string.ss_error_title), fontSize = 15.sp) },
-                                text = { Text(msg, fontSize = 12.sp) },
+                                title = { Text(stringResource(R.string.ss_error_title), fontSize = ScType.S15) },
+                                text = { Text(msg, fontSize = ScType.S12) },
                                 confirmButton = {
                                     Text(
                                         text = stringResource(R.string.common_got_it),
-                                        fontSize = 13.sp,
+                                        fontSize = ScType.S13,
                                         color = ScColors.Primary,
                                         modifier = Modifier
                                             .clickable { scriptErrDialog = null }
@@ -423,14 +424,14 @@ internal fun ScScriptRackSection(
                         Text(
                             text = stringResource(R.string.ss_compile_error, scriptError),
                             color = ScColors.DangerStrong,
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             modifier = Modifier.padding(top = 6.dp),
                         )
                     } else if (scriptSrc.isNotBlank()) {
                         Text(
                             text = stringResource(R.string.ss_compiled),
                             color = ScDecorative.ScriptOk,
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             modifier = Modifier.padding(top = 6.dp),
                         )
                     }
@@ -445,7 +446,7 @@ internal fun ScScriptRackSection(
             ) {
                 Text(
                     text = stringResource(R.string.ss_import),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = ScColors.Primary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
@@ -455,7 +456,7 @@ internal fun ScScriptRackSection(
                 )
                 Text(
                     text = stringResource(R.string.dev_export),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = ScColors.Primary,
                     modifier = Modifier
                         .padding(start = 8.dp)
@@ -468,7 +469,7 @@ internal fun ScScriptRackSection(
                 Box(modifier = Modifier.padding(start = 8.dp)) {
                     Text(
                         text = stringResource(R.string.ss_samples),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.Primary,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
@@ -482,7 +483,7 @@ internal fun ScScriptRackSection(
                     ) {
                         ScriptSamples.forEach { sample ->
                             DropdownMenuItem(
-                                text = { Text(sampleTitle(sample), fontSize = 13.sp) },
+                                text = { Text(sampleTitle(sample), fontSize = ScType.S13) },
                                 onClick = {
                                     scriptDraft = sample.code
                                     // 示例即应用：下方控件区立即按新脚本重建
@@ -524,7 +525,7 @@ internal fun ScScriptRackSection(
                                 },
                                 singleLine = true,
                                 textStyle = TextStyle(
-                                    fontSize = 12.sp,
+                                    fontSize = ScType.S12,
                                     fontFamily = FontFamily.Monospace,
                                 ),
                                 keyboardOptions = KeyboardOptions(
@@ -570,7 +571,7 @@ internal fun ScScriptRackSection(
                             Box {
                                 Text(
                                     text = ctl.options.getOrElse(selectValues[ctl.index]) { stringResource(R.string.ss_select) } + " ▾",
-                                    fontSize = 13.sp,
+                                    fontSize = ScType.S13,
                                     color = ScColors.Primary,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
@@ -584,7 +585,7 @@ internal fun ScScriptRackSection(
                                 ) {
                                     ctl.options.forEachIndexed { idx, optName ->
                                         DropdownMenuItem(
-                                            text = { Text(optName, fontSize = 13.sp) },
+                                            text = { Text(optName, fontSize = ScType.S13) },
                                             onClick = {
                                                 viewModel.setScriptSelect(ctl.index, idx)
                                                 expanded = false
@@ -608,7 +609,7 @@ internal fun ScScriptRackSection(
                                 ) {
                                     Text(
                                         text = optName,
-                                        fontSize = 13.sp,
+                                        fontSize = ScType.S13,
                                         color = ScColors.TextMain,
                                         modifier = Modifier.weight(1f),
                                     )
@@ -632,7 +633,7 @@ internal fun ScScriptRackSection(
                     ) {
                         Text(
                             text = stringResource(R.string.ss_trigger),
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             color = ScColors.Primary,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -780,13 +781,13 @@ internal fun ScRackBody(
                     ) {
                         Text(
                             text = "≡",
-                            fontSize = 14.sp,
+                            fontSize = ScType.S14,
                             color = ScColors.TextSub,
                             modifier = Modifier.padding(end = 6.dp),
                         )
                         Text(
                             text = stringResource(R.string.ss_slot_n, pos + 1),
-                            fontSize = 13.sp,
+                            fontSize = ScType.S13,
                             color = ScColors.TextMain,
                             modifier = Modifier.weight(1f),
                         )
@@ -795,7 +796,7 @@ internal fun ScRackBody(
                             val w = laneWet.getOrElse(i) { 1f / 3f }
                             Text(
                                 text = stringResource(R.string.ss_parallel, (w * 100).toInt()),
-                                fontSize = 10.sp,
+                                fontSize = ScType.S10,
                                 color = ScColors.TextSub,
                             )
                         }
@@ -814,7 +815,7 @@ internal fun ScRackBody(
                             Text(
                                 text = labels.getOrElse(i) { stringResource(R.string.se_no_script) } +
                                     if (slotErr.isNotEmpty()) stringResource(R.string.ss_bypassed) else "",
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
@@ -875,9 +876,9 @@ internal fun ScRackBody(
                                                 onValueChange = { query = it },
                                                 singleLine = true,
                                                 placeholder = {
-                                                    Text(stringResource(R.string.ss_search_script), fontSize = 12.sp)
+                                                    Text(stringResource(R.string.ss_search_script), fontSize = ScType.S12)
                                                 },
-                                                textStyle = TextStyle(fontSize = 13.sp),
+                                                textStyle = TextStyle(fontSize = ScType.S13),
                                                 modifier = Modifier.fillMaxWidth(),
                                             )
                                             val hits = ScriptSamples.filter {
@@ -892,7 +893,7 @@ internal fun ScRackBody(
                                                 if (hits.isEmpty()) {
                                                     Text(
                                                         text = stringResource(R.string.ss_no_match),
-                                                        fontSize = 13.sp,
+                                                        fontSize = ScType.S13,
                                                         modifier = Modifier.padding(12.dp),
                                                     )
                                                 }
@@ -916,7 +917,7 @@ internal fun ScRackBody(
                                                                 sampleTitle(sample),
                                                                 query,
                                                             ),
-                                                            fontSize = 13.sp,
+                                                            fontSize = ScType.S13,
                                                         )
                                                     }
                                                 }
@@ -931,7 +932,7 @@ internal fun ScRackBody(
                     val isPar = laneParallel.getOrElse(i) { false }
                     Text(
                         text = if (isPar) stringResource(R.string.ss_parallel_short) else stringResource(R.string.ss_serial),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = if (isPar) ScColors.Primary else ScColors.TextSub,
                         modifier = Modifier
                             .padding(start = 8.dp)
@@ -942,7 +943,7 @@ internal fun ScRackBody(
                     )
                     Text(
                         text = stringResource(R.string.rev_params),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.Primary,
                         modifier = Modifier
                             .padding(start = 14.dp)
@@ -974,13 +975,13 @@ internal fun ScRackBody(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.ss_rack_wet),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = ScColors.TextMain,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = "${(rackWet * 100).toInt()}%",
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = ScColors.Primary,
                 )
             }
@@ -1006,13 +1007,13 @@ internal fun ScRackBody(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = stringResource(R.string.ss_slot_parallel_ratio, laneOrder.indexOf(wetLane) + 1),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextMain,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = "${(w * 100).toInt()}%",
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.Primary,
                     )
                 }
@@ -1032,7 +1033,7 @@ internal fun ScRackBody(
             // 与卷积混响「脉冲库」一致：标题 + 副标题 + 检索框 + 药丸按钮 + 计数行
             Text(
                 text = stringResource(R.string.ss_library_sub, ScriptSamples.size, lane + 1),
-                fontSize = 11.sp,
+                fontSize = ScType.S11,
                 color = ScColors.TextSub,
                 modifier = Modifier.padding(start = 14.dp, top = 10.dp),
             )
@@ -1040,7 +1041,7 @@ internal fun ScRackBody(
                 value = libQuery,
                 onValueChange = { libQuery = it },
                 singleLine = true,
-                textStyle = TextStyle(fontSize = 12.sp, color = ScColors.TextMain),
+                textStyle = TextStyle(fontSize = ScType.S12, color = ScColors.TextMain),
                 decorationBox = { inner ->
                     Box(
                         modifier = Modifier
@@ -1051,7 +1052,7 @@ internal fun ScRackBody(
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         if (libQuery.isEmpty()) {
-                            Text(stringResource(R.string.ss_search_placeholder), fontSize = 12.sp, color = ScColors.TextSub)
+                            Text(stringResource(R.string.ss_search_placeholder), fontSize = ScType.S12, color = ScColors.TextSub)
                         }
                         inner()
                     }
@@ -1083,14 +1084,14 @@ internal fun ScRackBody(
                     } else {
                         stringResource(R.string.ss_all_scripts, ScriptSamples.size + customScripts.size)
                     },
-                    fontSize = 11.sp,
+                    fontSize = ScType.S11,
                     color = ScColors.TextSub,
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 if (selMode) {
                     Text(
                         text = stringResource(R.string.eq_delete_selected),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.DangerStrong,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
@@ -1103,7 +1104,7 @@ internal fun ScRackBody(
                     )
                     Text(
                         text = stringResource(R.string.eq_done),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.Primary,
                         modifier = Modifier
                             .padding(start = 8.dp)
@@ -1117,7 +1118,7 @@ internal fun ScRackBody(
                 } else {
                     Text(
                         text = stringResource(R.string.ss_manage),
-                        fontSize = 10.sp,
+                        fontSize = ScType.S10,
                         color = ScColors.TextSub,
                         modifier = Modifier
                             .padding(end = 8.dp)
@@ -1127,7 +1128,7 @@ internal fun ScRackBody(
                     )
                     Text(
                         text = if (libExpanded) stringResource(R.string.ss_collapse) else stringResource(R.string.ss_expand),
-                        fontSize = 10.sp,
+                        fontSize = ScType.S10,
                         color = ScColors.Primary,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
@@ -1160,7 +1161,7 @@ internal fun ScRackBody(
                         ) {
                             Text(
                                 text = "$groupName · " + hits.count { it.first == isCustom },
-                                fontSize = 11.sp,
+                                fontSize = ScType.S11,
                                 color = ScColors.TextSub,
                             )
                         }
@@ -1212,7 +1213,7 @@ internal fun ScRackBody(
                         if (selMode && isCustom) {
                             Text(
                                 text = if (customScripts.indexOfFirst { it === sample } in selSet) "☑" else "☐",
-                                fontSize = 15.sp,
+                                fontSize = ScType.S15,
                                 color = if (customScripts.indexOfFirst { it === sample } in selSet) {
                                     ScColors.Primary
                                 } else {
@@ -1233,7 +1234,7 @@ internal fun ScRackBody(
                         ) {
                             Text(
                                 text = "SC",
-                                fontSize = 9.sp,
+                                fontSize = ScType.S10,
                                 fontWeight = FontWeight.Bold,
                                 color = if (active) Color.White else ScColors.TextSub,
                             )
@@ -1245,7 +1246,7 @@ internal fun ScRackBody(
                         ) {
                             Text(
                                 text = sampleTitle(sample) + if (active) "  ✓" else "",
-                                fontSize = 12.sp,
+                                fontSize = ScType.S12,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                 color = ScColors.TextMain,
                                 maxLines = 1,
@@ -1257,7 +1258,7 @@ internal fun ScRackBody(
                                     isCustom -> stringResource(R.string.ss_tag_custom)
                                     else -> stringResource(R.string.ss_tag_builtin)
                                     },
-                                    fontSize = 10.sp,
+                                    fontSize = ScType.S10,
                                     color = ScColors.TextSub,
                                     )
                                     }
@@ -1265,7 +1266,7 @@ internal fun ScRackBody(
                                     if (isCustom) {
                                     Text(
                                     text = "✕",
-                                    fontSize = 15.sp,
+                                    fontSize = ScType.S15,
                                     color = ScColors.TextSub,
                                     modifier = Modifier
                                     .clickable { viewModel.deleteCustomAt(customScripts.indexOfFirst { it === sample }) }
@@ -1294,12 +1295,12 @@ internal fun ScRackBody(
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
                         text = stringResource(R.string.ss_rename_slot, renameLane + 1),
-                        fontSize = 14.sp,
+                        fontSize = ScType.S14,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = stringResource(R.string.ss_rename_hint),
-                        fontSize = 10.sp,
+                        fontSize = ScType.S10,
                         color = ScColors.TextSub,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -1307,7 +1308,7 @@ internal fun ScRackBody(
                         value = renameText,
                         onValueChange = { renameText = it.take(24) },
                         singleLine = true,
-                        textStyle = TextStyle(fontSize = 13.sp),
+                        textStyle = TextStyle(fontSize = ScType.S13),
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                     )
                     Row(
@@ -1334,10 +1335,10 @@ internal fun ScRackBody(
         Dialog(onDismissRequest = { sendTarget = null }) {
             ScCard {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text(sampleTitle(sample), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(sampleTitle(sample), fontSize = ScType.S13, fontWeight = FontWeight.SemiBold)
                     Text(
                         text = stringResource(R.string.ss_send_to_slot),
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.TextSub,
                         modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
                     )
@@ -1358,20 +1359,20 @@ internal fun ScRackBody(
                         ) {
                             Text(
                                 text = stringResource(R.string.ss_slot_n, i + 1),
-                                fontSize = 13.sp,
+                                fontSize = ScType.S13,
                                 color = ScColors.TextMain,
                                 modifier = Modifier.weight(1f),
                             )
                             if (i == lane) {
                                 Text(
                                     text = stringResource(R.string.ss_current_tag),
-                                    fontSize = 11.sp,
+                                    fontSize = ScType.S11,
                                     color = ScColors.Primary,
                                 )
                             }
                             Text(
                                 text = if (occupied) stringResource(R.string.ss_overwrite) else stringResource(R.string.ss_empty),
-                                fontSize = 11.sp,
+                                fontSize = ScType.S11,
                                 color = ScColors.TextSub,
                             )
                         }
@@ -1380,7 +1381,7 @@ internal fun ScRackBody(
                     if (ScriptSamples.none { it.code == sample.code }) {
                         Text(
                             text = stringResource(R.string.ss_delete_script),
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             color = ScColors.DangerStrong,
                             modifier = Modifier
                                 .padding(top = 6.dp)
@@ -1394,7 +1395,7 @@ internal fun ScRackBody(
                     }
                     Text(
                         text = stringResource(R.string.common_cancel),
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = ScColors.TextSub,
                         modifier = Modifier
                             .padding(top = 6.dp)
@@ -1442,7 +1443,7 @@ internal fun ScriptPill(
     ) {
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = ScType.S11,
             maxLines = 1,
             softWrap = false,
             textAlign = TextAlign.Center,

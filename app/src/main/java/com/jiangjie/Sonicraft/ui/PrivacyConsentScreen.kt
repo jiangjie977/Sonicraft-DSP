@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 
 /**
  * 首次启动隐私政策同意页。
@@ -124,7 +125,7 @@ fun PrivacyConsentScreen(
                 Spacer(Modifier.height(16.dp))
                 Text(
                     text = stringResource(R.string.pv_full_where),
-                    fontSize = 10.5.sp,
+                    fontSize = ScType.S11,
                     lineHeight = 16.sp,
                     color = ScColors.TextSub.copy(alpha = 0.85f),
                 )
@@ -146,7 +147,7 @@ fun PrivacyConsentScreen(
             Text(
                 text = stringResource(R.string.pv_agree_note),
                 modifier = Modifier.fillMaxWidth(),
-                fontSize = 10.5.sp,
+                fontSize = ScType.S11,
                 lineHeight = 15.sp,
                 color = ScColors.TextSub,
                 textAlign = TextAlign.Center,
@@ -164,7 +165,7 @@ fun PrivacyConsentScreen(
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(0.dp),
                 ) {
-                    Text(text = stringResource(R.string.pv_decline), fontSize = 13.sp, color = ScColors.TextSub)
+                    Text(text = stringResource(R.string.pv_decline), fontSize = ScType.S13, color = ScColors.TextSub)
                 }
                 Button(
                     onClick = onAgree,
@@ -177,7 +178,7 @@ fun PrivacyConsentScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.pv_agree),
-                        fontSize = 13.sp,
+                        fontSize = ScType.S13,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -207,7 +208,7 @@ private fun PrivacyHeader() {
         Spacer(Modifier.height(10.dp))
         Text(
             text = stringResource(R.string.pv_header_title),
-            fontSize = 19.sp,
+            fontSize = ScType.S18,
             fontWeight = FontWeight.ExtraBold,
             color = ScColors.TextMain,
             textAlign = TextAlign.Center,
@@ -215,7 +216,7 @@ private fun PrivacyHeader() {
         Spacer(Modifier.height(5.dp))
         Text(
             text = stringResource(R.string.pv_header_sub),
-            fontSize = 11.5.sp,
+            fontSize = ScType.S12,
             color = ScColors.TextSub,
             textAlign = TextAlign.Center,
         )
@@ -241,7 +242,7 @@ private fun SummaryNote() {
         Text(
             text = privacySummary(),
             modifier = Modifier.padding(start = 11.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
-            fontSize = 12.5.sp,
+            fontSize = ScType.S13,
             lineHeight = 19.sp,
             color = ScColors.TextMain,
         )
@@ -265,7 +266,7 @@ private fun SectionItem(index: Int, title: String, body: String) {
         ) {
             Text(
                 text = "${index + 1}",
-                fontSize = 10.sp,
+                fontSize = ScType.S10,
                 fontWeight = FontWeight.Bold,
                 color = ScColors.Primary,
             )
@@ -274,14 +275,14 @@ private fun SectionItem(index: Int, title: String, body: String) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
-                fontSize = 13.5.sp,
+                fontSize = ScType.S14,
                 fontWeight = FontWeight.Bold,
                 color = ScColors.TextMain,
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = body,
-                fontSize = 12.5.sp,
+                fontSize = ScType.S13,
                 lineHeight = 20.sp,
                 color = ScColors.TextSub,
             )

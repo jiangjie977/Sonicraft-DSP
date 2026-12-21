@@ -81,6 +81,7 @@ import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScDecorative
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
@@ -205,7 +206,7 @@ fun ScSoftButton(
     ) {
         Text(
             text = text,
-            fontSize = 11.sp,
+            fontSize = ScType.S11,
             fontWeight = FontWeight.Medium,
             color = if (danger) ScColors.Danger else ScColors.TextMain,
             maxLines = 1,
@@ -296,7 +297,7 @@ fun ScPill(
         Text(
             text = text,
             color = fg,
-            fontSize = 11.sp,
+            fontSize = ScType.S11,
             fontWeight = FontWeight.SemiBold,
         )
     }
@@ -315,7 +316,7 @@ fun ScCardHeader(
     ) {
         Text(
             text = title,
-            fontSize = 13.sp,
+            fontSize = ScType.S13,
             fontWeight = FontWeight.Bold,
             color = ScColors.TextMain,
             modifier = Modifier.weight(1f),
@@ -432,7 +433,7 @@ fun ScEffectCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    fontSize = 13.sp,
+                    fontSize = ScType.S13,
                     fontWeight = FontWeight.Bold,
                     color = ScColors.TextMain,
                     maxLines = 1,
@@ -446,7 +447,7 @@ fun ScEffectCard(
                 )
                 Text(
                     text = if (comingSoon) stringResource(R.string.effect_coming_soon) else subtitle,
-                    fontSize = 10.sp,
+                    fontSize = ScType.S10,
                     color = ScColors.TextSub,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -877,7 +878,7 @@ fun ScTabBar(
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = title,
-                            fontSize = 10.sp,
+                            fontSize = ScType.S10,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             color = tint,
                         )

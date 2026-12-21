@@ -8,6 +8,7 @@ package com.jiangjie.Sonicraft.ui.components
 import com.jiangjie.Sonicraft.ui.theme.ScDecorative
 import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScPalette
 import com.jiangjie.Sonicraft.ui.theme.ScHighlightBorder
 
@@ -697,7 +698,7 @@ fun ScKnob(
         if (showInput) {
             ScAlertDialog(
                 onDismissRequest = { showInput = false },
-                title = { Text(label, fontSize = 15.sp) },
+                title = { Text(label, fontSize = ScType.S15) },
                 text = {
                     Column {
                         OutlinedTextField(
@@ -706,7 +707,7 @@ fun ScKnob(
                             singleLine = true,
                             // Decimal 而非 Number：负号与小数点都能输入（EQ 增益、平衡是负值域）
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            label = { Text("${fmtKnobNum(min)} ~ ${fmtKnobNum(max)}", fontSize = 11.sp) },
+                            label = { Text("${fmtKnobNum(min)} ~ ${fmtKnobNum(max)}", fontSize = ScType.S11) },
                         )
                     }
                 },

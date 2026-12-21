@@ -163,6 +163,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
@@ -187,23 +188,23 @@ internal fun ScFdnDetailContent(viewModel: MainViewModel) {
     // 这个函数现在是混响组详情页里的**槽卡内容**，外层槽卡已经有白卡外壳（描边 + 阴影），
     // 里面再包一层 ScCard 就成了卡片套卡片 —— 滑块四周会多出一圈描边和一圈内缩。
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(text = stringResource(R.string.lows_fdn_room, "%.2f".format(fdnRoomSize)), fontSize = 12.sp, color = ScColors.TextMain)
+            Text(text = stringResource(R.string.lows_fdn_room, "%.2f".format(fdnRoomSize)), fontSize = ScType.S12, color = ScColors.TextMain)
             Slider(value = fdnRoomSize, onValueChange = viewModel::setFdnRoomSize, valueRange = 0f..1f)
             // 标签从「湿度/阻尼」改为「高频阻尼」：natively
             // `damp = 0.9 - humidity * 0.65`，数值越大 → 阻尼越强 → 高频衰减越快、尾巴越暗。
             // 叫「湿度」在物理上是反的（湿度大应该更"湿"、尾巴更长），而且和右侧已有的
             // 「湿声 / 干声」两个混音比例混在一起，用户会以为是同一类东西。
-            Text(text = stringResource(R.string.lows_fdn_humidity, "%.2f".format(fdnHumidity)), fontSize = 12.sp, color = ScColors.TextMain)
+            Text(text = stringResource(R.string.lows_fdn_humidity, "%.2f".format(fdnHumidity)), fontSize = ScType.S12, color = ScColors.TextMain)
             Slider(value = fdnHumidity, onValueChange = viewModel::setFdnHumidity, valueRange = 0f..1f)
-            Text(text = stringResource(R.string.lows_fdn_width, "%.2f".format(fdnStereoWidth)), fontSize = 12.sp, color = ScColors.TextMain)
+            Text(text = stringResource(R.string.lows_fdn_width, "%.2f".format(fdnStereoWidth)), fontSize = ScType.S12, color = ScColors.TextMain)
             Slider(value = fdnStereoWidth, onValueChange = viewModel::setFdnStereoWidth, valueRange = 0f..1f)
-            Text(text = stringResource(R.string.lows_fdn_wet, "%.2f".format(fdnWet)), fontSize = 12.sp, color = ScColors.TextMain)
+            Text(text = stringResource(R.string.lows_fdn_wet, "%.2f".format(fdnWet)), fontSize = ScType.S12, color = ScColors.TextMain)
             Slider(value = fdnWet, onValueChange = viewModel::setFdnWet, valueRange = 0f..1f)
-            Text(text = stringResource(R.string.lows_fdn_dry, "%.2f".format(fdnDry)), fontSize = 12.sp, color = ScColors.TextMain)
+            Text(text = stringResource(R.string.lows_fdn_dry, "%.2f".format(fdnDry)), fontSize = ScType.S12, color = ScColors.TextMain)
             Slider(value = fdnDry, onValueChange = viewModel::setFdnDry, valueRange = 0f..1f)
             Text(
                 text = stringResource(R.string.lows_fdn_topo, if (fdnMode >= 0.5f) stringResource(R.string.lows_fdn_lite) else stringResource(R.string.lows_fdn_full)),
-                fontSize = 12.sp,
+                fontSize = ScType.S12,
                 color = ScColors.TextMain,
             )
             Slider(value = fdnMode, onValueChange = viewModel::setFdnMode, valueRange = 0f..1f, steps = 1)
@@ -279,7 +280,7 @@ internal fun ScDynamicBassDetailContent(viewModel: MainViewModel) {
             modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.lows_subsonic_clean), fontSize = 11.sp, color = ScColors.TextSub)
+            Text(stringResource(R.string.lows_subsonic_clean), fontSize = ScType.S11, color = ScColors.TextSub)
             Spacer(modifier = Modifier.width(6.dp))
             for (hz in listOf(0f, 30f, 40f, 50f)) {
                 ScAdvChip(
@@ -650,7 +651,7 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
     if (showHeadphoneWarning) {
         ScAlertDialog(
             onDismissRequest = { showHeadphoneWarning = false },   // 点外部 = 取消，不开启
-            title = { Text(stringResource(R.string.lows_vbass_warn_title), fontSize = 16.sp) },
+            title = { Text(stringResource(R.string.lows_vbass_warn_title), fontSize = ScType.S16) },
             text = {
                 ScInfoChip(body = stringResource(R.string.lows_vbass_warn_body), title = stringResource(R.string.effect_lowfreq))
             },

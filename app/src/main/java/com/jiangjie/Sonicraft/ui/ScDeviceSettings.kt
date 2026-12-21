@@ -162,6 +162,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
@@ -223,7 +224,7 @@ fun ScProfileScreen(viewModel: MainViewModel) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = stringResource(R.string.dev_rec_tap_title),
-                    fontSize = 15.sp,
+                    fontSize = ScType.S15,
                     fontWeight = FontWeight.Bold,
                     color = ScColors.TextMain,
                 )
@@ -331,7 +332,7 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                 // 单行省略：窄屏机型名很长时不折行（V2408A 截图实测折 2~3 行）
                 ScTextOneLine(
                     text = "Sonicraft DSP",
-                    fontSize = 18.sp,
+                    fontSize = ScType.S18,
                     fontWeight = FontWeight.ExtraBold,
                     color = ScColors.TextMain,
                     // 窄屏自动缩字号而不是省略（放得下时仍是 18sp）
@@ -339,7 +340,7 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                 )
                 ScTextOneLine(
                     text = "${Build.MODEL} · ${SysInfo.romName} · Android ${SysInfo.androidVersion}",
-                    fontSize = 11.sp,
+                    fontSize = ScType.S11,
                     color = ScColors.TextSub,
                 )
                 // U9c：引擎格式描述（真实引擎格式常量：全链路 float32 → 32 位）
@@ -354,14 +355,14 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                             else -> stringResource(R.string.home_ch_multi)
                         },
                     ),
-                    fontSize = 11.sp,
+                    fontSize = ScType.S11,
                     color = ScColors.TextSub,
                 )
                 // ：当前输出设备角标——一眼看到「音效正往哪出」
                 val outLabel = viewModel.currentOutput.collectAsStateWithLifecycle().value.label
                 ScTextOneLine(
                     text = stringResource(R.string.home_output, outLabel),
-                    fontSize = 11.sp,
+                    fontSize = ScType.S11,
                     color = ScColors.TextSub,
                 )
                 // 路由命中信息对普通用户无意义，不在界面显示；
@@ -524,8 +525,8 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
 @Composable
 private fun ScHealthCell(value: String, label: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = color)
-        Text(text = label, fontSize = 10.sp, color = ScColors.TextSub)
+        Text(text = value, fontSize = ScType.S14, fontWeight = FontWeight.Bold, color = color)
+        Text(text = label, fontSize = ScType.S10, color = ScColors.TextSub)
     }
 }
 
@@ -556,14 +557,14 @@ private fun ScDiagSection(viewModel: MainViewModel) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (expanded) "▾" else "▸",
-                        fontSize = 13.sp,
+                        fontSize = ScType.S13,
                         color = ScColors.TextSub,
                     )
                 }
                 // 正式包不可 run-as、本机 logcat 又被 ROM 完全禁用，
                 // 必须给用户一条能把日志发出来的路径，否则线上报障无从排查
                 TextButton(onClick = { viewModel.exportDiagnostics() }) {
-                    Text(stringResource(R.string.dev_export), fontSize = 13.sp)
+                    Text(stringResource(R.string.dev_export), fontSize = ScType.S13)
                 }
             }
             // 收起态给一行摘要：不展开也能看出「有没有异常、要不要点进去」
@@ -572,14 +573,14 @@ private fun ScDiagSection(viewModel: MainViewModel) {
                 Text(
                     text = if (d0 == null) stringResource(R.string.dev_diag_collapsed_empty)
                     else stringResource(R.string.dev_diag_collapsed_count, d0.streamErrorCount),
-                    fontSize = 11.sp,
+                    fontSize = ScType.S11,
                     color = ScColors.TextSub,
                 )
             }
             if (expanded) {
             val exportMsg by viewModel.diagnosticsMessage.collectAsStateWithLifecycle()
             exportMsg?.let {
-                Text(text = it, fontSize = 11.sp, color = ScColors.TextSub)
+                Text(text = it, fontSize = ScType.S11, color = ScColors.TextSub)
             }
             val d = diag
             if (d == null) {
@@ -590,22 +591,22 @@ private fun ScDiagSection(viewModel: MainViewModel) {
             } else {
                 Text(
                     stringResource(R.string.dev_diag_rebuild_recent, d.streamErrorCount),
-                    fontSize = 13.sp,
+                    fontSize = ScType.S13,
                 )
                 if (d.rebuildRecent.isNotEmpty()) {
-                    Text(d.rebuildRecent, fontSize = 11.sp)
+                    Text(d.rebuildRecent, fontSize = ScType.S11)
                 }
-                Text(stringResource(R.string.dev_diag_capture_latest, d.captureLatest), fontSize = 11.sp)
-                Text(stringResource(R.string.dev_diag_watermark_latest, d.watermarkLatest), fontSize = 11.sp)
+                Text(stringResource(R.string.dev_diag_capture_latest, d.captureLatest), fontSize = ScType.S11)
+                Text(stringResource(R.string.dev_diag_watermark_latest, d.watermarkLatest), fontSize = ScType.S11)
                 Text(
                     stringResource(R.string.dev_diag_verdict),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 TextButton(onClick = { viewModel.captureAudioSample() }) {
-                    Text(stringResource(R.string.dev_diag_grab30), fontSize = 13.sp)
+                    Text(stringResource(R.string.dev_diag_grab30), fontSize = ScType.S13)
                 }
                 TextButton(onClick = { viewModel.clearCaptureBlocklist() }) {
-                    Text(stringResource(R.string.dev_diag_clear_blocklist), fontSize = 13.sp)
+                    Text(stringResource(R.string.dev_diag_clear_blocklist), fontSize = ScType.S13)
                 }
 
                 // ---- Loopback 探针：AudioPolicy/AudioMix(LOOP_BACK) 路线验证 ----
@@ -613,26 +614,26 @@ private fun ScDiagSection(viewModel: MainViewModel) {
                 val lbLevel by viewModel.loopbackProbeLevel.collectAsStateWithLifecycle()
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = { viewModel.startLoopbackProbe() }) {
-                        Text(stringResource(R.string.dev_diag_lb_probe), fontSize = 13.sp)
+                        Text(stringResource(R.string.dev_diag_lb_probe), fontSize = ScType.S13)
                     }
                     // P1：把 Loopback PCM 接进 DSP 引擎（验证链路出声；不做原声静音）
                     TextButton(onClick = { viewModel.startLoopbackCapture() }) {
-                        Text(stringResource(R.string.dev_diag_lb_engine), fontSize = 13.sp)
+                        Text(stringResource(R.string.dev_diag_lb_engine), fontSize = ScType.S13)
                     }
                     TextButton(onClick = { viewModel.stopLoopbackProbe() }) {
-                        Text(stringResource(R.string.common_stop), fontSize = 13.sp)
+                        Text(stringResource(R.string.common_stop), fontSize = ScType.S13)
                     }
                 }
                 // 诊断卡不提供「DP 静音实验 / 按UID电平」：
                 // 结论已定（走 Loopback），且后者复用同一 UserService record、
                 // 会 stop 主链路，误点代价高。
-                lbState?.let { Text(it, fontSize = 11.sp) }
+                lbState?.let { Text(it, fontSize = ScType.S11) }
                 // 上次进程被强杀遗留的 DP 静音效果（跨进程无法回收，只能重启）
                 val residue by viewModel.residueWarning.collectAsStateWithLifecycle()
                 residue?.let {
                     Text(
                         it,
-                        fontSize = 12.sp,
+                        fontSize = ScType.S12,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -640,7 +641,7 @@ private fun ScDiagSection(viewModel: MainViewModel) {
                     stringResource(R.string.dev_diag_lb_level, "%.4f".format(lbLevel)) +
                         if (lbLevel > 0.001f) stringResource(R.string.dev_diag_lb_level_live)
                         else stringResource(R.string.dev_diag_lb_level_silent),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = if (lbLevel > 0.001f) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -648,7 +649,7 @@ private fun ScDiagSection(viewModel: MainViewModel) {
                     },
                 )
                 val capMsg by viewModel.audioCaptureMsg.collectAsStateWithLifecycle()
-                capMsg?.let { Text(it, fontSize = 11.sp) }
+                capMsg?.let { Text(it, fontSize = ScType.S11) }
             }
             }   // 结束 if (expanded)
         }
@@ -687,7 +688,7 @@ private fun ScCapturePolicySection(viewModel: MainViewModel) {
                         scanning = false
                     }
                 }) {
-                    Text(if (scanning) stringResource(R.string.dev_cap_scanning) else stringResource(R.string.dev_cap_scan), fontSize = 13.sp)
+                    Text(if (scanning) stringResource(R.string.dev_cap_scanning) else stringResource(R.string.dev_cap_scan), fontSize = ScType.S13)
                 }
             }
             Text(
@@ -695,7 +696,7 @@ private fun ScCapturePolicySection(viewModel: MainViewModel) {
                 style = MaterialTheme.typography.bodySmall,
             )
             error?.let {
-                Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                Text(it, fontSize = ScType.S12, color = MaterialTheme.colorScheme.error)
             }
             val r = rows
             if (r == null) {
@@ -709,20 +710,20 @@ private fun ScCapturePolicySection(viewModel: MainViewModel) {
                 if (error == null && blocked.isEmpty()) {
                     Text(
                         stringResource(R.string.dev_cap_policy_all_ok),
-                        fontSize = 13.sp,
+                        fontSize = ScType.S13,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 } else if (blocked.isNotEmpty()) {
                     Text(
                         stringResource(R.string.dev_cap_policy_blocked, blocked.size),
-                        fontSize = 13.sp,
+                        fontSize = ScType.S13,
                         color = MaterialTheme.colorScheme.error,
                     )
                     blocked.forEach {
                         Text(
                             "  ${it.pkg}  uid=${it.uid}  " +
                                 if (it.policy == AudioAttributes.ALLOW_CAPTURE_BY_SYSTEM) "BY_SYSTEM" else "BY_NONE",
-                            fontSize = 11.sp,
+                            fontSize = ScType.S11,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
@@ -730,11 +731,11 @@ private fun ScCapturePolicySection(viewModel: MainViewModel) {
                 TextButton(onClick = { showCapturable = !showCapturable }) {
                     Text(
                         if (showCapturable) stringResource(R.string.dev_cap_collapse_ok, ok.size) else stringResource(R.string.dev_cap_expand_ok, ok.size),
-                        fontSize = 13.sp,
+                        fontSize = ScType.S13,
                     )
                 }
                 if (showCapturable) {
-                    ok.forEach { Text("  ${it.pkg}  uid=${it.uid}", fontSize = 11.sp) }
+                    ok.forEach { Text("  ${it.pkg}  uid=${it.uid}", fontSize = ScType.S11) }
                 }
             }
         }
@@ -770,7 +771,7 @@ private const val SHIZUKU_DOWNLOAD_URL =
 internal fun ScAdvChip(text: String, active: Boolean, onClick: () -> Unit) {
     Text(
         text = text,
-        fontSize = 11.sp,
+        fontSize = ScType.S11,
         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
         color = if (active) Color.White else ScColors.TextSub,
         modifier = Modifier
@@ -791,7 +792,7 @@ internal fun ScAdvChip(text: String, active: Boolean, onClick: () -> Unit) {
 internal fun ScSectionTitle(text: String) {
     Text(
         text = text,
-        fontSize = 15.sp,
+        fontSize = ScType.S15,
         fontWeight = FontWeight.Bold,
         color = ScColors.TextMain,
         modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp),
@@ -830,11 +831,11 @@ private fun ScSettingRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, fontSize = 14.sp, color = ScColors.TextMain)
+                Text(text = title, fontSize = ScType.S14, color = ScColors.TextMain)
                 subtitle?.let {
                     Text(
                         text = it,
-                        fontSize = 11.sp,
+                        fontSize = ScType.S11,
                         color = ScColors.TextSub,
                         modifier = Modifier.padding(top = 2.dp),
                     )
@@ -859,11 +860,11 @@ internal fun ScSettingBlock(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(top = 11.dp)) {
-            Text(text = title, fontSize = 14.sp, color = ScColors.TextMain)
+            Text(text = title, fontSize = ScType.S14, color = ScColors.TextMain)
             subtitle?.let {
                 Text(
                     text = it,
-                    fontSize = 11.sp,
+                    fontSize = ScType.S11,
                     color = ScColors.TextSub,
                     modifier = Modifier.padding(top = 2.dp),
                 )
@@ -929,12 +930,12 @@ fun ScSettingsSection(viewModel: MainViewModel) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = 11.dp, bottom = 6.dp)) {
                 Text(
                     text = stringResource(R.string.dev_theme_palette),
-                    fontSize = 14.sp,
+                    fontSize = ScType.S14,
                     color = ScColors.TextMain,
                 )
                 Text(
                     text = stringResource(R.string.dev_theme_palette_sub),
-                    fontSize = 11.sp,
+                    fontSize = ScType.S11,
                     color = ScColors.TextSub,
                     modifier = Modifier.padding(top = 2.dp),
                 )
@@ -963,7 +964,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                             contentAlignment = Alignment.Center,
                         ) {
                             if (selected) {
-                                Text("✓", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text("✓", color = Color.White, fontSize = ScType.S18, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1007,7 +1008,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
             ) {
                 Text(
                     text = stringResource(R.string.dev_ui_scale_section),
-                    fontSize = 14.sp,
+                    fontSize = ScType.S14,
                     color = ScColors.TextMain,
                 )
             }
@@ -1040,13 +1041,13 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                     ) {
                         Text(
                             text = "${(shownFine * 100).roundToInt()}%",
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             color = ScColors.Primary,
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         Text(
                             text = stringResource(R.string.dev_ui_reset_fine),
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             color = ScColors.Primary,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -1087,7 +1088,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                         val active = audioMode == mode
                         Text(
                             text = label,
-                            fontSize = 12.sp,
+                            fontSize = ScType.S12,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                             color = if (active) Color.White else ScColors.TextSub,
                             modifier = Modifier
@@ -1146,7 +1147,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                 subtitle = stringResource(R.string.dev_out_current_sub),
                 showDivider = false,
             ) {
-                Text(text = currentOutput.label, fontSize = 12.sp, color = ScColors.Primary)
+                Text(text = currentOutput.label, fontSize = ScType.S12, color = ScColors.Primary)
             }
         }
     }
@@ -1175,7 +1176,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                         showDivider = true,
                         onClick = viewModel::requestStellarPermission,
                     ) {
-                        Text(text = stringResource(R.string.dev_takeover_reauth), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                        Text(text = stringResource(R.string.dev_takeover_reauth), fontSize = ScType.S12, color = MaterialTheme.colorScheme.error)
                     }
                 }
                 ScSettingRow(
@@ -1185,7 +1186,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                     showDivider = false,
                     onClick = { pickerMode = AppPickMode.TAKEOVER },
                 ) {
-                    Text(text = "›", fontSize = 18.sp, color = ScColors.TextSub)
+                    Text(text = "›", fontSize = ScType.S18, color = ScColors.TextSub)
                 }
             }
         }
@@ -1201,7 +1202,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                 else stringResource(R.string.dev_exclude_count, excluded.size),
                 onClick = { pickerMode = AppPickMode.EXCLUDE },
             ) {
-                Text(text = "›", fontSize = 18.sp, color = ScColors.TextSub)
+                Text(text = "›", fontSize = ScType.S18, color = ScColors.TextSub)
             }
             ScSettingRow(
                 title = stringResource(R.string.dev_gate_title),
@@ -1210,7 +1211,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
             ) {
                 Text(
                     text = if (gateThreshold <= 0f) stringResource(R.string.dev_gate_disabled) else "%.4f RMS".format(gateThreshold),
-                    fontSize = 12.sp,
+                    fontSize = ScType.S12,
                     color = ScColors.TextSub,
                 )
             }
@@ -1236,7 +1237,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
             ) {
                 Text(
                     text = if (testTone) stringResource(R.string.dev_tone_playing) else "›",
-                    fontSize = if (testTone) 12.sp else 18.sp,
+                    fontSize = if (testTone) ScType.S12 else ScType.S18,
                     color = if (testTone) ScColors.Primary else ScColors.TextSub,
                 )
             }
@@ -1282,7 +1283,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                         .onSuccess { path -> backupMsg = ctx.getString(R.string.dev_export_ok, path) }
                         .onFailure { backupMsg = ctx.getString(R.string.dev_export_failed, it.message ?: "") }
                 },
-                trailing = { Text("›", fontSize = 18.sp, color = ScColors.TextSub) },
+                trailing = { Text("›", fontSize = ScType.S18, color = ScColors.TextSub) },
             )
             ScSettingRow(
                 title = stringResource(R.string.dev_import_cfg),
@@ -1300,7 +1301,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                     }
                     runCatching { importLauncher.launch(intent) }
                 },
-                trailing = { Text("›", fontSize = 18.sp, color = ScColors.TextSub) },
+                trailing = { Text("›", fontSize = ScType.S18, color = ScColors.TextSub) },
             )
 
             backupMsg?.let { msg ->

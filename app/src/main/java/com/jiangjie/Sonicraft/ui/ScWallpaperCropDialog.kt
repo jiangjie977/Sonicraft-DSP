@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jiangjie.Sonicraft.R
 import com.jiangjie.Sonicraft.ui.theme.ScColors
+import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.WallpaperStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,7 +70,7 @@ fun ScWallpaperCropDialog(
     ScAlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
         title = {
-            Text(text = stringResource(R.string.appearance_crop_title), fontSize = 15.sp)
+            Text(text = stringResource(R.string.appearance_crop_title), fontSize = ScType.S15)
         },
         text = {
             Column(
@@ -118,7 +119,7 @@ fun ScWallpaperCropDialog(
                 }
                 Text(
                     text = stringResource(R.string.appearance_crop_hint),
-                    fontSize = 11.sp,
+                    fontSize = ScType.S11,
                     color = ScColors.TextSub,
                 )
             }
