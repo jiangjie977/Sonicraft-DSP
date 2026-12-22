@@ -407,8 +407,8 @@ fun ScEffectCard(
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier = modifier
-            // U8k：统一卡高（对齐卷积卡自然高度），矮内容垂直居中
-            .heightIn(min = 70.dp)
+            // 统一卡高（音效库 8 张效果卡一致），矮内容垂直居中
+            .heightIn(min = 60.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .alpha(if (comingSoon) 0.55f else 1f)
             .then(
@@ -441,6 +441,7 @@ fun ScEffectCard(
                 Text(
                     text = title,
                     fontSize = ScType.S13,
+                    lineHeight = 16.sp,
                     fontWeight = FontWeight.Bold,
                     color = ScColors.TextMain,
                     maxLines = 1,
@@ -455,6 +456,7 @@ fun ScEffectCard(
                 Text(
                     text = if (comingSoon) stringResource(R.string.effect_coming_soon) else subtitle,
                     fontSize = ScType.S10,
+                    lineHeight = 13.sp,
                     color = ScColors.TextSub,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -837,11 +839,11 @@ fun ScTabBar(
                             shape = { shape },
                             effects = {
                                 blur(blurPx)
-                                // 折射 + 色散：内容经过栏时发生发散折射（lens）+ 颜色折射（chromaticAberration）
-                                lens(lensHeightPx, lensAmountPx, depthEffect = true, chromaticAberration = true)
+                                // 折射（lens depthEffect）；色散（chromaticAberration）为 7 点采样 shader，
+                                // 对角四角分布、静态观感极弱，在中低端 GPU 上开销大，默认关闭以降负载。
+                                lens(lensHeightPx, lensAmountPx, depthEffect = true, chromaticAberration = false)
                             },
-                            highlight = { Highlight(1.dp) },
-                            innerShadow = { InnerShadow(radius = 10.dp, offset = DpOffset(0.dp, -6.dp), color = Color.Black.copy(alpha = 0.16f)) },
+                            innerShadow = { InnerShadow(radius = 6.dp, offset = DpOffset(0.dp, -6.dp), color = Color.Black.copy(alpha = 0.16f)) },
                             onDrawSurface = {
                                 // 收尾与卡片液态玻璃一致：通透卡面 + 噪点/高光/阴影/边缘
                                 drawGlassFinish(

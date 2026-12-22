@@ -84,6 +84,8 @@ data class AppearanceState(
      */
     fun scrimAlpha(dark: Boolean, canBlur: Boolean): Float {
         if (bgMode == BgMode.NONE) return 0f
+        // 背景模糊 0% 时照片完全还原，不加任何遮罩（用户要求 0% 就是原图）
+        if (bgMode == BgMode.PHOTO && blur <= 0f) return 0f
         val base = (0.15f + dim.coerceIn(0f, 1f) * 0.55f).coerceIn(0f, 0.72f)
         val autoFloor = if (bgMode == BgMode.PHOTO && photoLuma != null) {
             val lum = photoLuma

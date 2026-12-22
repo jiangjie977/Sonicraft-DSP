@@ -115,7 +115,7 @@ object GlassBackdropStore {
         // 直接漏进玻璃面——否则落花区像残留、平滑绿底区看不出，观感不一致
         //（2026-12-19 实机反馈）。
         val density = context.resources.displayMetrics.density
-        val effectiveDp = maxOf(appearance.frost.coerceIn(0f, 1f) * 32f, MIN_CARD_FROST_DP)
+        val effectiveDp = maxOf(appearance.frost.coerceIn(0f, 1f) * 24f, MIN_CARD_FROST_DP)
         val radius = (effectiveDp * density * (w.toFloat() / viewW.toFloat())).roundToInt()
         if (radius >= 1 && appearance.glassEnabled) {
             val pixels = IntArray(w * h)

@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -179,47 +180,19 @@ import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 
 // ---------------------------------------------------------------- P5 我的屏
 
-@Composable
-fun ScProfileScreen(viewModel: MainViewModel) {
-    Column(
-        // **不要在这里加 verticalScroll**：
-        // 外层 Tab 容器（MainScreen）已经提供了滚动，再套一层会触发
-        // `IllegalStateException: Vertically scrollable component was measured with an
-        // infinity maximum height constraints` —— 同方向嵌套滚动在 Compose 里是硬约束。
-        // 表现是进「我的」页即闪退（栈里能看到两层 ScrollNode）。
-        // U8i：外层 Tab 容器已 padding(16)，此处不再加（原双 16 叠加导致卡比其他页窄 16dp）
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // U8y：页头下的小「我的」标签退役（页头已有大标题，重复）
-        // U8z：设备卡+引擎健康卡迁音效库顶部（ScDeviceHealthCards），我的页自诊断卡始
-
-        // 【顺序重排】原来「诊断 → Capture → 设置 → 隐私」：把开发者工具
-        // 放在最上面，几张日志占掉大半页，用户改个设置得一直往下翻。
-        // 现在按**使用频率**排：设置（最常用）→ 隐私 → Capture → 诊断（折叠）→ 说明。
-        ScSettingsSection(viewModel)
-
-        // **诊断与取证紧跟「诊断与工具」**：
-        // 设置卡的最后一个分组就是「诊断与工具」（测试正弦），同属排障工具；
-        // 原来中间隔着「隐私与合规」「Capture 策略」两张卡，两块诊断内容被拆散了。
-        ScDiagSection(viewModel)
-
-        PrivacyComplianceSection(viewModel)
-
-        // **Capture 策略只在 Stellar + MP 下显示**：
-        // 它列的是「全机 APP 的 MediaProjection 可抓性」（BY_SYSTEM / BY_NONE / BY_ALL），
-        // 是走屏幕录制抓取时才需要判断的东西。Loopback 走 AudioMix 副本、按 mix 整体抓，
-        // 不做 per-app 判定，这张表在那儿没有决策价值。
+fun LazyListScope.profileItems(viewModel: MainViewModel) {
+    // 我的页拆成多个 item（惰性布局）：滚动只重组/采样可见 Section 的玻璃卡片，
+    // 不再整页全量重绘（原 ScProfileScreen 的 Column + Section 拆为独立 item）。
+    item(key = "settings") { ScSettingsSection(viewModel) }
+    item(key = "diag") { ScDiagSection(viewModel) }
+    item(key = "privacy") { PrivacyComplianceSection(viewModel) }
+    item(key = "capturePolicy") {
         val audioMode by viewModel.audioMode.collectAsStateWithLifecycle()
         if (audioMode == "stellar_mp") {
             ScCapturePolicySection(viewModel)
         }
-
-        // ---- 内录机制说明 ----
-        // 标题**放回卡内**：这是最后一张说明性质的卡，
-        // 不像上面那些分组那样成体系，标题留在卡内反而更像一张「通告」。
-        // 字号仍用 15sp Bold（与卡外的 ScSectionTitle 同款），只是位置从卡外移到卡内，
-        // 视觉层级不变、不会被误读成新的分组。
-        // `⚠` 保留：Android 上默认按 emoji 渲染（黄底黑叹号三角），正是想要的警示效果。
+    }
+    item(key = "recTap") {
         ScCard {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(

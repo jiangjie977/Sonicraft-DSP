@@ -47,6 +47,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Spacer
@@ -546,11 +548,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     //   （把内容树录进 GraphicsLayer 做 24dp 模糊，防止文字/卡片透上来）；
     // - 到最底 / 短页面无内容重合（或毛玻璃关）：不录制整树，改用全局静态玻璃采样。
     val glassOn = CurrentAppearance.snapshot.glassEnabled
-    val pageScroll = rememberScrollState()
-    val contentUnderBar by remember(pageScroll) {
-        derivedStateOf {
-            pageScroll.maxValue > 1 && pageScroll.value < pageScroll.maxValue - 1
-        }
+    val pageListState = rememberLazyListState()
+    val contentUnderBar by remember {
+        derivedStateOf { pageListState.canScrollForward }
     }
     val useTrueBackdrop = glassOn && contentUnderBar
     val contentBackdrop = rememberLayerBackdrop()
@@ -558,7 +558,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         modifier = Modifier
             .fillMaxSize()
             .then(
-                if (useTrueBackdrop) {
+                // layerBackdrop 按 glassOn 挂载（用户开关毛玻璃时才切换，不随滚动抖动），
+                // 避免滚动时「到底/离底」导致 useTrueBackdrop 频繁切换 → GraphicsLayer 反复重建录制。
+                if (glassOn) {
                     Modifier.layerBackdrop(contentBackdrop)
                 } else {
                     Modifier
@@ -571,17 +573,23 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
             // 本机横屏 973dp 宽被压到 57%，两侧各留 200dp+ 空白（真机截图实证）。
             // 横屏放宽到 840dp：既不让内容被压窄，也不至于在大屏上无限拉伸。
             val contentWidth = minOf(maxWidth, if (maxWidth > maxHeight) 840.dp else 560.dp)
-            Column(
+            // 警示横幅 collect 在 LazyColumn 前（BoxWithConstraints 是 Composable 作用域）；
+            // LazyColumn 内按「非 null」条件加 item，避免 null 时「空 item」占 spacedBy 空隙（标题下留白异常）。
+            val captureBroken by viewModel.captureBrokenWarning.collectAsStateWithLifecycle()
+            val selfAudioWarn by viewModel.selfAudioWarning.collectAsStateWithLifecycle()
+            val outputStalledMsg by viewModel.outputStalled.collectAsStateWithLifecycle()
+            LazyColumn(
                 modifier = Modifier
                     .width(contentWidth)
                     .align(Alignment.TopCenter)
-                    .fillMaxHeight()
-                    .verticalScroll(pageScroll)  // 内容超屏（EQ 区在底部），必须可滚动
-                    .padding(16.dp)
-                    .padding(bottom = 92.dp),  // Tab 浮层高度预留：滚动末项不被遮挡
+                    .fillMaxHeight(),
+                state = pageListState,
+                // 原 Column 为 padding(16) + padding(bottom=92)：内容四周边距 16，底部再预留 Tab 浮层 92
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 108.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
 
+            item(key = "header") {
             // ---- U1 样板换肤：页头（设计稿 phead：标题 + 引擎状态星云徽标 + 头像）----
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -615,12 +623,13 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 }
                 // 2026-12-16：右上「ROM 深度适配」胶囊已移除（用户裁定无实际意义）
             }
+            }
 
             // ---- 投影失效警示：capture read 恒负 → 引擎自动
             //      止损停机 → TakeoverController 回滚接管挂警示 → 此处呈现 + 一键重新授权。
             //      此前 captureBrokenWarning 无 UI 消费，静音/直出全靠用户耳朵发现。----
-            val captureBroken by viewModel.captureBrokenWarning.collectAsStateWithLifecycle()
             if (captureBroken != null) {
+                item(key = "captureBroken") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -645,13 +654,14 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         }
                     }
                 }
+                }
             }
 
             // ---- 自身播放权限自愈警示：ZTE 后台音频治理把
             //      本 app 置 PLAY_AUDIO=deny → 输出轨 -inf → 全链死寂。自愈探针已自动
             //      恢复，此处告知 + 引导电池白名单。----
-            val selfAudioWarn by viewModel.selfAudioWarning.collectAsStateWithLifecycle()
             if (selfAudioWarn != null) {
+                item(key = "selfAudioWarn") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -673,12 +683,13 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         }
                     }
                 }
+                }
             }
 
             // ---- 输出流停摆警示：看门狗重建失败此前
             //      完全静默（22 分钟零日志零感知）。非 null = 重建未成功，自动重试中。----
-            val outputStalledMsg by viewModel.outputStalled.collectAsStateWithLifecycle()
             if (outputStalledMsg != null) {
+                item(key = "outputStalled") {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -692,14 +703,69 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         color = ScColors.Danger,
                     )
                 }
+                }
             }
 
             // ---- 夜间保活：被系统终止警示横幅已撤除（U9p7：NX733J 专属病灶文案对其他机型
             //      用户有歧义，指示去掉）。系统终止后即普通 Idle 态，用户点电源键
             //      重新开启即可；systemKilledUnacked 标记与服务端检测逻辑保留不动。----
 
-            // ---- Loopback 不可用 → 告知原因并可切换平替模式----
-            // 不做运行期热回退（会打断播放）；只在首次探测失败时弹一次，由用户确认
+            // （Loopback 不可用对话框、电池豁免对话框、DisposableEffect 已移到 LazyColumn 外）
+
+            // ---- U4 页面分发：主页(P1)保留启停/引擎/音效区；特权/诊断/设置/说明迁 P5 我的（ScProfileScreen） ----
+            when (page) {
+                0 -> {
+                    item(key = "deviceHealth") {
+                    // U9a：设备卡（Running pill+电源启停+引擎副文本迁入）+引擎健康卡；引擎运行中卡退役
+                    ScDeviceHealthCards(viewModel = viewModel, onToggleCapture = {
+                        if (viewModel.isRunning) {
+                            viewModel.stopCapture()
+                        } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                            PackageManager.PERMISSION_GRANTED
+                        ) {
+                            startAudioByMode()
+                        } else {
+                            recordLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    })
+                    }
+
+                    // U9p7：采集断链警示横幅撤除（用户指示「不显示」——蓝牙归因
+                    // 已被实测证伪，真因未明前不出猜测性文案）。保险丝回滚逻辑保留在 ViewModel，
+                    // 静默回退直出，恢复后静默回归接管。
+                    if (engineState is EngineState.Failed) {
+                        item(key = "engineFailed") {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = stringResource(R.string.home_start_fail),
+                                modifier = Modifier.padding(14.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        }
+                    }
+
+                    p1LibraryItems(
+                        viewModel = viewModel,
+                        onOpenReverb = { reverbOpen = true },
+                        onOpenEq = { eqOpen = true },
+                        onOpenBand = { bandOpen = true },
+                        onOpenWidth = { widthOpen = true },
+                        onOpenLimiter = { limiterOpen = true },
+                        onOpenDynBass = { dynBassOpen = true },
+                        onOpenRack = { rackOpen = true },
+                        onOpenVs = { vsOpen = true },
+                    )
+                }
+                1 -> item(key = "favorites") { ScFavoritesScreen(viewModel = viewModel, onOpenEq = { eqOpen = true }) }
+                2 -> profileItems(viewModel)
+            }
+
+            // U4：特权框架卡/实时仪表卡/诊断卡/内录机制说明卡已迁 P5 我的屏（ScProfileScreen/ScDiagSection/ScSettingsSection）
+            }   // LazyColumn（内容）
+
+            // ---- Loopback 不可用 → 告知原因并可切换平替模式（Dialog，移出 LazyColumn）----
             val lbUnsupported by viewModel.loopbackUnsupported.collectAsStateWithLifecycle()
             lbUnsupported?.let { msg ->
                 ScAlertDialog(
@@ -719,8 +785,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 )
             }
 
-            // ---- 夜间保活：电池优化豁免引导（U9p7：常驻卡片改弹窗——未豁免时首启弹一次，
-            //      「稍后再说」本会话不再弹；从系统设置回来 ON_RESUME 自动重检，已豁免即消）----
+            // ---- 电池优化豁免引导（Dialog，移出 LazyColumn）----
             val batteryIgnored by viewModel.batteryIgnored.collectAsStateWithLifecycle()
             var batteryDlgDismissed by rememberSaveable { mutableStateOf(false) }
             if (!batteryIgnored && !batteryDlgDismissed) {
@@ -744,68 +809,17 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     },
                 )
             }
-            // 从系统设置回来时重检（豁免后对话框消失的依据；原「我已设置，重新检查」按钮的自动化替代）
+            // 从系统设置回来时重检（副作用，移出 LazyColumn）
             DisposableEffect(Unit) {
                 val obs = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         viewModel.refreshBatteryState()
-                        // 从 Stellar 授权页切回来时 binder 未重连，
-                        // 不主动重检的话「Stellar 待授权」胶囊会一直不变
                         viewModel.refreshPrivilege()
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(obs)
                 onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
             }
-
-            // ---- U4 页面分发：主页(P1)保留启停/引擎/音效区；特权/诊断/设置/说明迁 P5 我的（ScProfileScreen） ----
-            when (page) {
-                0 -> {
-                    // U9a：设备卡（Running pill+电源启停+引擎副文本迁入）+引擎健康卡；引擎运行中卡退役
-                    ScDeviceHealthCards(viewModel = viewModel, onToggleCapture = {
-                        if (viewModel.isRunning) {
-                            viewModel.stopCapture()
-                        } else if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-                            PackageManager.PERMISSION_GRANTED
-                        ) {
-                            startAudioByMode()
-                        } else {
-                            recordLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    })
-
-                    // U9p7：采集断链警示横幅撤除（用户指示「不显示」——蓝牙归因
-                    // 已被实测证伪，真因未明前不出猜测性文案）。保险丝回滚逻辑保留在 ViewModel，
-                    // 静默回退直出，恢复后静默回归接管。
-                    if (engineState is EngineState.Failed) {
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = stringResource(R.string.home_start_fail),
-                                modifier = Modifier.padding(14.dp),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                    }
-
-                    P1LibrarySection(
-                        viewModel = viewModel,
-                        onOpenReverb = { reverbOpen = true },
-                        onOpenEq = { eqOpen = true },
-                        onOpenBand = { bandOpen = true },
-                        onOpenWidth = { widthOpen = true },
-                        onOpenLimiter = { limiterOpen = true },
-                        onOpenDynBass = { dynBassOpen = true },
-        onOpenRack = { rackOpen = true },
-        onOpenVs = { vsOpen = true },
-                    )
-                }
-                1 -> ScFavoritesScreen(viewModel = viewModel, onOpenEq = { eqOpen = true })
-                2 -> ScProfileScreen(viewModel = viewModel)
-            }
-
-            // U4：特权框架卡/实时仪表卡/诊断卡/内录机制说明卡已迁 P5 我的屏（ScProfileScreen/ScDiagSection/ScSettingsSection）
-            }   // Column（内容）
         }       // BoxWithConstraints（宽屏限宽）
     }   // 结束 ScUiScaleLayer（界面缩放）
     }
@@ -862,8 +876,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun P1LibrarySection(
+private fun LazyListScope.p1LibraryItems(
     viewModel: MainViewModel,
     onOpenReverb: () -> Unit,
     onOpenEq: () -> Unit,
@@ -874,40 +887,14 @@ private fun P1LibrarySection(
     onOpenRack: () -> Unit,
     onOpenVs: () -> Unit,
 ) {
-    val context = LocalContext.current
-    // U4：原「设置」区整体迁 P5 我的屏（ScSettingsSection）；U9m gateThreshold 亦迁限幅器详情页
-    val takeoverError by viewModel.takeoverError.collectAsStateWithLifecycle()
-    val engineState by viewModel.engineState.collectAsStateWithLifecycle()
-    val eqEnabled by viewModel.eqEnabled.collectAsStateWithLifecycle()
-    val eqSectionEnabled by viewModel.eqSectionEnabled.collectAsStateWithLifecycle()
-    val bassGain by viewModel.bassGain.collectAsStateWithLifecycle()
-    val trebleGain by viewModel.trebleGain.collectAsStateWithLifecycle()
-    val limiterEnabled by viewModel.limiterEnabled.collectAsStateWithLifecycle()
-    // reverbPreset / activeRecentIrName 的 collect 已删除：
-    // 「混响」卡副标题从「卷积 + 算法 · 自定义 IR」压到「卷积 + 算法」，
-    // 半宽卡放不下 IR 名字；这些信息在详情页里本来就有。
-    // 混响组总闸：音效库「混响」卡片的开关
-    val reverbSectionEnabled by viewModel.reverbSectionEnabled.collectAsStateWithLifecycle()
-    // U7：fdn*/stereoWidth/compressorThreshold/Ratio/multibandParams 已迁各自详情页组件内收集
-    val inputGain by viewModel.inputGain.collectAsStateWithLifecycle()
-    val balance by viewModel.balance.collectAsStateWithLifecycle()
-    val outputGain by viewModel.outputGain.collectAsStateWithLifecycle()
-    val stereoWidthEnabled by viewModel.stereoWidthEnabled.collectAsStateWithLifecycle()
-    val diffSurroundEnabled by viewModel.diffSurroundEnabled.collectAsStateWithLifecycle()
-    // 低频管家总闸：音效库卡片的开关。
-    // 关 = 动态低音与虚拟低音同时旁通，两张槽卡记忆不动。
-    val lowfreqSectionEnabled by viewModel.lowfreqSectionEnabled.collectAsStateWithLifecycle()
-    // 机架总闸：音效库「机架」卡片的开关
-    val scriptEnabled by viewModel.scriptEffectEnabled.collectAsStateWithLifecycle()
-    val compressorEnabled by viewModel.compressorEnabled.collectAsStateWithLifecycle()
-    val multibandEnabled by viewModel.multibandEnabled.collectAsStateWithLifecycle()
-    // 压限器总闸：卡片开关绑它。关 = 多段与单段整体旁通，
-    // 详情页两张卡联动显示为关并置灰；再开时各自回到原状态。
-    val sectionEnabled by viewModel.compressorSectionEnabled.collectAsStateWithLifecycle()
-    val stats by viewModel.stats.collectAsStateWithLifecycle()
-
-    // U8j：外层 Tab 容器已 padding(16)，此处不再加（原双 16 叠加导致音效区卡比引擎卡窄 16dp）
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // LazyListScope 扩展非 Composable，各卡片状态在各自 item 内部收集（惰性：不可见项不订阅/不重组）。
+    // 原顶部收集的 engineState/eqEnabled/bassGain/trebleGain/compressorEnabled/multibandEnabled/stats/
+    // diffSurroundEnabled 为孤儿 collect（本函数内未使用），一并移除。
+    item(key = "gainKnobs") {
+        val context = LocalContext.current
+        val inputGain by viewModel.inputGain.collectAsStateWithLifecycle()
+        val balance by viewModel.balance.collectAsStateWithLifecycle()
+        val outputGain by viewModel.outputGain.collectAsStateWithLifecycle()
 
         // ---- U8 增益与平衡（用户手绘稿：三拟物旋钮横排，置于引擎运行卡正下方） ----
         ScCard(modifier = Modifier.fillMaxWidth()) {
@@ -999,12 +986,20 @@ private fun P1LibrarySection(
         }
 
         // U4：效果预设按钮行退役——场景组合卡（P4 收藏屏）承载「内置+自定义快照+保存当前」
+    }   // item("gainKnobs") 结束
+
+    item(key = "effectsTitle") {
         // ---- 音效：参量均衡器 ----
         Text(
             text = stringResource(R.string.home_section_effects),
             style = MaterialTheme.typography.titleSmall,
             color = ScColors.TextMain,
         )
+    }
+
+    item(key = "rowDynamics") {
+        val sectionEnabled by viewModel.compressorSectionEnabled.collectAsStateWithLifecycle()
+        val limiterEnabled by viewModel.limiterEnabled.collectAsStateWithLifecycle()
         // （U9l：U6 信号链条退役——效果启停状态各卡片开关已表达，单帧耗时首卡健康格已有）
         // ---- 卡片顺序：压限器 → 限幅器 → 混响 → 立体声宽度 → 低频管家 → 参量均衡 → 机架 ----
         // 两列网格后自然成三组语义：动态类（压/限）、空间类（混响/宽度）、频率类（低频/均衡）。
@@ -1030,6 +1025,11 @@ private fun P1LibrarySection(
                 modifier = Modifier.weight(1f),
             )
         }
+    }   // item("rowDynamics") 结束
+
+    item(key = "rowSpatial") {
+        val reverbSectionEnabled by viewModel.reverbSectionEnabled.collectAsStateWithLifecycle()
+        val stereoWidthEnabled by viewModel.stereoWidthEnabled.collectAsStateWithLifecycle()
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // 混响：卷积 + 算法合并为组，开关是总闸（关 = 两个混响节点同时旁通）
             ScEffectCard(
@@ -1053,6 +1053,11 @@ private fun P1LibrarySection(
                 modifier = Modifier.weight(1f),
             )
         }
+    }   // item("rowSpatial") 结束
+
+    item(key = "rowFreq") {
+        val lowfreqSectionEnabled by viewModel.lowfreqSectionEnabled.collectAsStateWithLifecycle()
+        val eqSectionEnabled by viewModel.eqSectionEnabled.collectAsStateWithLifecycle()
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // 低频管家：内含动态低音（耳机）+ 虚拟低音（外放）两张槽卡，开关是**总闸**
             ScEffectCard(
@@ -1075,14 +1080,11 @@ private fun P1LibrarySection(
                 modifier = Modifier.weight(1f),
             )
         }
-        val vsEnabled = viewModel.vsEnabled.collectAsStateWithLifecycle().value
-        // 空间环绕有三个引擎（经典环绕 / Ambisonic / 7.1 环绕），互斥。总闸必须「任一开启即算开」，
-        // 否则打开 7.1 环绕 后（经典环绕被自动关闭）总闸会显示为关。
-        val s71Enabled = viewModel.s71Enabled.collectAsStateWithLifecycle().value
-        // 第三个引擎：Ambisonic（与上面两个互斥，也在同一个 VS 节点里）
-        val vsAmbisonic = viewModel.vsAmbisonic.collectAsStateWithLifecycle().value
-        val spatial3DOn = viewModel.spatial3DEnabled.collectAsStateWithLifecycle().value
+    }   // item("rowFreq") 结束
+
+    item(key = "rowBus") {
         val surroundMaster = viewModel.surroundMaster.collectAsStateWithLifecycle().value
+        val scriptEnabled by viewModel.scriptEffectEnabled.collectAsStateWithLifecycle()
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // 空间环绕：与机架同行（两者都是"整条总线级"的处理，语义相近）
             // 副标题压到 8 字以内：半宽卡放不下原来那句「7 声道虚拟布局 · 双耳 HRTF 渲染」
@@ -1110,13 +1112,15 @@ private fun P1LibrarySection(
                 modifier = Modifier.weight(1f),
             )
         }
-        // （输入增益/声道平衡/输出增益已迁引擎卡下旋钮卡，U8；限幅器已迁详情页，U7b）
-        // （U9k：A/B 标尺说明迁各效果详情页头部、峰值保护说明迁限幅器详情——音效库列表底部小字清空）
+    }   // item("rowBus") 结束
 
-        // （算法混响 FDN / 立体声宽度参数已迁各自详情页，U7）
+    // （输入增益/声道平衡/输出增益已迁引擎卡下旋钮卡，U8；限幅器已迁详情页，U7b）
+    // （U9k：A/B 标尺说明迁各效果详情页头部、峰值保护说明迁限幅器详情——音效库列表底部小字清空）
+    // （算法混响 FDN / 立体声宽度参数已迁各自详情页，U7）
+    // （U9m：静音门限滑块迁限幅器详情页下方——门限与输出链收口同属一处）
 
-        // （U9m：静音门限滑块迁限幅器详情页下方——门限与输出链收口同属一处）
-
+    item(key = "takeoverError") {
+        val takeoverError by viewModel.takeoverError.collectAsStateWithLifecycle()
         takeoverError?.let { error ->
             Text(
                 text = error,
