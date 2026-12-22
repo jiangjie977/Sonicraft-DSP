@@ -28,7 +28,7 @@ Sonicraft 不是音乐播放器。它抓取本机正在播放的音频流（任�
 
 ### 版本
 
-当前 **v0.7.3**（`versionCode 18`）。逐版变更与升级说明见 [`RELEASE_NOTES.md`](RELEASE_NOTES.md)。
+当前 **v0.7.4**（`versionCode 19`）。逐版变更与升级说明见 [`RELEASE_NOTES.md`](RELEASE_NOTES.md)。
 
 ### 系统要求
 
@@ -140,7 +140,7 @@ Sonicraft is not a music player. It captures the audio stream playing on the dev
 
 ### Version
 
-Current **v0.7.1-preview** (`versionCode 16`, preview build). See [`RELEASE_NOTES.md`](RELEASE_NOTES.md) for per-release changes and upgrade notes.
+Current **v0.7.4** (`versionCode 19`). See [`RELEASE_NOTES.md`](RELEASE_NOTES.md) for per-release changes and upgrade notes.
 
 ### Requirements
 

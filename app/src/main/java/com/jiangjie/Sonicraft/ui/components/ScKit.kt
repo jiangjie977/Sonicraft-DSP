@@ -33,7 +33,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -52,9 +54,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
@@ -78,6 +82,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.delay
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.TextAutoSize
@@ -374,6 +379,8 @@ fun ScEffectCard(
     modifier: Modifier = Modifier,
     comingSoon: Boolean = false,
     onToggle: (() -> Unit)? = null,
+    /** 长按 2 秒回调（音效库卡片用于进入排序/隐藏设置） */
+    onLongPress: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(ScRadius.Card)
     // 深色下主色是「提亮过的」高亮色，全不透明度描边过亮；激活态边框降为半透明，
@@ -381,6 +388,20 @@ fun ScEffectCard(
     val dark = ScColors.Page.red < 0.3f
     val activeBorder = if (dark) ScColors.Primary.copy(alpha = 0.5f) else ScColors.Primary
     val pressed = remember { mutableStateOf(false) }
+    // 长按 2 秒计时：按下记下 pressedAt（非 0），抬手归零；LaunchedEffect 负责启动/取消 2 秒计时
+    var pressedAt by remember { mutableStateOf(0L) }
+    var longPressFired by remember { mutableStateOf(false) }
+    // lambda 每次重组都会重建；用 rememberUpdatedState 保持回调最新，pointerInput key 用 Unit 免得
+    // 父级重组时把进行中的 2 秒长按手势重启打断
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnLongPress by rememberUpdatedState(onLongPress)
+    LaunchedEffect(pressedAt) {
+        if (pressedAt != 0L) {
+            delay(2000L)
+            longPressFired = true
+            currentOnLongPress?.invoke()
+        }
+    }
     val glass = CurrentAppearance.snapshot.glassEnabled
     val scale by animateFloatAsState(
         targetValue = if (pressed.value) 0.98f else 1f,
@@ -390,18 +411,19 @@ fun ScEffectCard(
     val clickable = if (comingSoon) {
         Modifier
     } else {
-        Modifier.pointerInput(onClick) {
-            detectTapGestures(
-                onPress = {
-                    pressed.value = true
-                    try {
-                        awaitRelease()
-                    } finally {
-                        pressed.value = false
-                    }
-                },
-                onTap = { onClick() },
-            )
+        Modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                pressed.value = true
+                longPressFired = false
+                pressedAt = System.nanoTime().let { if (it == 0L) 1L else it }
+                val up = waitForUpOrCancellation()
+                pressed.value = false
+                pressedAt = 0L
+                if (up != null && !longPressFired) {
+                    currentOnClick()
+                }
+            }
         }
     }
     Box(

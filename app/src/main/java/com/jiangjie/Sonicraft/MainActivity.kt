@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
 import com.jiangjie.Sonicraft.ui.MainScreen
 import com.jiangjie.Sonicraft.ui.PrivacyConsentScreen
+import com.jiangjie.Sonicraft.ui.EffectCardPrefs
 import com.jiangjie.Sonicraft.ui.theme.AppearanceManager
 import com.jiangjie.Sonicraft.ui.theme.ScAppBackground
 import com.jiangjie.Sonicraft.ui.theme.ScColors
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         ThemeManager.attach(this)
         AppearanceManager.attach(this)
+        EffectCardPrefs.attach(this)
         setContent {
             // 主题状态由独立单例持有（不能提前创建 MainViewModel——隐私同意前创建会触发自动建链）。
             // 设置页写同一份 prefs 键，ThemeManager 通过 SharedPreferences 监听即时同步。

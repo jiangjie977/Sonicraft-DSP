@@ -391,12 +391,14 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     var scriptEditorOpen by remember { mutableStateOf(false) }
     // 打开编辑器时是否从空白开始（用户手写新脚本）
     var scriptEditorBlank by remember { mutableStateOf(false) }
+    // 音效卡排序与隐藏设置整页（长按音效卡 2 秒进入）
+    var cardEditorOpen by remember { mutableStateOf(false) }
 
     // U8k：详情层接系统返回键/边缘滑动返回（此前 BACK 直接 finish Activity 把整个 App 退出）。
     // 注意 enabled 必须覆盖所有详情层，漏一个（如曾经的 vsOpen）就会让该页返回直接退桌面。
     BackHandler(
         enabled = eqOpen || bandOpen || widthOpen || reverbOpen || limiterOpen || dynBassOpen ||
-            rackOpen || vsOpen || scriptEditorOpen,
+            rackOpen || vsOpen || scriptEditorOpen || cardEditorOpen,
     ) {
         eqOpen = false
         bandOpen = false
@@ -407,12 +409,15 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         rackOpen = false
         vsOpen = false
         scriptEditorOpen = false
+        cardEditorOpen = false
     }
 
     if (scriptEditorOpen) {
         ScScriptEditorPage(viewModel, startBlank = scriptEditorBlank) {
             scriptEditorOpen = false
         }
+    } else if (cardEditorOpen) {
+        ScEffectCardEditorPage(onBack = { cardEditorOpen = false })
     } else if (eqOpen || bandOpen || widthOpen || reverbOpen || limiterOpen || dynBassOpen ||
         rackOpen || vsOpen
     ) {
@@ -548,6 +553,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     //   （把内容树录进 GraphicsLayer 做 24dp 模糊，防止文字/卡片透上来）；
     // - 到最底 / 短页面无内容重合（或毛玻璃关）：不录制整树，改用全局静态玻璃采样。
     val glassOn = CurrentAppearance.snapshot.glassEnabled
+    val cardConfig by EffectCardPrefs.state.collectAsStateWithLifecycle()
     val pageListState = rememberLazyListState()
     val contentUnderBar by remember {
         derivedStateOf { pageListState.canScrollForward }
@@ -748,6 +754,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
 
                     p1LibraryItems(
                         viewModel = viewModel,
+                        config = cardConfig,
+                        onLongPressCard = { cardEditorOpen = true },
                         onOpenReverb = { reverbOpen = true },
                         onOpenEq = { eqOpen = true },
                         onOpenBand = { bandOpen = true },
@@ -878,6 +886,8 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
 @OptIn(ExperimentalFoundationApi::class)
 private fun LazyListScope.p1LibraryItems(
     viewModel: MainViewModel,
+    config: EffectCardConfig,
+    onLongPressCard: () -> Unit,
     onOpenReverb: () -> Unit,
     onOpenEq: () -> Unit,
     onOpenBand: () -> Unit,
@@ -997,122 +1007,37 @@ private fun LazyListScope.p1LibraryItems(
         )
     }
 
-    item(key = "rowDynamics") {
-        val sectionEnabled by viewModel.compressorSectionEnabled.collectAsStateWithLifecycle()
-        val limiterEnabled by viewModel.limiterEnabled.collectAsStateWithLifecycle()
-        // （U9l：U6 信号链条退役——效果启停状态各卡片开关已表达，单帧耗时首卡健康格已有）
-        // ---- 卡片顺序：压限器 → 限幅器 → 混响 → 立体声宽度 → 低频管家 → 参量均衡 → 机架 ----
-        // 两列网格后自然成三组语义：动态类（压/限）、空间类（混响/宽度）、频率类（低频/均衡）。
-        // 六张短卡全部 weight(1f)，3 行 × 2 列；机架仍是全宽卡收尾。
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            // 压限器：标题从「多频段压限」改来，开关为组总闸
-            ScEffectCard(
-                title = stringResource(R.string.effect_compressor),
-                subtitle = stringResource(R.string.home_card_compressor_sub),
-                icon = ScEffectIconKind.BURST,
-                enabled = sectionEnabled,
-                onClick = onOpenBand,
-                onToggle = { viewModel.setCompressorSectionEnabled(!sectionEnabled) },
-                modifier = Modifier.weight(1f),
-            )
-            ScEffectCard(
-                title = stringResource(R.string.effect_limiter),
-                subtitle = stringResource(R.string.home_card_limiter_sub),
-                icon = ScEffectIconKind.LIMITER,
-                enabled = limiterEnabled,
-                onClick = onOpenLimiter,
-                onToggle = { viewModel.setLimiterEnabled(!limiterEnabled) },
-                modifier = Modifier.weight(1f),
-            )
+    // 音效卡网格：按用户偏好（EffectCardPrefs）动态排序 + 隐藏，每 2 张一行；
+    // 长按卡片 2 秒进入「排序与隐藏」设置页。
+    val visibleCards = config.order.filter { it !in config.hidden }
+    visibleCards.chunked(2).forEachIndexed { rowIdx, rowCards ->
+        item(key = "effectRow_$rowIdx") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                rowCards.forEach { id ->
+                    EffectCardForId(
+                        id = id,
+                        viewModel = viewModel,
+                        onOpenReverb = onOpenReverb,
+                        onOpenEq = onOpenEq,
+                        onOpenBand = onOpenBand,
+                        onOpenWidth = onOpenWidth,
+                        onOpenLimiter = onOpenLimiter,
+                        onOpenDynBass = onOpenDynBass,
+                        onOpenRack = onOpenRack,
+                        onOpenVs = onOpenVs,
+                        onLongPress = onLongPressCard,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (rowCards.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
         }
-    }   // item("rowDynamics") 结束
-
-    item(key = "rowSpatial") {
-        val reverbSectionEnabled by viewModel.reverbSectionEnabled.collectAsStateWithLifecycle()
-        val stereoWidthEnabled by viewModel.stereoWidthEnabled.collectAsStateWithLifecycle()
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            // 混响：卷积 + 算法合并为组，开关是总闸（关 = 两个混响节点同时旁通）
-            ScEffectCard(
-                title = stringResource(R.string.effect_reverb),
-                // 副标题压到 8 字：半宽卡放不下「卷积 + 算法 · 自定义 IR」，
-                // 自定义 IR 的名字在详情页里能看到，不必挤在卡上
-                subtitle = stringResource(R.string.home_card_reverb_sub),
-                icon = ScEffectIconKind.RINGS,
-                enabled = reverbSectionEnabled,
-                onClick = onOpenReverb,
-                onToggle = { viewModel.setReverbSectionEnabled(!reverbSectionEnabled) },
-                modifier = Modifier.weight(1f),
-            )
-            ScEffectCard(
-                title = stringResource(R.string.effect_width),
-                subtitle = stringResource(R.string.home_card_width_sub),
-                icon = ScEffectIconKind.PULSE,
-                enabled = stereoWidthEnabled,
-                onClick = onOpenWidth,
-                onToggle = { viewModel.setStereoWidthEnabled(!stereoWidthEnabled) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }   // item("rowSpatial") 结束
-
-    item(key = "rowFreq") {
-        val lowfreqSectionEnabled by viewModel.lowfreqSectionEnabled.collectAsStateWithLifecycle()
-        val eqSectionEnabled by viewModel.eqSectionEnabled.collectAsStateWithLifecycle()
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            // 低频管家：内含动态低音（耳机）+ 虚拟低音（外放）两张槽卡，开关是**总闸**
-            ScEffectCard(
-                title = stringResource(R.string.effect_lowfreq),
-                subtitle = stringResource(R.string.home_card_lowfreq_sub),
-                icon = ScEffectIconKind.BASS,
-                enabled = lowfreqSectionEnabled,
-                onClick = onOpenDynBass,
-                onToggle = { viewModel.setLowfreqSectionEnabled(!lowfreqSectionEnabled) },
-                modifier = Modifier.weight(1f),
-            )
-            ScEffectCard(
-                title = stringResource(R.string.effect_eq),
-                subtitle = stringResource(R.string.home_card_eq_sub),
-                icon = ScEffectIconKind.EQ,
-                // 库卡片 = **组总闸**（与压限器/低频管家一致）；PEQ 与 AutoEq 是它的两张子卡
-                enabled = eqSectionEnabled,
-                onClick = onOpenEq,
-                onToggle = { viewModel.setEqSectionEnabled(!eqSectionEnabled) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }   // item("rowFreq") 结束
-
-    item(key = "rowBus") {
-        val surroundMaster = viewModel.surroundMaster.collectAsStateWithLifecycle().value
-        val scriptEnabled by viewModel.scriptEffectEnabled.collectAsStateWithLifecycle()
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            // 空间环绕：与机架同行（两者都是"整条总线级"的处理，语义相近）
-            // 副标题压到 8 字以内：半宽卡放不下原来那句「7 声道虚拟布局 · 双耳 HRTF 渲染」
-            ScEffectCard(
-                title = stringResource(R.string.effect_surround),
-                subtitle = stringResource(R.string.home_card_surround_sub),
-                icon = ScEffectIconKind.WAVE,
-                enabled = surroundMaster,
-                onClick = onOpenVs,
-                onToggle = {
-                    // 关闭 → 两个引擎都关；开启 → 恢复**上次使用的那个引擎**
-                    // （原来固定开经典环绕，会导致"在用 7.1 环绕 时关掉再打开却变回经典环绕"）
-                    viewModel.setSurroundMaster(!surroundMaster)
-                },
-                modifier = Modifier.weight(1f),
-            )
-            // 机架：脚本机架自设置页迁来；开关为整机总闸
-            ScEffectCard(
-                title = stringResource(R.string.effect_rack),
-                subtitle = stringResource(R.string.home_card_rack_sub),
-                icon = ScEffectIconKind.RACK,
-                enabled = scriptEnabled,
-                onClick = onOpenRack,
-                onToggle = { viewModel.setScriptEffectEnabled(!scriptEnabled) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }   // item("rowBus") 结束
+    }
 
     // （输入增益/声道平衡/输出增益已迁引擎卡下旋钮卡，U8；限幅器已迁详情页，U7b）
     // （U9k：A/B 标尺说明迁各效果详情页头部、峰值保护说明迁限幅器详情——音效库列表底部小字清空）
@@ -1127,6 +1052,100 @@ private fun LazyListScope.p1LibraryItems(
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.clickable { viewModel.clearTakeoverError() },
+            )
+        }
+    }
+}
+
+/** 音效卡按 id 分发（动态排序/隐藏后各卡仍各自订阅自己的启停状态） */
+@Composable
+private fun EffectCardForId(
+    id: EffectCardId,
+    viewModel: MainViewModel,
+    onOpenReverb: () -> Unit,
+    onOpenEq: () -> Unit,
+    onOpenBand: () -> Unit,
+    onOpenWidth: () -> Unit,
+    onOpenLimiter: () -> Unit,
+    onOpenDynBass: () -> Unit,
+    onOpenRack: () -> Unit,
+    onOpenVs: () -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val title = stringResource(id.titleRes)
+    val subtitle = stringResource(id.subtitleRes)
+    when (id) {
+        EffectCardId.COMPRESSOR -> {
+            val enabled by viewModel.compressorSectionEnabled.collectAsStateWithLifecycle()
+            ScEffectCard(
+                title = title, subtitle = subtitle, icon = id.icon, enabled = enabled,
+                onClick = onOpenBand,
+                onToggle = { viewModel.setCompressorSectionEnabled(!enabled) },
+                onLongPress = onLongPress, modifier = modifier,
+            )
+        }
+        EffectCardId.LIMITER -> {
+            val enabled by viewModel.limiterEnabled.collectAsStateWithLifecycle()
+            ScEffectCard(
+                title = title, subtitle = subtitle, icon = id.icon, enabled = enabled,
+                onClick = onOpenLimiter,
+                onToggle = { viewModel.setLimiterEnabled(!enabled) },
+                onLongPress = onLongPress, modifier = modifier,
+            )
+        }
+        EffectCardId.REVERB -> {
+            val enabled by viewModel.reverbSectionEnabled.collectAsStateWithLifecycle()
+            ScEffectCard(
+                title = title, subtitle = subtitle, icon = id.icon, enabled = enabled,
+                onClick = onOpenReverb,
+                onToggle = { viewModel.setReverbSectionEnabled(!enabled) },
+                onLongPress = onLongPress, modifier = modifier,
+            )
+        }
+        EffectCardId.WIDTH -> {
+            val enabled by viewModel.stereoWidthEnabled.collectAsStateWithLifecycle()
+            ScEffectCard(
+                title = title, subtitle = subtitle, icon = id.icon, enabled = enabled,
+                onClick = onOpenWidth,
+                onToggle = { viewModel.setStereoWidthEnabled(!enabled) },
+                onLongPress = onLongPress, modifier = modifier,
+            )
+        }
+        EffectCardId.LOWFREQ -> {
+            val enabled by viewModel.lowfreqSectionEnabled.collectAsStateWithLifecycle()
+            ScEffectCard(
+                title = title, subtitle = subtitle, icon = id.icon, enabled = enabled,
+                onClick = onOpenDynBass,
+                onToggle = { viewModel.setLowfreqSectionEnabled(!enabled) },
+                onLongPress = onLongPress, modifier = modifier,
+            )
+        }
+        EffectCardId.EQ -> {
+            val enabled by viewModel.eqSectionEnabled.collectAsStateWithLifecycle()
+            ScEffectCard(
+                title = title, subtitle = subtitle, icon = id.icon, enabled = enabled,
+                onClick = onOpenEq,
+                onToggle = { viewModel.setEqSectionEnabled(!enabled) },
+                onLongPress = onLongPress, modifier = modifier,
+            )
+        }
+        EffectCardId.SURROUND -> {
+            val enabled by viewModel.surroundMaster.collectAsStateWithLifecycle()
+            ScEffectCard(
+                title = title, subtitle = subtitle, icon = id.icon, enabled = enabled,
+                onClick = onOpenVs,
+                onToggle = { viewModel.setSurroundMaster(!enabled) },
+                onLongPress = onLongPress, modifier = modifier,
+            )
+        }
+        EffectCardId.RACK -> {
+            val enabled by viewModel.scriptEffectEnabled.collectAsStateWithLifecycle()
+            ScEffectCard(
+                title = title, subtitle = subtitle, icon = id.icon, enabled = enabled,
+                onClick = onOpenRack,
+                onToggle = { viewModel.setScriptEffectEnabled(!enabled) },
+                onLongPress = onLongPress, modifier = modifier,
             )
         }
     }
