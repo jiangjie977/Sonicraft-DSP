@@ -22,6 +22,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +83,32 @@ fun ScAlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
 ) {
+    // 页面内浮层宿主存在时：直接在同一窗口绘制（可折射实时页面背景 + spring 入场动画），
+    // 避免独立 Dialog 窗口无法采样页面内容。
+    val overlayController = LocalScGlassDialog.current
+    if (overlayController != null) {
+        val latestDismiss by rememberUpdatedState(onDismissRequest)
+        var token by remember { mutableLongStateOf(-1L) }
+        LaunchedEffect(overlayController) {
+            token = overlayController.show(
+                onDismiss = { latestDismiss() },
+                modifier = modifier,
+                title = title,
+                text = text,
+                confirmButton = confirmButton,
+                dismissButton = dismissButton,
+            )
+        }
+        SideEffect {
+            if (token >= 0) {
+                overlayController.update(token, modifier, title, text, confirmButton, dismissButton)
+            }
+        }
+        DisposableEffect(overlayController) {
+            onDispose { if (token >= 0) overlayController.close(token) }
+        }
+        return
+    }
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false),

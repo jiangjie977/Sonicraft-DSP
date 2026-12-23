@@ -289,6 +289,7 @@ object ParamReplay {
         val tables = listOf(
             VS_FLOATS, LIMITER_FLOATS, COMPRESSOR_PARAMS, CONVOLVER_PARAMS,
             FDN_PARAMS, DYNAMIC_BASS_PARAMS, BASS_ENHANCE_PARAMS, VIRTUAL_BASS_PARAMS,
+            DEESSER_PARAMS, EXCITER_PARAMS, CLARITY_PARAMS,
         )
         val out = LinkedHashMap<String, Float>()
         for (t in tables) for (p in t) out[p.key] = p.def
@@ -392,6 +393,41 @@ object ParamReplay {
             prefs.getInt("bass_enhance_mode", 1).toFloat(),
         )
         for (p in VIRTUAL_BASS_PARAMS) engine.setParam(p.node, p.id, prefs.getFloat(p.key, p.def))
+    }
+
+    // ================= 人声与清晰度（齿音控制 + 清晰度激励） =================
+
+    private val DEESSER_PARAMS = listOf(
+        P(AudioEngine.DEESSER_PARAM_FREQ_HZ, "deesser_freq_hz", 6500f, AudioEngine.DEESSER_NODE_INDEX),
+        P(AudioEngine.DEESSER_PARAM_THRESHOLD_DB, "deesser_threshold_db", -24f, AudioEngine.DEESSER_NODE_INDEX),
+        P(AudioEngine.DEESSER_PARAM_RATIO, "deesser_ratio", 4f, AudioEngine.DEESSER_NODE_INDEX),
+        P(AudioEngine.DEESSER_PARAM_ATTACK_MS, "deesser_attack_ms", 1f, AudioEngine.DEESSER_NODE_INDEX),
+        P(AudioEngine.DEESSER_PARAM_RELEASE_MS, "deesser_release_ms", 80f, AudioEngine.DEESSER_NODE_INDEX),
+        P(AudioEngine.DEESSER_PARAM_MIX, "deesser_mix", 1f, AudioEngine.DEESSER_NODE_INDEX),
+    )
+
+    private val EXCITER_PARAMS = listOf(
+        P(AudioEngine.EXCITER_PARAM_FREQ_HZ, "exciter_freq_hz", 2800f, AudioEngine.EXCITER_NODE_INDEX),
+        P(AudioEngine.EXCITER_PARAM_DRIVE, "exciter_drive", 0.35f, AudioEngine.EXCITER_NODE_INDEX),
+        P(AudioEngine.EXCITER_PARAM_MIX, "exciter_mix", 0.35f, AudioEngine.EXCITER_NODE_INDEX),
+        P(AudioEngine.EXCITER_PARAM_CEIL_HZ, "exciter_ceil_hz", 16000f, AudioEngine.EXCITER_NODE_INDEX),
+    )
+
+    private val CLARITY_PARAMS = listOf(
+        P(AudioEngine.CLARITY_PARAM_GAIN_DB, "clarity_gain_db", 6f, AudioEngine.CLARITY_NODE_INDEX),
+    )
+
+    /** 人声与清晰度组参数（旁路由 [EffectGroups.VOCAL] 统一处理）。 */
+    fun applyVocalClarity(engine: AudioEngine, prefs: SharedPreferences) {
+        for (p in DEESSER_PARAMS) engine.setParam(p.node, p.id, prefs.getFloat(p.key, p.def))
+        for (p in EXCITER_PARAMS) engine.setParam(p.node, p.id, prefs.getFloat(p.key, p.def))
+        for (p in CLARITY_PARAMS) engine.setParam(p.node, p.id, prefs.getFloat(p.key, p.def))
+        // clarity_mode 是 Int 键，必须 getInt（getFloat 会抛 ClassCastException 被吞掉）
+        engine.setParam(
+            AudioEngine.CLARITY_NODE_INDEX,
+            AudioEngine.CLARITY_PARAM_MODE,
+            prefs.getInt("clarity_mode", 0).toFloat(),
+        )
     }
 
     // ================= 第二批：S71 =================

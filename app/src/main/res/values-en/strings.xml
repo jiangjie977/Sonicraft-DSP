@@ -24,6 +24,7 @@
     <string name="effect_limiter">Limiter</string>
     <string name="effect_width">Stereo Width</string>
     <string name="effect_rack">Rack</string>
+    <string name="effect_vocal">Vocal &amp; Clarity</string>
     <string name="effect_diff_surround">Difference Surround</string>
     <string name="effect_spatial3d">3D Spatial Audio</string>
 
@@ -86,6 +87,29 @@
     <string name="home_card_eq_sub">Multiband EQ</string>
     <string name="home_card_surround_sub">Virtual surround</string>
     <string name="home_card_rack_sub">Script slots ×3</string>
+    <string name="home_card_vocal_sub">Sibilance · Air</string>
+    <!-- Vocal & clarity detail -->
+    <string name="vocal_section_deesser">De-esser</string>
+    <string name="vocal_section_exciter">Clarity Exciter</string>
+    <string name="vocal_deesser_freq">Band start %1$s Hz</string>
+    <string name="vocal_deesser_threshold">Threshold %1$s dB</string>
+    <string name="vocal_deesser_ratio">Ratio %1$s :1</string>
+    <string name="vocal_deesser_attack">Attack %1$s ms</string>
+    <string name="vocal_deesser_release">Release %1$s ms</string>
+    <string name="vocal_deesser_mix">Mix %1$s</string>
+    <string name="vocal_exciter_freq">Start %1$s Hz</string>
+    <string name="vocal_exciter_drive">Drive %1$s</string>
+    <string name="vocal_exciter_mix">Mix %1$s</string>
+    <string name="vocal_exciter_ceil">Ceiling %1$s Hz</string>
+    <string name="vocal_deesser_info">Split-band dynamic attenuation: tames only peaks in the sibilance band (above ~6.5 kHz) without pumping the whole mix.</string>
+    <string name="vocal_exciter_info">Harmonic excitation of the high band (odd harmonics) for added detail and air; higher drive gives richer harmonics.</string>
+    <string name="vocal_section_clarity">Clarity</string>
+    <string name="vocal_clarity_mode">Mode</string>
+    <string name="vocal_clarity_gain">Clarity %1$s dB</string>
+    <string name="vocal_clarity_mode_natural">Natural</string>
+    <string name="vocal_clarity_mode_ozone">OZone+</string>
+    <string name="vocal_clarity_mode_hifi">Hi-Fi</string>
+    <string name="vocal_clarity_info">Three linear high-frequency lift modes (no harmonics): Natural = first-order difference sharpening; OZone+ = sharpening + 4.5 kHz high shelf; Hi-Fi = 4.5 kHz high shelf only.</string>
     <string name="home_pick_takeover_title">Select apps to take over (mute original)</string>
     <string name="home_pick_exclude_title">Select apps to exclude (not captured)</string>
     <string name="home_pick_empty">No selectable third-party apps found</string>
@@ -675,6 +699,11 @@
     <string name="appearance_glass_clarity_auto">Auto</string>
     <string name="appearance_glass_clarity_clearer">Clearer +%1$d%%</string>
     <string name="appearance_glass_clarity_solid">More solid -%1$d%%</string>
+    <string name="appearance_glass_refraction">Glass refraction</string>
+    <string name="appearance_reduce_blur">Reduce dynamic blur</string>
+    <string name="appearance_reduce_blur_sub">Stop per-frame backdrop sampling; glass falls back to a translucent fill (saves battery)</string>
+    <string name="appearance_reduce_anim">Reduce motion</string>
+    <string name="appearance_reduce_anim_sub">Glass and tab capsule settle instantly with no transition</string>
     <string name="appearance_glass_sub">Translucent cards auto-adapting to background brightness + photo blur (Android 12+)</string>
     <string name="appearance_blur_low_api">Live blur unavailable; falls back to a solid scrim</string>
     <string name="appearance_photo_pick">Pick photo</string>

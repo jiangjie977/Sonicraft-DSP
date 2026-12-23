@@ -89,7 +89,6 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.profileinstaller)
     implementation(libs.compose.icons.extended)
-    implementation(libs.backdrop)
     implementation(libs.kotlinx.coroutines.android)
 
     // zip 导入：Android 自带 ZipFile 对 GBK 文件名（无 EFS 标志）解码行为不一致，

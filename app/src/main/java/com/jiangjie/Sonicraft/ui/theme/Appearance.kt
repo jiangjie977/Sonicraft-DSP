@@ -63,6 +63,12 @@ data class AppearanceState(
     val glassEnabled: Boolean = true,
     val glassClarity: Float = 0f,
     val glassStyle: GlassStyle = GlassStyle.FROST,
+    /** 玻璃折射强度 0..1.5（0 = 关闭边缘折射） */
+    val glassRefraction: Float = 1f,
+    /** 减少动态模糊：停止逐帧录制背景，玻璃退化为半透明实色 */
+    val reduceDynamicBlur: Boolean = false,
+    /** 减少动画：所有界面动效直接落位 */
+    val reduceAnimation: Boolean = false,
 ) {
     /**
      * 供「玻璃卡面透明度自动融合」使用的背景亮度代理：
@@ -110,6 +116,9 @@ data class AppearanceState(
 
     /** 玻璃通透度偏移（-1 更实 .. 0 自动 .. +1 更透） */
     fun glassClarityBias(): Float = glassClarity.coerceIn(-1f, 1f)
+
+    /** 光学玻璃清晰度 0..1（0 最浓浊、1 最通透；偏移 0 时取 0.75） */
+    fun glassClarity01(): Float = (0.75f + glassClarityBias() * 0.25f).coerceIn(0f, 1f)
 
     /** 毛玻璃卡面透明度：随背景亮度自动融合 + 通透度偏移 */
     fun glassCardAlpha(dark: Boolean): Float {
@@ -171,6 +180,9 @@ object AppearanceManager {
     const val KEY_GLASS = "appearance_glass_enabled"
     const val KEY_GLASS_CLARITY = "appearance_glass_clarity"
     const val KEY_GLASS_STYLE = "appearance_glass_style"
+    const val KEY_GLASS_REFRACTION = "appearance_glass_refraction"
+    const val KEY_REDUCE_BLUR = "appearance_reduce_dynamic_blur"
+    const val KEY_REDUCE_ANIM = "appearance_reduce_animation"
 
     private val _state = MutableStateFlow(AppearanceState())
     val state: StateFlow<AppearanceState> = _state.asStateFlow()
@@ -182,7 +194,7 @@ object AppearanceManager {
 
     private val WATCH_KEYS = setOf(
         KEY_BG_MODE, KEY_BG_TEXTURE, KEY_BG_PHOTO, KEY_BG_LUMA, KEY_BG_DIM, KEY_BG_BLUR, KEY_FROST,
-        KEY_GLASS, KEY_GLASS_CLARITY, KEY_GLASS_STYLE,
+        KEY_GLASS, KEY_GLASS_CLARITY, KEY_GLASS_STYLE, KEY_GLASS_REFRACTION, KEY_REDUCE_BLUR, KEY_REDUCE_ANIM,
     )
 
     /** 在 Activity.onCreate 尽早调用；重复调用幂等 */
@@ -224,6 +236,9 @@ object AppearanceManager {
             glassEnabled = sp.getBoolean(KEY_GLASS, true),
             glassClarity = sp.getFloat(KEY_GLASS_CLARITY, 0f).coerceIn(-1f, 1f),
             glassStyle = runCatching { GlassStyle.valueOf(sp.getString(KEY_GLASS_STYLE, GlassStyle.FROST.name)!!) }.getOrDefault(GlassStyle.FROST),
+            glassRefraction = sp.getFloat(KEY_GLASS_REFRACTION, 1f).coerceIn(0f, 1.5f),
+            reduceDynamicBlur = sp.getBoolean(KEY_REDUCE_BLUR, false),
+            reduceAnimation = sp.getBoolean(KEY_REDUCE_ANIM, false),
         )
     }
 
@@ -234,6 +249,7 @@ object AppearanceManager {
                 blur = it.blur.coerceIn(0f, 1f),
                 frost = it.frost.coerceIn(0f, 1f),
                 glassClarity = it.glassClarity.coerceIn(-1f, 1f),
+                glassRefraction = it.glassRefraction.coerceIn(0f, 1.5f),
             )
         }
         _state.value = next
@@ -249,6 +265,9 @@ object AppearanceManager {
             putBoolean(KEY_GLASS, next.glassEnabled)
             putFloat(KEY_GLASS_CLARITY, next.glassClarity)
             putString(KEY_GLASS_STYLE, next.glassStyle.name)
+            putFloat(KEY_GLASS_REFRACTION, next.glassRefraction)
+            putBoolean(KEY_REDUCE_BLUR, next.reduceDynamicBlur)
+            putBoolean(KEY_REDUCE_ANIM, next.reduceAnimation)
             apply()
         }
     }
@@ -287,6 +306,12 @@ object AppearanceManager {
     fun setGlassClarity(v: Float) = apply { it.copy(glassClarity = v) }
 
     fun setGlassStyle(v: GlassStyle) = apply { it.copy(glassStyle = v) }
+
+    fun setGlassRefraction(v: Float) = apply { it.copy(glassRefraction = v) }
+
+    fun setReduceDynamicBlur(v: Boolean) = apply { it.copy(reduceDynamicBlur = v) }
+
+    fun setReduceAnimation(v: Boolean) = apply { it.copy(reduceAnimation = v) }
 
     fun resetDefaults() = apply { AppearanceState() }
 }

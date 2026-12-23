@@ -1501,6 +1501,173 @@ class MainViewModel @Inject constructor(
         engine.setBypass(AudioEngine.STEREO_WIDTH_NODE_INDEX, !enabled)
     }
 
+    // ==================== 人声与清晰度（齿音控制 + 清晰度激励） ====================
+    /** 人声与清晰度**总闸**（音效库卡片开关）：关 = 两节点同时旁通，槽记忆保留。 */
+    private val _vocalSectionEnabled =
+        MutableStateFlow(prefs.getBoolean(KEY_VOCAL_SECTION_ENABLED, false))
+    val vocalSectionEnabled: StateFlow<Boolean> = _vocalSectionEnabled.asStateFlow()
+
+    private val _deesserEnabled = MutableStateFlow(prefs.getBoolean(KEY_DEESSER_ENABLED, false))
+    val deesserEnabled: StateFlow<Boolean> = _deesserEnabled.asStateFlow()
+    private val _deesserFreqHz = MutableStateFlow(prefs.getFloat(KEY_DEESSER_FREQ_HZ, 6500f))
+    val deesserFreqHz: StateFlow<Float> = _deesserFreqHz.asStateFlow()
+    private val _deesserThresholdDb = MutableStateFlow(prefs.getFloat(KEY_DEESSER_THRESHOLD_DB, -24f))
+    val deesserThresholdDb: StateFlow<Float> = _deesserThresholdDb.asStateFlow()
+    private val _deesserRatio = MutableStateFlow(prefs.getFloat(KEY_DEESSER_RATIO, 4f))
+    val deesserRatio: StateFlow<Float> = _deesserRatio.asStateFlow()
+    private val _deesserAttackMs = MutableStateFlow(prefs.getFloat(KEY_DEESSER_ATTACK_MS, 1f))
+    val deesserAttackMs: StateFlow<Float> = _deesserAttackMs.asStateFlow()
+    private val _deesserReleaseMs = MutableStateFlow(prefs.getFloat(KEY_DEESSER_RELEASE_MS, 80f))
+    val deesserReleaseMs: StateFlow<Float> = _deesserReleaseMs.asStateFlow()
+    private val _deesserMix = MutableStateFlow(prefs.getFloat(KEY_DEESSER_MIX, 1f))
+    val deesserMix: StateFlow<Float> = _deesserMix.asStateFlow()
+
+    private val _exciterEnabled = MutableStateFlow(prefs.getBoolean(KEY_EXCITER_ENABLED, false))
+    val exciterEnabled: StateFlow<Boolean> = _exciterEnabled.asStateFlow()
+    private val _exciterFreqHz = MutableStateFlow(prefs.getFloat(KEY_EXCITER_FREQ_HZ, 2800f))
+    val exciterFreqHz: StateFlow<Float> = _exciterFreqHz.asStateFlow()
+    private val _exciterDrive = MutableStateFlow(prefs.getFloat(KEY_EXCITER_DRIVE, 0.35f))
+    val exciterDrive: StateFlow<Float> = _exciterDrive.asStateFlow()
+    private val _exciterMix = MutableStateFlow(prefs.getFloat(KEY_EXCITER_MIX, 0.35f))
+    val exciterMix: StateFlow<Float> = _exciterMix.asStateFlow()
+    private val _exciterCeilHz = MutableStateFlow(prefs.getFloat(KEY_EXCITER_CEIL_HZ, 16000f))
+    val exciterCeilHz: StateFlow<Float> = _exciterCeilHz.asStateFlow()
+
+    private fun ensureVocalSectionOn() {
+        if (!_vocalSectionEnabled.value) {
+            _vocalSectionEnabled.value = true
+            prefs.edit().putBoolean(KEY_VOCAL_SECTION_ENABLED, true).apply()
+        }
+    }
+
+    fun setVocalSectionEnabled(enabled: Boolean) {
+        if (_vocalSectionEnabled.value == enabled) return
+        _vocalSectionEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_VOCAL_SECTION_ENABLED, enabled).apply()
+        applyVocalBypass()
+    }
+
+    /** 人声与清晰度统一旁通：实际出声 = 总闸 && 槽记忆（与 EffectGroups.VOCAL 同口径）。 */
+    private fun applyVocalBypass() {
+        val sec = _vocalSectionEnabled.value
+        engine.setBypass(AudioEngine.DEESSER_NODE_INDEX, !(sec && _deesserEnabled.value))
+        engine.setBypass(AudioEngine.EXCITER_NODE_INDEX, !(sec && _exciterEnabled.value))
+        engine.setBypass(AudioEngine.CLARITY_NODE_INDEX, !(sec && _clarityEnabled.value))
+    }
+
+    fun setDeEsserEnabled(enabled: Boolean) {
+        _deesserEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_DEESSER_ENABLED, enabled).apply()
+        if (enabled) ensureVocalSectionOn()
+        applyVocalBypass()
+    }
+
+    fun setDeEsserFreqHz(hz: Float) {
+        val c = hz.coerceIn(3000f, 12000f)
+        _deesserFreqHz.value = c
+        prefs.edit().putFloat(KEY_DEESSER_FREQ_HZ, c).apply()
+        engine.setParam(AudioEngine.DEESSER_NODE_INDEX, AudioEngine.DEESSER_PARAM_FREQ_HZ, c)
+    }
+
+    fun setDeEsserThresholdDb(db: Float) {
+        val c = db.coerceIn(-60f, 0f)
+        _deesserThresholdDb.value = c
+        prefs.edit().putFloat(KEY_DEESSER_THRESHOLD_DB, c).apply()
+        engine.setParam(AudioEngine.DEESSER_NODE_INDEX, AudioEngine.DEESSER_PARAM_THRESHOLD_DB, c)
+    }
+
+    fun setDeEsserRatio(ratio: Float) {
+        val c = ratio.coerceIn(1f, 12f)
+        _deesserRatio.value = c
+        prefs.edit().putFloat(KEY_DEESSER_RATIO, c).apply()
+        engine.setParam(AudioEngine.DEESSER_NODE_INDEX, AudioEngine.DEESSER_PARAM_RATIO, c)
+    }
+
+    fun setDeEsserAttackMs(ms: Float) {
+        val c = ms.coerceIn(0.1f, 10f)
+        _deesserAttackMs.value = c
+        prefs.edit().putFloat(KEY_DEESSER_ATTACK_MS, c).apply()
+        engine.setParam(AudioEngine.DEESSER_NODE_INDEX, AudioEngine.DEESSER_PARAM_ATTACK_MS, c)
+    }
+
+    fun setDeEsserReleaseMs(ms: Float) {
+        val c = ms.coerceIn(10f, 500f)
+        _deesserReleaseMs.value = c
+        prefs.edit().putFloat(KEY_DEESSER_RELEASE_MS, c).apply()
+        engine.setParam(AudioEngine.DEESSER_NODE_INDEX, AudioEngine.DEESSER_PARAM_RELEASE_MS, c)
+    }
+
+    fun setDeEsserMix(mix: Float) {
+        val c = mix.coerceIn(0f, 1f)
+        _deesserMix.value = c
+        prefs.edit().putFloat(KEY_DEESSER_MIX, c).apply()
+        engine.setParam(AudioEngine.DEESSER_NODE_INDEX, AudioEngine.DEESSER_PARAM_MIX, c)
+    }
+
+    fun setExciterEnabled(enabled: Boolean) {
+        _exciterEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_EXCITER_ENABLED, enabled).apply()
+        if (enabled) ensureVocalSectionOn()
+        applyVocalBypass()
+    }
+
+    fun setExciterFreqHz(hz: Float) {
+        val c = hz.coerceIn(1200f, 9000f)
+        _exciterFreqHz.value = c
+        prefs.edit().putFloat(KEY_EXCITER_FREQ_HZ, c).apply()
+        engine.setParam(AudioEngine.EXCITER_NODE_INDEX, AudioEngine.EXCITER_PARAM_FREQ_HZ, c)
+    }
+
+    fun setExciterDrive(v: Float) {
+        val c = v.coerceIn(0f, 1f)
+        _exciterDrive.value = c
+        prefs.edit().putFloat(KEY_EXCITER_DRIVE, c).apply()
+        engine.setParam(AudioEngine.EXCITER_NODE_INDEX, AudioEngine.EXCITER_PARAM_DRIVE, c)
+    }
+
+    fun setExciterMix(v: Float) {
+        val c = v.coerceIn(0f, 1f)
+        _exciterMix.value = c
+        prefs.edit().putFloat(KEY_EXCITER_MIX, c).apply()
+        engine.setParam(AudioEngine.EXCITER_NODE_INDEX, AudioEngine.EXCITER_PARAM_MIX, c)
+    }
+
+    fun setExciterCeilHz(hz: Float) {
+        val c = hz.coerceIn(6000f, 20000f)
+        _exciterCeilHz.value = c
+        prefs.edit().putFloat(KEY_EXCITER_CEIL_HZ, c).apply()
+        engine.setParam(AudioEngine.EXCITER_NODE_INDEX, AudioEngine.EXCITER_PARAM_CEIL_HZ, c)
+    }
+
+    // ---- 清晰度（Clarity：三模式线性高频提亮）----
+    private val _clarityEnabled = MutableStateFlow(prefs.getBoolean(KEY_CLARITY_ENABLED, false))
+    val clarityEnabled: StateFlow<Boolean> = _clarityEnabled.asStateFlow()
+    private val _clarityMode = MutableStateFlow(prefs.getInt(KEY_CLARITY_MODE, 0))
+    val clarityMode: StateFlow<Int> = _clarityMode.asStateFlow()
+    private val _clarityGainDb = MutableStateFlow(prefs.getFloat(KEY_CLARITY_GAIN_DB, 6f))
+    val clarityGainDb: StateFlow<Float> = _clarityGainDb.asStateFlow()
+
+    fun setClarityEnabled(enabled: Boolean) {
+        _clarityEnabled.value = enabled
+        prefs.edit().putBoolean(KEY_CLARITY_ENABLED, enabled).apply()
+        if (enabled) ensureVocalSectionOn()
+        applyVocalBypass()
+    }
+
+    fun setClarityMode(mode: Int) {
+        val c = mode.coerceIn(0, 2)
+        _clarityMode.value = c
+        prefs.edit().putInt(KEY_CLARITY_MODE, c).apply()
+        engine.setParam(AudioEngine.CLARITY_NODE_INDEX, AudioEngine.CLARITY_PARAM_MODE, c.toFloat())
+    }
+
+    fun setClarityGainDb(db: Float) {
+        val c = db.coerceIn(0f, 14f)
+        _clarityGainDb.value = c
+        prefs.edit().putFloat(KEY_CLARITY_GAIN_DB, c).apply()
+        engine.setParam(AudioEngine.CLARITY_NODE_INDEX, AudioEngine.CLARITY_PARAM_GAIN_DB, c)
+    }
+
     // ---- 差分环绕 ----
     private val _diffSurroundEnabled = MutableStateFlow(prefs.getBoolean(KEY_DIFF_SURROUND_ENABLED, false))
     val diffSurroundEnabled: StateFlow<Boolean> = _diffSurroundEnabled.asStateFlow()
@@ -2998,6 +3165,23 @@ class MainViewModel @Inject constructor(
             "virtual_bass_envelope_rate" -> setVirtualBassEnvelopeRate(v)
             "compressor_section_enabled" -> setCompressorSectionEnabled(v > 0.5f)
             "reverb_section_enabled" -> setReverbSectionEnabled(v > 0.5f)
+            // ---- 人声与清晰度 ----
+            "vocal_section_enabled" -> setVocalSectionEnabled(v > 0.5f)
+            "deesser_enabled" -> setDeEsserEnabled(v > 0.5f)
+            "deesser_freq_hz" -> setDeEsserFreqHz(v)
+            "deesser_threshold_db" -> setDeEsserThresholdDb(v)
+            "deesser_ratio" -> setDeEsserRatio(v)
+            "deesser_attack_ms" -> setDeEsserAttackMs(v)
+            "deesser_release_ms" -> setDeEsserReleaseMs(v)
+            "deesser_mix" -> setDeEsserMix(v)
+            "exciter_enabled" -> setExciterEnabled(v > 0.5f)
+            "exciter_freq_hz" -> setExciterFreqHz(v)
+            "exciter_drive" -> setExciterDrive(v)
+            "exciter_mix" -> setExciterMix(v)
+            "exciter_ceil_hz" -> setExciterCeilHz(v)
+            "clarity_enabled" -> setClarityEnabled(v > 0.5f)
+            "clarity_mode" -> setClarityMode(v.toInt())
+            "clarity_gain_db" -> setClarityGainDb(v)
             // 逐段曲线：键名带索引，用前缀解析（EQ 与 AutoEq 各一套）
             else -> when {
                 key.startsWith("eq_gain_") ->
@@ -3220,6 +3404,23 @@ class MainViewModel @Inject constructor(
         // ---- 组总闸（子效果的启用受它门控，必须跟着设备走）----
         "compressor_section_enabled" to if (_compressorSectionEnabled.value) 1f else 0f,
         "reverb_section_enabled" to if (_reverbSectionEnabled.value) 1f else 0f,
+        // ---- 人声与清晰度（齿音控制 + 清晰度激励）----
+        "vocal_section_enabled" to if (_vocalSectionEnabled.value) 1f else 0f,
+        "deesser_enabled" to if (_deesserEnabled.value) 1f else 0f,
+        "deesser_freq_hz" to _deesserFreqHz.value,
+        "deesser_threshold_db" to _deesserThresholdDb.value,
+        "deesser_ratio" to _deesserRatio.value,
+        "deesser_attack_ms" to _deesserAttackMs.value,
+        "deesser_release_ms" to _deesserReleaseMs.value,
+        "deesser_mix" to _deesserMix.value,
+        "exciter_enabled" to if (_exciterEnabled.value) 1f else 0f,
+        "exciter_freq_hz" to _exciterFreqHz.value,
+        "exciter_drive" to _exciterDrive.value,
+        "exciter_mix" to _exciterMix.value,
+        "exciter_ceil_hz" to _exciterCeilHz.value,
+        "clarity_enabled" to if (_clarityEnabled.value) 1f else 0f,
+        "clarity_mode" to _clarityMode.value.toFloat(),
+        "clarity_gain_db" to _clarityGainDb.value,
     )
 
     /** 保存当前参数为用户预设（同名覆盖） */
@@ -6690,6 +6891,23 @@ class MainViewModel @Inject constructor(
         _compressorSectionEnabled.value = prefs.getBoolean(KEY_COMPRESSOR_SECTION_ENABLED, false)
         _reverbSectionEnabled.value = prefs.getBoolean(KEY_REVERB_SECTION_ENABLED, false)
         _lowfreqSectionEnabled.value = prefs.getBoolean(KEY_LOWFREQ_SECTION_ENABLED, false)
+        // 人声与清晰度
+        _vocalSectionEnabled.value = prefs.getBoolean(KEY_VOCAL_SECTION_ENABLED, false)
+        _deesserEnabled.value = prefs.getBoolean(KEY_DEESSER_ENABLED, false)
+        _deesserFreqHz.value = prefs.getFloat(KEY_DEESSER_FREQ_HZ, 6500f)
+        _deesserThresholdDb.value = prefs.getFloat(KEY_DEESSER_THRESHOLD_DB, -24f)
+        _deesserRatio.value = prefs.getFloat(KEY_DEESSER_RATIO, 4f)
+        _deesserAttackMs.value = prefs.getFloat(KEY_DEESSER_ATTACK_MS, 1f)
+        _deesserReleaseMs.value = prefs.getFloat(KEY_DEESSER_RELEASE_MS, 80f)
+        _deesserMix.value = prefs.getFloat(KEY_DEESSER_MIX, 1f)
+        _exciterEnabled.value = prefs.getBoolean(KEY_EXCITER_ENABLED, false)
+        _exciterFreqHz.value = prefs.getFloat(KEY_EXCITER_FREQ_HZ, 2800f)
+        _exciterDrive.value = prefs.getFloat(KEY_EXCITER_DRIVE, 0.35f)
+        _exciterMix.value = prefs.getFloat(KEY_EXCITER_MIX, 0.35f)
+        _exciterCeilHz.value = prefs.getFloat(KEY_EXCITER_CEIL_HZ, 16000f)
+        _clarityEnabled.value = prefs.getBoolean(KEY_CLARITY_ENABLED, false)
+        _clarityMode.value = prefs.getInt(KEY_CLARITY_MODE, 0)
+        _clarityGainDb.value = prefs.getFloat(KEY_CLARITY_GAIN_DB, 6f)
     }
 
     private fun applyEqSettings() {
@@ -6927,6 +7145,10 @@ class MainViewModel @Inject constructor(
         // UI 却仍显示用户值（2026-11-29 用户实测「参数下发不正常」即此）。
         ParamReplay.applyLowfreq(engine, prefs)
         applyLowfreqBypass()
+
+        // 人声与清晰度：参数走表 + 旁路走统一入口（总闸 && 槽记忆）
+        ParamReplay.applyVocalClarity(engine, prefs)
+        applyVocalBypass()
 
         // 兜底：建链/导入后 bypass 可能因时序未生效（graph 刚建、命令队列尚未消费），
         // 延迟 300ms 重发一次全套（参数+bypass），确保节点真正解除旁路，杜绝
@@ -7396,6 +7618,23 @@ class MainViewModel @Inject constructor(
         const val KEY_FDN_WET = "fdn_wet"
         const val KEY_FDN_DRY = "fdn_dry"
         const val KEY_FDN_MODE = "fdn_mode"
+        // ---- 人声与清晰度（齿音控制 + 清晰度激励）----
+        const val KEY_VOCAL_SECTION_ENABLED = "vocal_section_enabled"
+        const val KEY_DEESSER_ENABLED = "deesser_enabled"
+        const val KEY_DEESSER_FREQ_HZ = "deesser_freq_hz"
+        const val KEY_DEESSER_THRESHOLD_DB = "deesser_threshold_db"
+        const val KEY_DEESSER_RATIO = "deesser_ratio"
+        const val KEY_DEESSER_ATTACK_MS = "deesser_attack_ms"
+        const val KEY_DEESSER_RELEASE_MS = "deesser_release_ms"
+        const val KEY_DEESSER_MIX = "deesser_mix"
+        const val KEY_EXCITER_ENABLED = "exciter_enabled"
+        const val KEY_EXCITER_FREQ_HZ = "exciter_freq_hz"
+        const val KEY_EXCITER_DRIVE = "exciter_drive"
+        const val KEY_EXCITER_MIX = "exciter_mix"
+        const val KEY_EXCITER_CEIL_HZ = "exciter_ceil_hz"
+        const val KEY_CLARITY_ENABLED = "clarity_enabled"
+        const val KEY_CLARITY_MODE = "clarity_mode"
+        const val KEY_CLARITY_GAIN_DB = "clarity_gain_db"
         const val APPOPS_IGNORE = "ignore"
         const val APPOPS_ALLOW = "allow"
         // EQ band 索引（与 native ParametricEqNode::kBandFreqs 对齐：band0=31Hz … band9=16kHz）

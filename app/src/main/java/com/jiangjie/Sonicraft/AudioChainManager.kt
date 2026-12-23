@@ -328,6 +328,9 @@ class AudioChainManager @Inject constructor(
             // 低频管家三节点（动态低音 / 低音增强 / 虚拟低音）
             runCatching { ParamReplay.applyLowfreq(engine, prefs) }
                 .onFailure { diag("重放失败 applyLowfreq: ${it.javaClass.simpleName}: ${it.message}") }
+            // 人声与清晰度：齿音控制 + 清晰度激励（旁路由下方 EffectGroups 循环统一处理）
+            runCatching { ParamReplay.applyVocalClarity(engine, prefs) }
+                .onFailure { diag("重放失败 applyVocalClarity: ${it.javaClass.simpleName}: ${it.message}") }
 
             // EQ：段数（eq_mode 即段数）+ 增益/Q/频率/类型/预增益，含 AutoEQ 旁路
             runCatching { ParamReplay.applyEq(engine, prefs) }

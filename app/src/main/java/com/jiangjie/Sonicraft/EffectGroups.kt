@@ -149,5 +149,20 @@ object EffectGroups {
         exclusive = false,
     )
 
-    val all: List<EffectGroupSpec> = listOf(COMPRESSOR, REVERB, LOWFREQ)
+    /**
+     * 人声与清晰度：齿音控制（De-esser）+ 清晰度激励（Exciter）。
+     *
+     * 两者独立、可同时开启：一个压齿音（高频动态衰减），一个加谐波/空气感（高频激励），
+     * 职责不冲突。槽 key 即 prefs 前缀：`deesser_enabled` / `exciter_enabled`。
+     */
+    val VOCAL = EffectGroupSpec(
+        id = "vocal",
+        slots = listOf(
+            EffectSlotSpec("deesser", AudioEngine.DEESSER_NODE_INDEX),
+            EffectSlotSpec("exciter", AudioEngine.EXCITER_NODE_INDEX),
+            EffectSlotSpec("clarity", AudioEngine.CLARITY_NODE_INDEX),
+        ),
+    )
+
+    val all: List<EffectGroupSpec> = listOf(COMPRESSOR, REVERB, LOWFREQ, VOCAL)
 }

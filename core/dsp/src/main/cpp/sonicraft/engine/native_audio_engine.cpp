@@ -18,7 +18,10 @@
 
 #include "sonicraft/dsp/compressor.hpp"
 #include "sonicraft/dsp/convolver.hpp"
+#include "sonicraft/dsp/clarity.hpp"
+#include "sonicraft/dsp/deesser.hpp"
 #include "sonicraft/dsp/dynamic_bass.hpp"
+#include "sonicraft/dsp/exciter.hpp"
 #include "sonicraft/dsp/multiband.hpp"
 #include "sonicraft/dsp/reverb_node.hpp"
 #include "sonicraft/dsp/limiter.hpp"
@@ -81,8 +84,12 @@ constexpr int kNodeS71         = 15;
 // 保证 Limiter 仍是绝对末级。
 constexpr int kNodeSpatial3D   = 16;
 constexpr int kNodeDifferenceSurround = 17;
-constexpr int kNodeLimiter     = 18;
-constexpr int kNodeCount       = 18;
+// 人声与清晰度：齿音控制 + 清晰度激励 + 清晰度，插在 Limiter 之前、Limiter 仍为绝对末级
+constexpr int kNodeDeEsser     = 18;
+constexpr int kNodeExciter     = 19;
+constexpr int kNodeClarity     = 20;
+constexpr int kNodeLimiter     = 21;
+constexpr int kNodeCount       = 22;
 
 /**
  * 索引脱节标志。由 AddNodeAt 置位，装配末尾汇总写诊断文件。
@@ -225,6 +232,21 @@ NativeAudioEngine::NativeAudioEngine(int sample_rate, int channels, int max_fram
   diffSurround->set_channel_count(channels);
   diffSurround->SetBypass(true);
   AddNodeAt(*graph_, std::move(diffSurround), kNodeDifferenceSurround);
+
+  // 人声与清晰度（独立效果组）：齿音控制 + 清晰度激励。
+  // 插在 Limiter 前，任何新增高频/谐波能量都会被限幅兜住；Limiter 仍为绝对末级。
+  auto deesser = std::make_unique<dsp::DeEsserNode>();
+  deesser->set_channel_count(channels);
+  deesser->SetBypass(true);
+  AddNodeAt(*graph_, std::move(deesser), kNodeDeEsser);
+  auto exciter = std::make_unique<dsp::ExciterNode>();
+  exciter->set_channel_count(channels);
+  exciter->SetBypass(true);
+  AddNodeAt(*graph_, std::move(exciter), kNodeExciter);
+  auto clarity = std::make_unique<dsp::ClarityNode>();
+  clarity->set_channel_count(channels);
+  clarity->SetBypass(true);
+  AddNodeAt(*graph_, std::move(clarity), kNodeClarity);
 
   auto limiter = std::make_unique<dsp::LimiterNode>();
   limiter->set_channel_count(channels);

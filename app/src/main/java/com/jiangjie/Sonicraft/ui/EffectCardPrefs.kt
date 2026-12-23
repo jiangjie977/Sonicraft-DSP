@@ -31,6 +31,7 @@ enum class EffectCardId(
     EQ("eq", R.string.effect_eq, R.string.home_card_eq_sub, ScEffectIconKind.EQ),
     SURROUND("surround", R.string.effect_surround, R.string.home_card_surround_sub, ScEffectIconKind.WAVE),
     RACK("rack", R.string.effect_rack, R.string.home_card_rack_sub, ScEffectIconKind.RACK),
+    VOCAL("vocal", R.string.effect_vocal, R.string.home_card_vocal_sub, ScEffectIconKind.VOICE),
 }
 
 /** 音效卡顺序 + 隐藏集合（全局 UI 偏好） */

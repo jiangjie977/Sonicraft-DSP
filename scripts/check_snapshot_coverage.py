@@ -32,6 +32,7 @@ AUDIO_PREFIXES = (
     "eq_", "autoeq_", "compressor_", "multiband_", "reverb_", "fdn_",
     "limiter_", "bass_", "dynamic_bass_", "virtual_bass_", "stereo_width",
     "gate_", "vs_", "s71_", "script_", "spatial_",
+    "deesser_", "exciter_", "vocal_", "clarity_",
 )
 
 # 允许缺席快照的键（每条都要有原因）

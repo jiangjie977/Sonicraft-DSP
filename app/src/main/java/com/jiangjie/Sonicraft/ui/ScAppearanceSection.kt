@@ -402,6 +402,29 @@ fun ScAppearanceSection() {
                 onValueChange = { AppearanceManager.setGlassClarity(it) },
             )
 
+            SliderRow(
+                label = stringResource(R.string.appearance_glass_refraction),
+                value = appearance.glassRefraction,
+                valueText = "%.2f×".format(appearance.glassRefraction),
+                enabled = appearance.glassEnabled,
+                valueRange = 0f..1.5f,
+                onValueChange = { AppearanceManager.setGlassRefraction(it) },
+            )
+
+            ScSettingDivider()
+            AppearanceSwitchRow(
+                title = stringResource(R.string.appearance_reduce_blur),
+                subtitle = stringResource(R.string.appearance_reduce_blur_sub),
+                checked = appearance.reduceDynamicBlur,
+                onCheckedChange = { AppearanceManager.setReduceDynamicBlur(!appearance.reduceDynamicBlur) },
+            )
+            AppearanceSwitchRow(
+                title = stringResource(R.string.appearance_reduce_anim),
+                subtitle = stringResource(R.string.appearance_reduce_anim_sub),
+                checked = appearance.reduceAnimation,
+                onCheckedChange = { AppearanceManager.setReduceAnimation(!appearance.reduceAnimation) },
+            )
+
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = {
                     AppearanceManager.resetDefaults()
@@ -467,5 +490,24 @@ private fun SliderRow(
             valueRange = valueRange,
             modifier = Modifier.fillMaxWidth().height(28.dp),
         )
+    }
+}
+
+@Composable
+private fun AppearanceSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(text = title, fontSize = ScType.S13, fontWeight = FontWeight.Bold, color = ScColors.TextMain)
+            Text(text = subtitle, fontSize = ScType.S10, color = ScColors.TextSub)
+        }
+        ScSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

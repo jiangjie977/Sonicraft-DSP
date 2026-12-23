@@ -36,6 +36,9 @@
 #include "sonicraft/dsp/parametric_eq.hpp"
 #include "sonicraft/dsp/stereo_width.hpp"
 #include "sonicraft/dsp/difference_surround.hpp"
+#include "sonicraft/dsp/deesser.hpp"
+#include "sonicraft/dsp/exciter.hpp"
+#include "sonicraft/dsp/clarity.hpp"
 #include "sonicraft/dsp/reverb_node.hpp"
 #include "sonicraft/dsp/idle_bypass.hpp"
 #include "sonicraft/dsp/script_effect.hpp"
@@ -6287,6 +6290,244 @@ void sample() { spl0 = fib(6.0); spl1 = spl0; }
             const int p10 = firstPeak(20.0f);
             Check(p0 == p0 && p10 == p10 && p0 < 10 * 48000, "s71: 后方延迟参数可设置且输出有限");
             std::printf("      延迟 0ms 首峰@%d，20ms 首峰@%d（弱断言，仅确认不崩/无 NaN）\n", p0, p10);
+        }
+    }
+
+    // 8.7) DeEsserNode + ExciterNode（人声与清晰度组）
+    {
+        using sonicraft::dsp::DeEsserNode;
+        using sonicraft::dsp::ExciterNode;
+
+        auto dftAmp = [](const std::vector<float>& x, double freq) -> double {
+            if (x.empty()) return 0.0;
+            const double w = 2.0 * 3.141592653589793 * freq / 48000.0;
+            const double coeff = 2.0 * std::cos(w);
+            double s1 = 0.0, s2 = 0.0;
+            for (float v : x) {
+                const double s0 = static_cast<double>(v) + coeff * s1 - s2;
+                s2 = s1;
+                s1 = s0;
+            }
+            const double power = s1 * s1 + s2 * s2 - coeff * s1 * s2;
+            return std::sqrt(std::max(0.0, power)) / static_cast<double>(x.size());
+        };
+
+        // 8.7a) DeEsser: mix=0 逐位透明（先让 30ms 平滑把 cur_mix 收敛到 0）
+        {
+            DeEsserNode de;
+            de.set_channel_count(2);
+            de.Prepare(kSampleRate, kMaxFrames);
+            de.SetBypass(false);
+            de.SetParam(DeEsserNode::kParamMix, 0.0f);
+            std::vector<float> l(kMaxFrames), r(kMaxFrames);
+            float max_err = 0.0f;
+            for (int blk = 0; blk < 200; ++blk) {
+                for (int i = 0; i < kMaxFrames; ++i) {
+                    const int n = blk * kMaxFrames + i;
+                    const float v = 0.4f * std::sin(2.0f * 3.14159265f * 6000.0f * static_cast<float>(n) / kSampleRate);
+                    l[i] = v;
+                    r[i] = v;
+                }
+                const auto inL = l;
+                float* ch[2] = {l.data(), r.data()};
+                de.Process(ch, kMaxFrames);
+                if (blk >= 190) {
+                    for (int i = 0; i < kMaxFrames; ++i) {
+                        max_err = std::max(max_err, std::fabs(l[i] - inL[i]));
+                    }
+                }
+            }
+            std::printf("    INFO deesser: mix=0 max_err=%.3e\n", max_err);
+            Check(max_err == 0.0f, "deesser: mix=0 逐位透明");
+        }
+
+        // 8.7b) DeEsser: 齿音带（6kHz）被压、同时低频（1kHz）不被抽吸
+        {
+            DeEsserNode de;
+            de.set_channel_count(2);
+            de.Prepare(kSampleRate, kMaxFrames);
+            de.SetBypass(false);
+            de.SetParam(DeEsserNode::kParamFreqHz, 6000.0f);
+            de.SetParam(DeEsserNode::kParamThresholdDb, -30.0f);
+            de.SetParam(DeEsserNode::kParamRatio, 6.0f);
+
+            std::vector<float> l(kMaxFrames), r(kMaxFrames);
+            std::vector<float> rec;
+            std::vector<float> rec_in;
+            bool finite = true;
+            for (int blk = 0; blk < 60; ++blk) {
+                for (int i = 0; i < kMaxFrames; ++i) {
+                    const int n = blk * kMaxFrames + i;
+                    const float t = static_cast<float>(n) / kSampleRate;
+                    const float v = 0.5f * std::sin(2.0f * 3.14159265f * 1000.0f * t) +
+                                    0.4f * std::sin(2.0f * 3.14159265f * 6000.0f * t);
+                    l[i] = v;
+                    r[i] = v;
+                }
+                const auto inBlk = l;
+                float* ch[2] = {l.data(), r.data()};
+                de.Process(ch, kMaxFrames);
+                if (blk >= 50) {
+                    for (int i = 0; i < kMaxFrames; ++i) {
+                        if (!std::isfinite(l[i])) finite = false;
+                        rec.push_back(l[i]);
+                        rec_in.push_back(inBlk[i]);
+                    }
+                }
+            }
+            const double in1k = dftAmp(rec_in, 1000.0);
+            const double out1k = dftAmp(rec, 1000.0);
+            const double in6k = dftAmp(rec_in, 6000.0);
+            const double out6k = dftAmp(rec, 6000.0);
+            const double low_ratio = out1k / std::max(1e-12, in1k);
+            const double high_ratio = out6k / std::max(1e-12, in6k);
+            std::printf("    INFO deesser: 1kHz in/out=%.4f/%.4f (%.2f)  6kHz in/out=%.4f/%.4f (%.2f)\n",
+                        in1k, out1k, low_ratio, in6k, out6k, high_ratio);
+            Check(high_ratio < 0.5, "deesser: 6kHz 齿音带被压（增益 < 0.5）");
+            Check(low_ratio > 0.88, "deesser: 齿音触发时 1kHz 低频不被压（ratio > 0.88）");
+            Check(finite, "deesser: 输出有限（无 NaN/Inf）");
+        }
+
+        // 8.7c) Exciter: drive=0 逐位透明
+        {
+            ExciterNode ex;
+            ex.set_channel_count(2);
+            ex.Prepare(kSampleRate, kMaxFrames);
+            ex.SetBypass(false);
+            ex.SetParam(ExciterNode::kParamDrive, 0.0f);
+            std::vector<float> l(kMaxFrames), r(kMaxFrames);
+            float max_err = 0.0f;
+            for (int blk = 0; blk < 200; ++blk) {
+                for (int i = 0; i < kMaxFrames; ++i) {
+                    const int n = blk * kMaxFrames + i;
+                    const float v = 0.4f * std::sin(2.0f * 3.14159265f * 2000.0f * static_cast<float>(n) / kSampleRate);
+                    l[i] = v;
+                    r[i] = v;
+                }
+                const auto inL = l;
+                float* ch[2] = {l.data(), r.data()};
+                ex.Process(ch, kMaxFrames);
+                if (blk >= 190) {
+                    for (int i = 0; i < kMaxFrames; ++i) {
+                        max_err = std::max(max_err, std::fabs(l[i] - inL[i]));
+                    }
+                }
+            }
+            std::printf("    INFO exciter: drive=0 max_err=%.3e\n", max_err);
+            Check(max_err == 0.0f, "exciter: drive=0 逐位透明");
+        }
+
+        // 8.7d) Exciter: 高频带激励产生 3 次谐波（2kHz 输入 → 6kHz 谐波）
+        {
+            ExciterNode ex;
+            ex.set_channel_count(2);
+            ex.Prepare(kSampleRate, kMaxFrames);
+            ex.SetBypass(false);
+            ex.SetParam(ExciterNode::kParamFreqHz, 1000.0f);
+            ex.SetParam(ExciterNode::kParamDrive, 1.0f);
+            ex.SetParam(ExciterNode::kParamMix, 1.0f);
+            ex.SetParam(ExciterNode::kParamCeilHz, 20000.0f);
+            std::vector<float> l(kMaxFrames), r(kMaxFrames);
+            std::vector<float> rec;
+            bool finite = true;
+            for (int blk = 0; blk < 80; ++blk) {
+                for (int i = 0; i < kMaxFrames; ++i) {
+                    const int n = blk * kMaxFrames + i;
+                    const float v = 0.4f * std::sin(2.0f * 3.14159265f * 2000.0f * static_cast<float>(n) / kSampleRate);
+                    l[i] = v;
+                    r[i] = v;
+                }
+                float* ch[2] = {l.data(), r.data()};
+                ex.Process(ch, kMaxFrames);
+                if (blk >= 60) {
+                    for (int i = 0; i < kMaxFrames; ++i) {
+                        if (!std::isfinite(l[i])) finite = false;
+                        rec.push_back(l[i]);
+                    }
+                }
+            }
+            const double a2k = dftAmp(rec, 2000.0);
+            const double a6k = dftAmp(rec, 6000.0);
+            const double rel_db = 20.0 * std::log10((a6k + 1e-12) / (a2k + 1e-12));
+            std::printf("    INFO exciter: 2kHz=%.4f 6kHz=%.4f (%.1f dB)\n", a2k, a6k, rel_db);
+            Check(a6k > 0.05, "exciter: 2kHz 激励产生 6kHz 三次谐波（amplitude > 0.05）");
+            Check(rel_db > -26.0, "exciter: 三次谐波相对基频 > -26 dB");
+            Check(finite, "exciter: 输出有限（无 NaN/Inf）");
+        }
+
+        // 8.7e) ClarityNode: gain=0 逐位透明（先让 30ms 平滑收敛到 0）
+        {
+            using sonicraft::dsp::ClarityNode;
+            ClarityNode cl;
+            cl.set_channel_count(2);
+            cl.Prepare(kSampleRate, kMaxFrames);
+            cl.SetBypass(false);
+            cl.SetParam(ClarityNode::kParamGainDb, 0.0f);
+            std::vector<float> l(kMaxFrames), r(kMaxFrames);
+            float max_err = 0.0f;
+            for (int blk = 0; blk < 200; ++blk) {
+                for (int i = 0; i < kMaxFrames; ++i) {
+                    const int n = blk * kMaxFrames + i;
+                    const float v = 0.25f * std::sin(2.0f * 3.14159265f * 8000.0f * static_cast<float>(n) / kSampleRate);
+                    l[i] = v;
+                    r[i] = v;
+                }
+                const auto inL = l;
+                float* ch[2] = {l.data(), r.data()};
+                cl.Process(ch, kMaxFrames);
+                if (blk >= 190) {
+                    for (int i = 0; i < kMaxFrames; ++i) {
+                        max_err = std::max(max_err, std::fabs(l[i] - inL[i]));
+                    }
+                }
+            }
+            std::printf("    INFO clarity: gain=0 max_err=%.3e\n", max_err);
+            Check(max_err == 0.0f, "clarity: gain=0 逐位透明");
+        }
+
+        // 8.7f) ClarityNode: 三种模式的高频提亮幅度与低频不动
+        {
+            auto clarityRatio = [&](int mode, float gain_db, float tone_hz, bool* finite) -> double {
+                using sonicraft::dsp::ClarityNode;
+                ClarityNode cl;
+                cl.set_channel_count(2);
+                cl.Prepare(kSampleRate, kMaxFrames);
+                cl.SetBypass(false);
+                cl.SetParam(ClarityNode::kParamMode, static_cast<float>(mode));
+                cl.SetParam(ClarityNode::kParamGainDb, gain_db);
+                std::vector<float> l(kMaxFrames), r(kMaxFrames);
+                std::vector<float> rec_in, rec_out;
+                *finite = true;
+                for (int blk = 0; blk < 80; ++blk) {
+                    for (int i = 0; i < kMaxFrames; ++i) {
+                        const int n = blk * kMaxFrames + i;
+                        const float v = 0.25f * std::sin(2.0f * 3.14159265f * tone_hz * static_cast<float>(n) / kSampleRate);
+                        l[i] = v;
+                        r[i] = v;
+                    }
+                    const auto inBlk = l;
+                    float* ch[2] = {l.data(), r.data()};
+                    cl.Process(ch, kMaxFrames);
+                    if (blk >= 60) {
+                        for (int i = 0; i < kMaxFrames; ++i) {
+                            if (!std::isfinite(l[i])) *finite = false;
+                            rec_in.push_back(inBlk[i]);
+                            rec_out.push_back(l[i]);
+                        }
+                    }
+                }
+                return dftAmp(rec_out, tone_hz) / std::max(1e-12, dftAmp(rec_in, tone_hz));
+            };
+            bool cfin = true;
+            const double c_nat8k = clarityRatio(0, 12.0f, 8000.0f, &cfin);
+            const double c_hi8k = clarityRatio(2, 12.0f, 8000.0f, &cfin);
+            const double c_low = clarityRatio(0, 12.0f, 200.0f, &cfin);
+            std::printf("    INFO clarity: natural@8k=%.2f  hifi@8k=%.2f  natural@200=%.3f\n",
+                        c_nat8k, c_hi8k, c_low);
+            Check(c_nat8k > 1.5 && c_nat8k < 2.6, "clarity: 自然模式 8kHz 明显提亮（1.5~2.6×）");
+            Check(c_hi8k > 1.8, "clarity: 高保真模式 8kHz 高架提亮（>1.8×）");
+            Check(c_low > 0.97 && c_low < 1.03, "clarity: 自然模式 200Hz 低频基本不变");
+            Check(cfin, "clarity: 输出有限（无 NaN/Inf）");
         }
     }
 

@@ -35,8 +35,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.jiangjie.Sonicraft.R
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.layerBackdrop
+import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -95,8 +95,10 @@ fun ScAppBackground(
     val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     // 背景照片模糊 = 「背景模糊强度」blur（blur × 24dp）；卡片磨砂是独立参数 frost，走 backdrop 局部磨砂。
     val blurRadiusPx = with(density) { (appearance.blur.coerceIn(0f, 1f) * 24f).dp.toPx() }
-    // 液态玻璃背景录制层：卡片磨砂（frost）从这里采样，与背景模糊（blur）独立控制。
+    // 液态玻璃背景录制层：卡片磨砂从这里采样，与背景模糊（blur）独立控制。
+    // 「减少动态模糊」开启时不录制（玻璃直接走静态半透明材质，省 GPU）。
     val layerBackdrop = rememberLayerBackdrop()
+    val glassOn = appearance.glassEnabled && !appearance.reduceDynamicBlur
 
     // 弹窗采样用的预模糊背景快照：只依赖背景内容/雾化半径 frost/尺寸。
     // 不依赖 dim（遮罩由消费方绘制时叠加）；也不依赖 blur——create() 的模糊半径
@@ -129,7 +131,7 @@ fun ScAppBackground(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .layerBackdrop(layerBackdrop),
+                .then(if (glassOn) Modifier.layerBackdrop(layerBackdrop) else Modifier),
         ) {
         // 背景本体（模糊只作用于这一层）
         Box(
@@ -173,7 +175,7 @@ fun ScAppBackground(
         SideEffect { GlassBackdropHolder.current.value = backdrop }
         CompositionLocalProvider(
             LocalGlassBackdrop provides backdrop,
-            LocalLiquidGlassBackdrop provides layerBackdrop,
+            LocalLiquidGlassBackdrop provides if (glassOn) layerBackdrop else null,
         ) {
             content()
         }

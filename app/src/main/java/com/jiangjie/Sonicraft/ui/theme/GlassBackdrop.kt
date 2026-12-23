@@ -41,7 +41,7 @@ data class GlassBackdrop(
 val LocalGlassBackdrop = compositionLocalOf<GlassBackdrop?> { null }
 
 /** backdrop 库的背景录制层（LayerBackdrop），卡片磨砂采样用；非毛玻璃时为 null。 */
-val LocalLiquidGlassBackdrop = compositionLocalOf<com.kyant.backdrop.backdrops.LayerBackdrop?> { null }
+val LocalLiquidGlassBackdrop = compositionLocalOf<com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.LayerBackdrop?> { null }
 
 /**
  * 全局背景快照持有者（Compose State）。

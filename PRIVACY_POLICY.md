@@ -1,3 +1,9 @@
+# Sonicraft 隐私政策 / Sonicraft Privacy Policy
+
+**语言 / Language：** [简体中文](#zh) ｜ [English](#en)
+
+<a id="zh"></a>
+
 # Sonicraft 隐私政策
 
 **生效日期**：2026-12-20
@@ -79,7 +85,7 @@
 - 在应用内清空诊断数据、删除导入的脉冲文件
 - 在系统设置中撤销任一权限
 - 卸载应用以删除全部本地数据
-- 通过上方邮箱联系我们，询问数据处理相关问题
+- 通过上方联系方式（GitHub Issues）联系我们，询问数据处理相关问题
 
 ## 七、政策变更
 
@@ -104,3 +110,122 @@
 文件大小与 SHA-256 校验值；本应用不上传任何音频、日志、设备标识或个人信息。
 下载完成后会校验安装包 SHA-256、包名与签名（必须与当前安装的应用一致）及版本号，
 校验通过后由你确认调起系统安装器完成安装；你也可以不安装并删除更新包。
+
+---
+
+<a id="en"></a>
+
+# Sonicraft Privacy Policy
+
+**Effective date**: 2026-12-20
+**Version**: v2
+**Developer**: jiangjie (individual developer)
+**Contact**: GitHub Issues (https://github.com/jiangjie977/Sonicraft-DSP/issues)
+
+> This policy applies to the Android app "Sonicraft" (package `com.jiangjie.Sonicraft`).
+> We keep it as short as possible: **this app does not collect or upload any of your information; it only accesses the public network when you check for updates or download update packages**.
+
+---
+
+## 1. What We Do Not Collect
+
+**None** of the following is collected:
+
+- Personal identity information (name, phone number, email, ID card, address)
+- Device identifiers (IMEI, IMSI, Android ID, OAID, MAC, serial number)
+- Location information (GPS, cell towers, Wi-Fi positioning)
+- Contacts, SMS, call logs, albums, calendar
+- Installed app list (read locally and shown only when you open the "Takeover list"; never uploaded)
+- Usage behavior, crash statistics, page analytics
+
+**This app contains no third-party SDKs** (no analytics, no ads, no push, no social sharing, no crash reporting).
+
+## 2. How Audio Is Processed
+
+This is the only feature of the app that touches "sensitive data". It works as follows:
+
+1. **What is processed**: **audio playing on this device**, captured through system internal-audio interfaces
+   (AudioPlaybackCapture / privileged LOOP_BACK), used to apply real-time effects and send the result back to
+   the device's playback output.
+2. **No microphone call recording**: ambient microphone audio is not collected by default; only early debug
+   builds had a microphone measurement feature, and release builds do not contain it.
+3. **Where it is processed**: entirely in local memory and the local DSP engine.
+4. **Whether it is uploaded**: **No**. Audio processing never uses the network; the app only visits the public
+   update manifests and APK download URLs on Gitee/GitHub when checking for updates or downloading update
+   packages inside the app. It sends no audio, logs or personal information to any server.
+5. **Whether it is retained**: Not retained by default. Only when you actively tap "Capture audio sample" on the
+   diagnostics page is a sample file written to the app-private directory
+   (`/data/data/com.jiangjie.Sonicraft/files/crash/`) for your own troubleshooting; this directory is
+   **excluded from system cloud backup and device migration**, and is deleted when you uninstall the app.
+
+## 3. Permission List and Purpose
+
+| Permission | Purpose | When requested |
+|---|---|---|
+| `RECORD_AUDIO` | Capture system playback audio for real-time effect processing (not microphone recording) | The first time you tap "Start effects" |
+| `FOREGROUND_SERVICE` and related types | Keep effects running when the screen is off | When effects are started |
+| `POST_NOTIFICATIONS` | Show foreground service status | When effects are started (Android 13+) |
+| `MODIFY_AUDIO_SETTINGS` | Create the audio path required for internal capture | When effects are started |
+| `QUERY_ALL_PACKAGES` | List player apps that can be taken over, for you to select | When you open the "Takeover list" |
+| `RECEIVE_BOOT_COMPLETED` | Restore the previous running state after boot | At boot |
+| `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM` | Keep the audio effect chain alive after screen-off at night (keep-alive watchdog) | When effects are started |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | As above, to prevent the system from reclaiming the process | When you actively tap "Battery optimization" |
+| `INTERNET` | Only for in-app update checks and downloading update packages (public update manifest and APK) | Daily automatic update check or when you tap "Check for updates" |
+| `REQUEST_INSTALL_PACKAGES` | Launch the system installer to install an update after download and verification (you confirm installation) | When you tap to install an update |
+
+All of the above permissions **can only be requested after you agree to this policy**, and are triggered only
+when the corresponding feature is actually used. All permissions can be revoked at any time in system settings.
+
+## 4. Data Storage and Retention
+
+| Data | Location | Retention | Deletion |
+|---|---|---|---|
+| Effect settings and presets | App-private SharedPreferences | Until you uninstall | Deleted on uninstall |
+| Imported impulse response files | App external-private directory (`Android/data/...`) | Until you delete them | Deleted in-app or on uninstall |
+| Diagnostic logs / audio samples | App-private directory `files/crash/` | Until you delete them | Cleared in-app or on uninstall |
+| Update check requests | HTTPS requests to public Gitee/GitHub update manifests and APK URLs (only necessary request information such as the current version number, no personal information) | No server-side data is stored; downloaded update packages are stored in the app-private directory `files/updates/` | Deleted by in-app cleanup, after installation, or on uninstall |
+
+**Cloud backup**: only effect settings and presets are kept in system backup; diagnostic logs, audio samples and
+impulse response files are excluded from backup rules (`data_extraction_rules.xml` / `backup_rules.xml`).
+
+## 5. Minors
+
+This app is an audio processing tool with no social, payment or content recommendation features. It is not
+specifically designed for minors. We do not collect any age information.
+
+## 6. Your Rights
+
+- Stop effects and foreground service at any time
+- Clear diagnostic data and delete imported impulse response files in the app
+- Revoke any permission in system settings
+- Uninstall the app to delete all local data
+- Contact us through the contact method above (GitHub Issues) with questions about data processing
+
+## 7. Policy Changes
+
+If a future version adds features that process personal information (for example accounts or cloud sync), we
+will notify you prominently in the app, ask for your consent again, and update this policy and its effective
+date.
+
+## 8. Special Note: Compliance Boundaries of Internal Audio Capture
+
+"Internal capture" in this app means **capturing this device's own audio playback stream** (similar to recording
+speaker output with a voice recorder, but done digitally through system interfaces), only for applying effects
+to the user's own audio. We **do not provide**:
+
+- Call recording
+- Capture of other people's devices or remote audio
+- Any ability to distribute, share or upload captured audio content
+
+Please comply with local laws and regulations when using the app, and do not use it to obtain content that
+infringes others' privacy or copyright.
+
+## 9. In-App Updates
+
+The app provides an in-app update feature: it only accesses public Gitee/GitHub update manifests and APK URLs
+when checking for updates or downloading update packages, to determine whether a new version exists and to
+download the installer. The update manifest contains only the version code, version name, update notes, APK
+download URL, file size and SHA-256 checksum; the app does not upload any audio, logs, device identifiers or
+personal information. After downloading, the APK's SHA-256, package name and signature (which must match the
+currently installed app) and version code are verified; after verification passes, you confirm and the system
+installer completes the installation. You may also choose not to install and delete the update package.

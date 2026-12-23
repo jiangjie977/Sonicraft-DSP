@@ -150,6 +150,24 @@ struct Biquad {
     ta2 = a2n / a0n;
   }
 
+  /**
+   * RBJ cookbook **带通**（constant 0 dB peak gain）：中心频率 fc 处增益 = 1、相位 = 0。
+   *
+   * 用途：`y = x + (g - 1) * bp(x)` 等价于一个**动态峰值 EQ**（fc 处增益 g，两侧回到 0 dB），
+   * 且 g=1 时 y=x 逐位相等（(g-1)=0），不会出现「x - 带通」那种相位相消梳状。
+   */
+  void ConfigureBandPass(float fc, int sample_rate, float q) {
+    const float w0 = 2.0f * kBiquadPi * fc / static_cast<float>(sample_rate);
+    const float cw = std::cos(w0);
+    const float alpha = std::sin(w0) / (2.0f * q);
+    const float a0n = 1.0f + alpha;
+    tb0 = alpha / a0n;
+    tb1 = 0.0f;
+    tb2 = -alpha / a0n;
+    ta1 = (-2.0f * cw) / a0n;
+    ta2 = (1.0f - alpha) / a0n;
+  }
+
   void BeginBlockRamp(int frames) {
     const float inv = 1.0f / static_cast<float>(frames);
     db0 = (tb0 - b0) * inv;

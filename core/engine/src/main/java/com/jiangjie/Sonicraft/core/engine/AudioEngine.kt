@@ -246,7 +246,14 @@ interface AudioEngine {
 
     /** 3D 空间音频插入后本索引由 16 → 17（跨语言契约，必须与 C++ kNodeLimiter 一致） */
     const val DIFFERENCE_SURROUND_NODE_INDEX = 17
-    const val LIMITER_NODE_INDEX = 18
+
+    /** 人声与清晰度组：齿音控制（De-esser）+ 清晰度激励（Exciter）+ 清晰度（Clarity），插在 Limiter 之前 */
+    const val DEESSER_NODE_INDEX = 18
+    const val EXCITER_NODE_INDEX = 19
+    const val CLARITY_NODE_INDEX = 20
+
+    /** Limiter 绝对末级（index 21，新节点一律插在它之前） */
+    const val LIMITER_NODE_INDEX = 21
 
         // ---- 虚拟环绕参数 id（与 native `vs::Param` 一一对应，跨语言契约）----
         const val VS_PARAM_ENABLED = 0
@@ -410,6 +417,24 @@ interface AudioEngine {
 
         /** StereoWidthNode 参数 id（与 native StereoWidthNode 常量对齐）。 */
         const val STEREO_WIDTH_PARAM_WIDTH = 0
+
+        // ---- 齿音控制（De-esser）参数 id（与 native DeEsserNode 常量一一对应）----
+        const val DEESSER_PARAM_FREQ_HZ = 0
+        const val DEESSER_PARAM_THRESHOLD_DB = 1
+        const val DEESSER_PARAM_RATIO = 2
+        const val DEESSER_PARAM_ATTACK_MS = 3
+        const val DEESSER_PARAM_RELEASE_MS = 4
+        const val DEESSER_PARAM_MIX = 5
+
+        // ---- 清晰度激励（Exciter）参数 id（与 native ExciterNode 常量一一对应）----
+        const val EXCITER_PARAM_FREQ_HZ = 0
+        const val EXCITER_PARAM_DRIVE = 1
+        const val EXCITER_PARAM_MIX = 2
+        const val EXCITER_PARAM_CEIL_HZ = 3
+
+        // ---- 清晰度（Clarity：三模式高频提亮）参数 id（与 native ClarityNode 常量一一对应）----
+        const val CLARITY_PARAM_MODE = 0
+        const val CLARITY_PARAM_GAIN_DB = 1
 
         // 差分环绕（Difference Surround，对齐 WEcho）：右声道高频延迟制造 ITD
         const val DIFFERENCE_SURROUND_PARAM_DELAY_MS = 0 // 右声道高频延迟 0~30ms

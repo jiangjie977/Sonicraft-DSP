@@ -15,12 +15,12 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
+import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.LayerBackdrop
+import com.jiangjie.Sonicraft.ui.glass.backdrop.drawBackdrop
+import com.jiangjie.Sonicraft.ui.glass.backdrop.effects.blur
+import com.jiangjie.Sonicraft.ui.glass.backdrop.effects.lens
+import com.jiangjie.Sonicraft.ui.glass.backdrop.highlight.Highlight
+import com.jiangjie.Sonicraft.ui.glass.backdrop.shadow.InnerShadow
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -103,6 +103,12 @@ import com.jiangjie.Sonicraft.ui.theme.ScMotionEasing
 import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
 import com.jiangjie.Sonicraft.ui.theme.ScStarBrush
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 
 /**
  * Sonicraft 卡片语言组件库（U1 批次沉淀，可复用资产）。
@@ -506,8 +512,10 @@ fun ScEffectCard(
 }
 
 /**
- * U5 拟物开关（设计稿 swx：42×24 胶囊，选中=青绿渐变轨道+白钮右移，
- * 未选中=凹面灰轨+受光描边；白钮带 1px 投影）。供效果卡右上角与 P2 详情页头使用。
+ * 拟物开关（42×24 语义内 40×22 胶囊）：选中 = 主色渐变轨道 + 白钮右移；
+ * 未选中 = 凹面灰轨 + 受光描边；白钮带 1px 投影。
+ * 切换时轨道颜色、白钮位移走欠阻尼弹簧（轻微回弹），按下白钮放大；
+ * 「减少动画」开启时直接落位。供效果卡右上角与设置页使用。
  */
 @Composable
 fun ScSwitch(
@@ -515,41 +523,105 @@ fun ScSwitch(
     onCheckedChange: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val trackShape = RoundedCornerShape(99.dp)
+    val reduceAnimation = CurrentAppearance.snapshot.reduceAnimation
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val toggleSpec = if (reduceAnimation) {
+        snap()
+    } else {
+        spring(dampingRatio = 0.52f, stiffness = 620f, visibilityThreshold = 0.001f)
+    }
+    val progress by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = toggleSpec,
+        label = "scSwitchProgress",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 700f),
+        label = "scSwitchPress",
+    )
+    val t = progress.coerceIn(0f, 1f)
+    val trackStart = lerp(ScColors.Inset, ScColors.PrimaryLight, t)
+    val trackEnd = lerp(ScColors.Inset, ScColors.Primary, t)
+    val borderAlpha = (1f - t).coerceIn(0f, 1f)
+    val thumbSize = 18.dp
+    val thumbInset = 2.dp
+    val travelPx = with(density) { (40.dp - thumbInset * 2 - thumbSize).toPx() }
+
     Box(
         modifier = modifier
             .size(40.dp, 22.dp)
-            .clip(trackShape)
-            .then(
-                if (checked) {
-                    Modifier.background(ScPrimaryBrush)
-                } else {
-                    Modifier
-                        .background(ScColors.Inset)
-                        .border(1.dp, ScColors.Divider, trackShape)
-                },
-            )
-            // 用 toggleable（Role.Switch）而不是裸 clickable：
-            // TalkBack 才能播报「开关，已开启/已关闭」并支持双击切换。
-            // indication=null：去掉按下时的默认水波纹底纹（观感更干净）；
-            // 整个开关仍保留圆角裁剪，关闭态轨道不会被矩形高亮盖住。
+            // toggleable（Role.Switch）+ 去水波纹：TalkBack 可播报，按下反馈由白钮放大承担。
             .toggleable(
                 value = checked,
                 role = androidx.compose.ui.semantics.Role.Switch,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interaction,
                 indication = null,
-                onValueChange = { onCheckedChange() },
+                onValueChange = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onCheckedChange()
+                },
             ),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val r = size.height / 2f
+            drawRoundRect(
+                brush = Brush.linearGradient(listOf(trackStart, trackEnd)),
+                cornerRadius = CornerRadius(r, r),
+            )
+            if (borderAlpha > 0.01f) {
+                drawRoundRect(
+                    color = ScColors.Divider.copy(alpha = ScColors.Divider.alpha * borderAlpha),
+                    cornerRadius = CornerRadius(r, r),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+        }
         Box(
             modifier = Modifier
-                .padding(horizontal = 2.dp)
-                .size(18.dp)
+                .align(Alignment.CenterStart)
+                .graphicsLayer {
+                    translationX = travelPx * progress
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                .padding(start = thumbInset)
+                .size(thumbSize)
                 .shadow(1.dp, CircleShape, clip = false)
                 .clip(CircleShape)
                 .background(Color.White),
-        )
+        ) {
+            // 打开状态：白钮内画主色对勾，随弹簧进度淡入并轻微放大回弹
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val mark = progress.coerceIn(0f, 1f)
+                if (mark > 0.02f) {
+                    val k = 0.55f + 0.45f * mark
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    fun pt(nx: Float, ny: Float) = Offset(
+                        cx + (nx - 0.5f) * size.width * k,
+                        cy + (ny - 0.5f) * size.height * k,
+                    )
+                    val check = Path().apply {
+                        moveTo(pt(0.26f, 0.52f).x, pt(0.26f, 0.52f).y)
+                        lineTo(pt(0.43f, 0.69f).x, pt(0.43f, 0.69f).y)
+                        lineTo(pt(0.75f, 0.33f).x, pt(0.75f, 0.33f).y)
+                    }
+                    drawPath(
+                        path = check,
+                        color = ScColors.PrimaryDark.copy(alpha = mark),
+                        style = Stroke(
+                            width = 1.6.dp.toPx(),
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                        ),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -557,7 +629,7 @@ fun ScSwitch(
 enum class ScTabIconKind { GRID, SEARCH, HEART, PERSON }
 
 /** U6 效果卡线性图标种类（设计稿 P1 fx 卡：青绿描边 SVG 线性风格，无底色圆块）。 */
-enum class ScEffectIconKind { WAVE, EQ, BURST, PULSE, RINGS, BASS, LIMITER, RACK }
+enum class ScEffectIconKind { WAVE, EQ, BURST, PULSE, RINGS, BASS, LIMITER, RACK, VOICE }
 
 /**
  * U9a 电源图标（20dp Canvas 自绘，stroke 1.7dp 圆头规范）：竖线 + 顶部开口圆弧。
@@ -709,6 +781,33 @@ fun ScEffectIcon(
                     )
                 }
             }
+            ScEffectIconKind.VOICE -> {
+                // 话筒：胶囊头 + 托弧 + 立柱底座
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.37f, h * 0.13f),
+                    size = Size(w * 0.26f, h * 0.46f),
+                    cornerRadius = CornerRadius(w * 0.13f, w * 0.13f),
+                    style = stroke,
+                )
+                drawArc(
+                    color = tint,
+                    startAngle = 0f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.25f, h * 0.30f),
+                    size = Size(w * 0.5f, h * 0.44f),
+                    style = stroke,
+                )
+                drawLine(
+                    tint, Offset(w * 0.5f, h * 0.74f), Offset(w * 0.5f, h * 0.88f),
+                    stroke.width, StrokeCap.Round,
+                )
+                drawLine(
+                    tint, Offset(w * 0.35f, h * 0.88f), Offset(w * 0.65f, h * 0.88f),
+                    stroke.width, StrokeCap.Round,
+                )
+            }
         }
     }
 }
@@ -793,124 +892,6 @@ fun ScTabIcon(
                     size = Size(w * 0.68f, w * 0.62f),
                     style = stroke,
                 )
-            }
-        }
-    }
-}
-
-/**
- * U5 底部 Tab 导航浮层（HL-3 面 L3 阴影 圆角 24 高 64，下边距 12；
- * 激活=主色粗体，未激活=次级灰）。三页：音效库 / 收藏 / 我的。
- *
- * 双路径（由 MainScreen 按滚动状态选择，深/浅主题一致）：
- * - 有内容可能压到栏下 + API31+ + 毛玻璃开：先用 backdropLayer 真实模糊「滚动到栏后的内容」，
- *   再叠全局玻璃收尾（主题遮罩/奶白层/通透度/噪点/高光/边缘），内容经过时只留雾化色块不糊字；
- * - 无内容重合 / API<31：不录内容树，回退 `glassSurface` 全局静态背景采样（更省电、与卡片一致）。
- * 毛玻璃关闭：不模糊，直接画不透明卡面 brush。
- */
-@Composable
-fun ScTabBar(
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    contentBackdrop: LayerBackdrop? = null,
-) {
-    // U8k：搜索 Tab 退役（脉冲库迁入卷积详情页），三页导航
-    val tabs = listOf(
-        Triple(stringResource(R.string.tab_effects), ScTabIconKind.GRID, stringResource(R.string.tab_effects_sub)),
-        Triple(stringResource(R.string.tab_presets), ScTabIconKind.HEART, stringResource(R.string.tab_presets_sub)),
-        Triple(stringResource(R.string.tab_mine), ScTabIconKind.PERSON, stringResource(R.string.tab_mine_sub)),
-    )
-    val shape = RoundedCornerShape(ScRadius.Float)
-    val density = LocalDensity.current
-    val appearance = CurrentAppearance.snapshot
-    val dark = ScColors.Page.red < 0.3f
-    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val blurEnabled = appearance.glassEnabled && contentBackdrop != null && canBlur
-
-    // 栏内内容必须始终充分糊开（不跟「照片模糊 0%」归零），否则经过的卡片文字会透上来。
-    // 折射参数（lens）+ 色散（chromaticAberration）只在 API 33+ 生效；API 31/32 自动降级为纯模糊。
-    val blurPx = with(density) { 18.dp.toPx() }
-    val lensHeightPx = with(density) { 20.dp.toPx() }
-    val lensAmountPx = with(density) { 55.dp.toPx() }
-    val noise = remember { makeGlassNoise() }
-    // 液态玻璃更通透：卡面 alpha 降到 55%，露出折射 + 色散（与卡片玻璃一致，不再叠奶白遮罩）
-    val liqFallback = Brush.verticalGradient(
-        listOf(
-            ScColors.CardTop.copy(alpha = ScColors.CardTop.alpha * 0.55f),
-            ScColors.CardBottom.copy(alpha = ScColors.CardBottom.alpha * 0.55f),
-        ),
-    )
-
-    Box(
-        modifier = modifier
-            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-            .fillMaxWidth(),
-    ) {
-        // 视觉胶囊本身不设 padding，onGloballyPositioned 坐标即胶囊左上角，方便和背景层对齐
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .scTabBarShadow(ScRadius.Float)
-                .clip(shape)
-                .then(
-                    if (blurEnabled) {
-                        Modifier.drawBackdrop(
-                            backdrop = contentBackdrop!!,
-                            shape = { shape },
-                            effects = {
-                                blur(blurPx)
-                                // 折射（lens depthEffect）；色散（chromaticAberration）为 7 点采样 shader，
-                                // 对角四角分布、静态观感极弱，在中低端 GPU 上开销大，默认关闭以降负载。
-                                lens(lensHeightPx, lensAmountPx, depthEffect = true, chromaticAberration = false)
-                            },
-                            innerShadow = { InnerShadow(radius = 6.dp, offset = DpOffset(0.dp, -6.dp), color = Color.Black.copy(alpha = 0.16f)) },
-                            onDrawSurface = {
-                                // 收尾与卡片液态玻璃一致：通透卡面 + 噪点/高光/阴影/边缘
-                                drawGlassFinish(
-                                    fallback = liqFallback,
-                                    appearance = appearance,
-                                    dark = dark,
-                                    radiusPx = ScRadius.Float.toPx(),
-                                    noise = noise,
-                                    enabled = true,
-                                )
-                            },
-                        )
-                    } else {
-                        // API<31 / 无内容层 / 毛玻璃关闭：全局静态采样材质（关闭时即不透明卡面）
-                        Modifier.glassSurface(ScCardBrush, ScRadius.Float)
-                    },
-                )
-                .border(1.dp, ScCardBorder, shape),
-        ) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                tabs.forEachIndexed { index, (title, icon, _) ->
-                    val active = index == selected
-                    val tint = if (active) ScColors.Primary else ScColors.TextSub
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        // 按压涟漪收进一个**圆角块**里：只给这个 Tab 自身的内缩区域，
-                        // 不再铺满整条 bar（原先的四角是直角块，用户反馈像"未实现的选中态"）。
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .padding(horizontal = 6.dp, vertical = 6.dp)
-                            .clip(RoundedCornerShape(ScRadius.Inset))
-                            .clickable { onSelect(index) },
-                    ) {
-                        ScTabIcon(kind = icon, tint = tint)
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = title,
-                            fontSize = ScType.S10,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            color = tint,
-                        )
-                    }
-                }
             }
         }
     }

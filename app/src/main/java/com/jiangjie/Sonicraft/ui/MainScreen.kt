@@ -29,6 +29,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.background
@@ -81,6 +85,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import kotlin.math.abs
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -90,9 +95,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.LayerBackdrop
+import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.layerBackdrop
+import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -141,6 +146,10 @@ import com.jiangjie.Sonicraft.ui.theme.ScPrimaryBrush
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
 import kotlinx.coroutines.delay
 import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
+import com.jiangjie.Sonicraft.ui.components.LocalScGlassDialog
+import com.jiangjie.Sonicraft.ui.components.ScGlassDialogController
+import com.jiangjie.Sonicraft.ui.components.ScGlassDialogHost
+import com.jiangjie.Sonicraft.ui.theme.LocalLiquidGlassBackdrop
 
 /**
  * 界面缩放层。
@@ -393,12 +402,22 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     var scriptEditorBlank by remember { mutableStateOf(false) }
     // 音效卡排序与隐藏设置整页（长按音效卡 2 秒进入）
     var cardEditorOpen by remember { mutableStateOf(false) }
+    // 人声与清晰度组详情（齿音控制 + 清晰度激励）
+    var vocalOpen by remember { mutableStateOf(false) }
+
+    // ---- 玻璃全局状态与弹窗浮层控制器 ----
+    val mainGlassAppearance = CurrentAppearance.snapshot
+    val mainGlassOn = mainGlassAppearance.glassEnabled && !mainGlassAppearance.reduceDynamicBlur
+    val glassDialogController = remember { ScGlassDialogController() }
+    val pageContentBackdrop = rememberLayerBackdrop()
+    val detailLayerVisible = scriptEditorOpen || cardEditorOpen || eqOpen || bandOpen ||
+        widthOpen || reverbOpen || limiterOpen || dynBassOpen || rackOpen || vsOpen || vocalOpen
 
     // U8k：详情层接系统返回键/边缘滑动返回（此前 BACK 直接 finish Activity 把整个 App 退出）。
     // 注意 enabled 必须覆盖所有详情层，漏一个（如曾经的 vsOpen）就会让该页返回直接退桌面。
     BackHandler(
         enabled = eqOpen || bandOpen || widthOpen || reverbOpen || limiterOpen || dynBassOpen ||
-            rackOpen || vsOpen || scriptEditorOpen || cardEditorOpen,
+            rackOpen || vsOpen || scriptEditorOpen || cardEditorOpen || vocalOpen,
     ) {
         eqOpen = false
         bandOpen = false
@@ -410,8 +429,11 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         vsOpen = false
         scriptEditorOpen = false
         cardEditorOpen = false
+        vocalOpen = false
     }
 
+    CompositionLocalProvider(LocalScGlassDialog provides glassDialogController) {
+    Box(modifier = Modifier.fillMaxSize()) {
     if (scriptEditorOpen) {
         ScScriptEditorPage(viewModel, startBlank = scriptEditorBlank) {
             scriptEditorOpen = false
@@ -419,7 +441,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     } else if (cardEditorOpen) {
         ScEffectCardEditorPage(onBack = { cardEditorOpen = false })
     } else if (eqOpen || bandOpen || widthOpen || reverbOpen || limiterOpen || dynBassOpen ||
-        rackOpen || vsOpen
+        rackOpen || vsOpen || vocalOpen
     ) {
         // ---- U7 效果详情页（参量均衡/多频段压限/立体声宽度/算法混响）：同 P2 形态，覆盖 Tab 层 ----
         Column(
@@ -454,6 +476,11 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                     subtitle = "",
                     onBack = { eqOpen = false },
                 ) { ScEqDetailContent(viewModel) }
+                vocalOpen -> ScEffectDetailPage(
+                    title = stringResource(R.string.effect_vocal),
+                    subtitle = "",
+                    onBack = { vocalOpen = false },
+                ) { ScVocalClarityDetailContent(viewModel) }
                 bandOpen -> ScEffectDetailPage(
                     // 用户要求：页头标题「多频段压限」→「压限器」；
                     // 页头开关**下沉到「多段压限」卡片内**（与单段压缩器的开关同一层级，
@@ -552,14 +579,23 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     // - 有滚动内容可能压到栏下（maxValue - value > 1px）：真 backdrop 毛玻璃
     //   （把内容树录进 GraphicsLayer 做 24dp 模糊，防止文字/卡片透上来）；
     // - 到最底 / 短页面无内容重合（或毛玻璃关）：不录制整树，改用全局静态玻璃采样。
-    val glassOn = CurrentAppearance.snapshot.glassEnabled
+    val appearanceSnapshot = mainGlassAppearance
+    val glassOn = mainGlassOn
     val cardConfig by EffectCardPrefs.state.collectAsStateWithLifecycle()
     val pageListState = rememberLazyListState()
-    val contentUnderBar by remember {
-        derivedStateOf { pageListState.canScrollForward }
+    val contentBackdrop = pageContentBackdrop
+    // 底部玻璃导航：上滑浏览时收成当前 Tab 的圆形胶囊，下滑/点击圆形重新展开。
+    var tabBarFolded by remember { mutableStateOf(false) }
+    LaunchedEffect(pageListState) {
+        var lastPos = 0
+        snapshotFlow {
+            pageListState.firstVisibleItemIndex * 100_000 + pageListState.firstVisibleItemScrollOffset
+        }.collect { pos ->
+            if (pos > lastPos + 24) tabBarFolded = true
+            else if (pos < lastPos - 24) tabBarFolded = false
+            lastPos = pos
+        }
     }
-    val useTrueBackdrop = glassOn && contentUnderBar
-    val contentBackdrop = rememberLayerBackdrop()
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -756,6 +792,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                         viewModel = viewModel,
                         config = cardConfig,
                         onLongPressCard = { cardEditorOpen = true },
+                        onOpenVocal = { vocalOpen = true },
                         onOpenReverb = { reverbOpen = true },
                         onOpenEq = { eqOpen = true },
                         onOpenBand = { bandOpen = true },
@@ -833,9 +870,14 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     }
         ScTabBar(
             selected = page,
-            onSelect = { page = it },
+            onSelect = {
+                tabBarFolded = false
+                page = it
+            },
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
-            contentBackdrop = if (useTrueBackdrop) contentBackdrop else null,
+            contentBackdrop = if (glassOn) contentBackdrop else null,
+            folded = tabBarFolded,
+            onExpand = { tabBarFolded = false },
         )
         // 双后端提示：底部浮层（不占内容流，避免污染设备卡布局）
         // 切换提示 6s 自动收起；「均不可用」必须常驻，由用户手动关闭。
@@ -881,6 +923,13 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
         }
     }
     }
+    ScGlassDialogHost(
+        controller = glassDialogController,
+        backdrop = if (detailLayerVisible) LocalLiquidGlassBackdrop.current else pageContentBackdrop,
+        modifier = Modifier.fillMaxSize(),
+    )
+    } // wrapper Box
+    } // CompositionLocalProvider
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -888,6 +937,7 @@ private fun LazyListScope.p1LibraryItems(
     viewModel: MainViewModel,
     config: EffectCardConfig,
     onLongPressCard: () -> Unit,
+    onOpenVocal: () -> Unit,
     onOpenReverb: () -> Unit,
     onOpenEq: () -> Unit,
     onOpenBand: () -> Unit,
@@ -1020,6 +1070,7 @@ private fun LazyListScope.p1LibraryItems(
                     EffectCardForId(
                         id = id,
                         viewModel = viewModel,
+                        onOpenVocal = onOpenVocal,
                         onOpenReverb = onOpenReverb,
                         onOpenEq = onOpenEq,
                         onOpenBand = onOpenBand,
@@ -1062,6 +1113,7 @@ private fun LazyListScope.p1LibraryItems(
 private fun EffectCardForId(
     id: EffectCardId,
     viewModel: MainViewModel,
+    onOpenVocal: () -> Unit,
     onOpenReverb: () -> Unit,
     onOpenEq: () -> Unit,
     onOpenBand: () -> Unit,
@@ -1145,6 +1197,15 @@ private fun EffectCardForId(
                 title = title, subtitle = subtitle, icon = id.icon, enabled = enabled,
                 onClick = onOpenRack,
                 onToggle = { viewModel.setScriptEffectEnabled(!enabled) },
+                onLongPress = onLongPress, modifier = modifier,
+            )
+        }
+        EffectCardId.VOCAL -> {
+            val enabled by viewModel.vocalSectionEnabled.collectAsStateWithLifecycle()
+            ScEffectCard(
+                title = title, subtitle = subtitle, icon = id.icon, enabled = enabled,
+                onClick = onOpenVocal,
+                onToggle = { viewModel.setVocalSectionEnabled(!enabled) },
                 onLongPress = onLongPress, modifier = modifier,
             )
         }

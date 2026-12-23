@@ -24,6 +24,7 @@
     <string name="effect_limiter">限幅器</string>
     <string name="effect_width">立体声宽度</string>
     <string name="effect_rack">机架</string>
+    <string name="effect_vocal">人声与清晰度</string>
     <string name="effect_diff_surround">差分环绕</string>
     <string name="effect_spatial3d">3D空间音频</string>
 
@@ -86,6 +87,29 @@
     <string name="home_card_eq_sub">多段曲线校正</string>
     <string name="home_card_surround_sub">耳机虚拟环绕</string>
     <string name="home_card_rack_sub">脚本槽位 ×3</string>
+    <string name="home_card_vocal_sub">齿音 · 激励</string>
+    <!-- 人声与清晰度详情 -->
+    <string name="vocal_section_deesser">齿音控制</string>
+    <string name="vocal_section_exciter">清晰度激励</string>
+    <string name="vocal_deesser_freq">齿音带起点 %1$s Hz</string>
+    <string name="vocal_deesser_threshold">起控阈值 %1$s dB</string>
+    <string name="vocal_deesser_ratio">压缩比 %1$s :1</string>
+    <string name="vocal_deesser_attack">起控 %1$s ms</string>
+    <string name="vocal_deesser_release">释放 %1$s ms</string>
+    <string name="vocal_deesser_mix">干湿比 %1$s</string>
+    <string name="vocal_exciter_freq">激励起点 %1$s Hz</string>
+    <string name="vocal_exciter_drive">激励强度 %1$s</string>
+    <string name="vocal_exciter_mix">加入量 %1$s</string>
+    <string name="vocal_exciter_ceil">高频上限 %1$s Hz</string>
+    <string name="vocal_deesser_info">分频带动态衰减：只压齿音带（默认 6.5kHz 以上）的峰值，不压中低频、不会让整段声音抽吸。</string>
+    <string name="vocal_exciter_info">取高频带做谐波激励（奇次谐波），增加细节与空气感；激励强度越高谐波越丰富。</string>
+    <string name="vocal_section_clarity">清晰度</string>
+    <string name="vocal_clarity_mode">模式</string>
+    <string name="vocal_clarity_gain">清晰度 %1$s dB</string>
+    <string name="vocal_clarity_mode_natural">自然</string>
+    <string name="vocal_clarity_mode_ozone">醇氧+</string>
+    <string name="vocal_clarity_mode_hifi">高保真</string>
+    <string name="vocal_clarity_info">三模式线性高频提亮（不生成谐波）：自然=一阶差分锐化；醇氧+=锐化+4.5kHz 高架；高保真=4.5kHz 高架。</string>
     <string name="home_pick_takeover_title">选择要接管（静音原声）的应用</string>
     <string name="home_pick_exclude_title">选择要排除（不捕获）的应用</string>
     <string name="home_pick_empty">未找到可选择的第三方应用</string>
@@ -675,6 +699,11 @@
     <string name="appearance_glass_clarity_auto">自动</string>
     <string name="appearance_glass_clarity_clearer">更透 +%1$d%%</string>
     <string name="appearance_glass_clarity_solid">更实 -%1$d%%</string>
+    <string name="appearance_glass_refraction">玻璃折射强度</string>
+    <string name="appearance_reduce_blur">减少动态模糊</string>
+    <string name="appearance_reduce_blur_sub">停用逐帧背景采样，玻璃退化为半透明材质（更省电）</string>
+    <string name="appearance_reduce_anim">减少动画</string>
+    <string name="appearance_reduce_anim_sub">玻璃动效与导航胶囊直接落位，不播放过渡</string>
     <string name="appearance_glass_sub">卡片半透明（随背景亮度自动融合）+ 照片背景模糊（Android 12+）</string>
     <string name="appearance_blur_low_api">当前系统不支持实时模糊，将降级为纯色遮罩</string>
     <string name="appearance_photo_pick">选择照片</string>
