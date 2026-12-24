@@ -35,6 +35,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyListScope
@@ -162,6 +163,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
+import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 import com.jiangjie.Sonicraft.ui.theme.ScColors
 import com.jiangjie.Sonicraft.ui.theme.ScType
 import com.jiangjie.Sonicraft.ui.theme.ScElevation
@@ -549,10 +551,20 @@ private fun ScDiagSection(viewModel: MainViewModel) {
                 ) {
                     Text(text = stringResource(R.string.dev_diag_title), style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.width(6.dp))
+                    val arrowRotation by animateFloatAsState(
+                        targetValue = if (expanded) 0f else -90f,
+                        animationSpec = if (CurrentAppearance.snapshot.reduceAnimation) {
+                            androidx.compose.animation.core.snap()
+                        } else {
+                            androidx.compose.animation.core.spring(dampingRatio = 0.80f, stiffness = 520f)
+                        },
+                        label = "diagArrow",
+                    )
                     Text(
-                        text = if (expanded) "▾" else "▸",
+                        text = "▾",
                         fontSize = ScType.S13,
                         color = ScColors.TextSub,
+                        modifier = Modifier.graphicsLayer { rotationZ = arrowRotation },
                     )
                 }
                 // 正式包不可 run-as、本机 logcat 又被 ROM 完全禁用，

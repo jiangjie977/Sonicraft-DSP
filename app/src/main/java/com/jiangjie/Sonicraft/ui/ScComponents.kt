@@ -177,6 +177,15 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 
 // 共用 UI 组件：电平表 / 拟物开关 / 分组卡头 / 参数值格 / 详情页框架组件。
 // 从 ScScreens.kt 拆出（纯移动）；private 提升为 internal，供各详情页文件复用。
@@ -426,6 +435,9 @@ internal fun meterTextColor(value: Float, isGr: Boolean): Color = if (!isGr) {
  * 收起后的标题行里占掉整卡高度的大半（93dp 卡里开关就占了 48dp）。自绘后视觉 24dp，
  * 触摸区 32dp——比 Material 标准的 48dp 小，但仍在可接受的点击范围内
  * （Apple HIG 建议 44pt、Material 48dp，这里取 32dp 是刻意为了紧凑做的取舍）。
+ *
+ * 动效与卡片开关一致：白钮欠阻尼弹簧位移、轨道渐变、按下放大、打开态对勾与触感；
+ * 禁用态（总闸关时置灰）不参与交互动画，「减少动画」开启时直接落位。
  */
 @Composable
 internal fun ScTinySwitch(
@@ -438,14 +450,37 @@ internal fun ScTinySwitch(
      */
     enabled: Boolean = true,
 ) {
-    // 深色主题下轨道/钮不能再写死浅灰白（原 CCD3DC/E2E7ED 在暗底上像白块）
     val dark = ScColors.Page.red < 0.3f
-    val trackColor = when {
-        !enabled -> if (dark) ScColors.Inset.copy(alpha = 0.45f) else ScDecorative.SliderDisabledTrackLight
-        checked -> ScColors.Primary
-        else -> if (dark) ScColors.Divider else ScDecorative.SliderBorderLight
+    val reduceAnimation = CurrentAppearance.snapshot.reduceAnimation
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val toggleSpec = if (reduceAnimation) {
+        snap()
+    } else {
+        spring(dampingRatio = 0.52f, stiffness = 620f, visibilityThreshold = 0.001f)
+    }
+    val progress by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = toggleSpec,
+        label = "scTinySwitchProgress",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 700f),
+        label = "scTinySwitchPress",
+    )
+    val t = progress.coerceIn(0f, 1f)
+    val offTrack = if (dark) ScColors.Divider else ScDecorative.SliderBorderLight
+    val trackColor = if (enabled) {
+        lerp(offTrack, ScColors.Primary, t)
+    } else {
+        if (dark) ScColors.Inset.copy(alpha = 0.45f) else ScDecorative.SliderDisabledTrackLight
     }
     val thumbColor = if (enabled) Color.White else if (dark) ScColors.Divider else ScDecorative.SliderThumbOffLight
+    val travelPx = with(density) { (42.dp - 2.dp * 2 - 20.dp).toPx() }
+
     Box(
         modifier = Modifier
             .size(width = 42.dp, height = 32.dp)
@@ -455,9 +490,14 @@ internal fun ScTinySwitch(
                 value = checked,
                 enabled = enabled,
                 role = Role.Switch,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interaction,
                 indication = null,
-                onValueChange = { onCheckedChange(it) },
+                onValueChange = {
+                    if (enabled) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onCheckedChange(it)
+                    }
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -471,10 +511,41 @@ internal fun ScTinySwitch(
                 modifier = Modifier
                     .padding(2.dp)
                     .size(20.dp)
-                    .align(if (checked) Alignment.CenterEnd else Alignment.CenterStart)
+                    .graphicsLayer {
+                        translationX = travelPx * progress
+                        scaleX = pressScale
+                        scaleY = pressScale
+                    }
                     .clip(CircleShape)
                     .background(thumbColor),
-            )
+            ) {
+                if (enabled && progress > 0.02f) {
+                    val mark = progress.coerceIn(0f, 1f)
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val k = 0.55f + 0.45f * mark
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        fun pt(nx: Float, ny: Float) = Offset(
+                            cx + (nx - 0.5f) * size.width * k,
+                            cy + (ny - 0.5f) * size.height * k,
+                        )
+                        val path = Path().apply {
+                            moveTo(pt(0.26f, 0.52f).x, pt(0.26f, 0.52f).y)
+                            lineTo(pt(0.43f, 0.69f).x, pt(0.43f, 0.69f).y)
+                            lineTo(pt(0.75f, 0.33f).x, pt(0.75f, 0.33f).y)
+                        }
+                        drawPath(
+                            path = path,
+                            color = ScColors.PrimaryDark.copy(alpha = mark),
+                            style = Stroke(
+                                width = 1.6.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round,
+                            ),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -546,11 +617,22 @@ internal fun ScSlotHeader(
                 enabled = switchEnabled,
             )
         }
+        val arrowRotation by animateFloatAsState(
+            targetValue = if (expanded) 0f else -90f,
+            animationSpec = if (CurrentAppearance.snapshot.reduceAnimation) {
+                snap()
+            } else {
+                spring(dampingRatio = 0.80f, stiffness = 520f)
+            },
+            label = "slotArrow",
+        )
         Text(
-            text = if (expanded) "▾" else "▸",
+            text = "▾",
             fontSize = ScType.S13,
             color = ScColors.TextSub,
-            modifier = Modifier.padding(start = 8.dp),
+            modifier = Modifier
+                .padding(start = 8.dp)
+                .graphicsLayer { rotationZ = arrowRotation },
         )
     }
 }

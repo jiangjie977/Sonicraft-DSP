@@ -239,16 +239,11 @@ class TakeoverController @Inject constructor(
      * 归属记 0（预静音），后续 takeover 正式接管同一 sid 时会「认领」成真实 uid。
      */
     fun preMuteLocal(sids: IntArray): Int {
-        var n = 0
-        for (sid in sids) {
-            if (sid <= 0 || loopbackMutes.containsKey(sid)) continue
-            val fx = makeDpMuteEffect(sid) ?: continue
-            loopbackMutes[sid] = fx
-            loopbackSessionUid[sid] = 0
-            n++
+        // 零打断定案：Loopback 不再预静音（旧 track 保持原声；新 track 由重路由自然生效）
+        if (sids.isNotEmpty()) {
+            writeDiag("预静音跳过（零打断）：保持原声 sids=${sids.joinToString(",")}")
         }
-        if (n > 0) writeDiag("预静音(app侧)：挂载 $n 个会话 ${sids.joinToString(",")}")
-        return n
+        return 0
     }
 
     /** 释放某 uid 的全部静音（远程托管时直接全量释放，语义更安全） */
@@ -1097,7 +1092,7 @@ class TakeoverController @Inject constructor(
                 }
                 syncLoopbackMute(dump.stdout, uid)
                 if (dpSilencedNotified.add(uid)) {
-                    writeDiag("Loopback 接管 uid=$uid 轨=DP_MUTE(-200dB)（按会话静音，副本保留）")
+                    writeDiag("Loopback 零打断：uid=$uid 保持原声不静音（rerouted=$loopbackRerouted）")
                 }
                 continue
             }
@@ -1296,116 +1291,15 @@ class TakeoverController @Inject constructor(
     }
 
     private fun syncLoopbackMute(dumpText: String, uid: Int) {
-        // ★ ：链路已被确认重路由时，
-        // **整条链路不挂任何静音**。现场证据：万象 mix 在时酷狗 deviceIds 指向其
-        // submix、DP 恒 0、单声；关掉它后 deviceIds 回到主输出 —— 说明「原声被搬走」
-        // 完全由重路由完成，再挂 DP 只会连坐自己的副本（实测 0.09 → 0.0 → 断供）。
-        // 重路由事实由 detectReroute 统一维护（与静音解耦，见该函数注释）
+        // 零打断定案：Loopback 模式不挂任何静音（旧 track 保持原声，不暂停/不压/不切路由）。
+        // 重路由命中时原声已由系统搬进我方 submix（也无需静音）；未命中时保持原声，
+        // 等新 track（切歌/下一个视频）创建时自动命中我方 mix。
         detectReroute(dumpText, uid)
-        if (loopbackRerouted) {
-            if (loopbackSessionUid.isNotEmpty()) releaseLoopbackMutes()
-            return
-        }
-        // 已判定 DP 连坐的 uid：直接直出，不再尝试静音
-        if (uid in dpUnfitUids) return
-
-        // ★ 持续静音监测：单次 1.5s 复查不足——
-        // 实测「挂载瞬间副本还在（0.25），几秒后掉到 1.7E-4」，而那时不再复查，
-        // 于是原声被压 + 副本也没有 = 全静音（用户听感：几秒音效后彻底没声）。
-        // 这里每轮（500ms）盯一次：连续 2 轮副本归零 → 立即释放并标记 unfit。
-        // 远程托管模式下 loopbackMutes 为空，追踪以 loopbackSessionUid 为准
-        val hasMute = loopbackSessionUid.values.any { it == uid }
-        if (hasMute) {
-            val lvlNow = currentInputLevel()
-            if (lvlNow in 0f..0.0049f) {
-                val streak = (dpSilenceStreak[uid] ?: 0) + 1
-                dpSilenceStreak[uid] = streak
-                if (streak >= 2) {
-                    releaseUidMutes(uid)
-                    dpSilenceStreak.remove(uid)
-                    dpUnfitUids.add(uid)
-                    writeDiag(
-                        "DP 保险：uid=$uid 挂载后副本持续归零（连续 ${streak} 轮）→ 判定连坐，" +
-                            "已释放静音并标记直出（宁双声不静音）",
-                    )
-                    return
-                }
-            } else {
-                dpSilenceStreak.remove(uid)
-            }
-        }
-        val sids = Regex("""u/pid:$uid/\d+[^\n]*sessionId:(\d+)""")
-            .findAll(dumpText)
-            .mapNotNull { it.groupValues[1].toIntOrNull() }
-            .filter { it > 0 }
-            .distinct()
-            .toList()
-        if (sids.isEmpty()) return
-
-        // ★ 远程托管（推荐路径）：效果由 UserService 持有，app 死亡自动释放
-        val bridge = loopbackMuteBridge
-        if (bridge != null) {
-            if (dpVerifyPending.isEmpty()) dpLevelBefore = currentInputLevel()
-            val ok = runCatching { bridge.mute(sids.toIntArray()) }.getOrDefault(false)
-            if (ok) {
-                val now = SystemClock.elapsedRealtime()
-                for (sid in sids) {
-                    loopbackSessionUid[sid] = uid
-                    dpVerifyPending.putIfAbsent(sid, now)
-                }
-                writeDiag("Loopback 静音(服务托管) uid=$uid sids=$sids")
-            } else {
-                writeDiag("Loopback 静音(服务托管) 调用失败 uid=$uid（回退本地）")
-            }
-            if (ok) {
-                verifyDpMute(uid)
-                for ((sid, owner) in loopbackSessionUid.toList()) {
-                    if (owner == uid && sid !in sids) loopbackSessionUid.remove(sid)
-                }
-                return
-            }
-        }
-
-        for (sid in sids) {
-            val existing = loopbackMutes[sid]
-            if (existing != null) {
-                runCatching { if (!existing.enabled) existing.enabled = true }
-                // 认领预静音挂上的会话（owner=0 → 真实 uid），后续回滚才能按 uid 释放
-                loopbackSessionUid[sid] = uid
-                continue
-            }
-            // 一批挂载前先记基线（用于 1.5s 后判定是否连坐副本）
-            if (dpVerifyPending.isEmpty()) dpLevelBefore = currentInputLevel()
-            val fx = makeDpMuteEffect(sid) ?: continue
-            loopbackMutes[sid] = fx
-            loopbackSessionUid[sid] = uid
-            dpVerifyPending[sid] = SystemClock.elapsedRealtime()
-            writeDiag("Loopback 静音 uid=$uid 新会话 sid=$sid（共存会话=${sids.size}）")
-        }
-
-        // 挂载满 1.5s → 复查电平，判定是否连坐（防全静音）
-        verifyDpMute(uid)
-
-        // 回收：该 uid 名下、已不在活跃集合中的会话
-        for ((sid, owner) in loopbackSessionUid.toList()) {
-            if (owner != uid || sid in sids) continue
-            loopbackMutes.remove(sid)?.let { fx ->
-                runCatching { fx.enabled = false; fx.release() }
-            }
-            loopbackSessionUid.remove(sid)
-            writeDiag("Loopback 静音 uid=$uid 会话消除 sid=$sid")
-        }
+        if (loopbackSessionUid.isNotEmpty()) releaseLoopbackMutes()
     }
 
-    /** sid 连续未在活跃列表出现的次数（防切歌间隙误释放 → 短暂双声） */
-    private val loopbackMissCount = ConcurrentHashMap<Int, Int>()
+    private val loopbackMissCount = java.util.concurrent.ConcurrentHashMap<Int, Int>()
 
-    /**
-     * 全局清扫：按会话静音后，若目标 app **整体停止播放**
-     * （uid 从活跃列表消失），per-uid 的回收分支根本不会被访问 → 效果对象越积越多
-     * （实测 3 分钟从 1 涨到 3）。这里按「全量 sessionId 集合」做兜底清扫，
-     * 连续 2 次（≈20s）缺席才释放，避免切歌间隙误杀导致瞬间双声。
-     */
     private fun sweepLoopbackMutes(dumpText: String) {
         if (loopbackMutes.isEmpty()) return
         val alive = Regex("""sessionId:(\d+)""").findAll(dumpText)

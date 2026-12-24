@@ -49,6 +49,9 @@ class ShizukuPrivilegedClient @Inject constructor(
     /** 每个 processSuffix 一个 ServiceConnection，unbind 时用 */
     private val connections = java.util.concurrent.ConcurrentHashMap<String, ServiceConnection>()
 
+    /** 已连接的探针缓存：重复启动/切模式时直接复用，绝不 pkill 旧进程（零打断） */
+    private val liveProbes = java.util.concurrent.ConcurrentHashMap<String, ILoopbackProbe>()
+
     private val binderReceivedListener = Shizuku.OnBinderReceivedListener { refresh() }
     private val binderDeadListener = Shizuku.OnBinderDeadListener { refresh() }
 
@@ -158,18 +161,29 @@ class ShizukuPrivilegedClient @Inject constructor(
             callback.onFailed(-1, "Shizuku 未授权：请在授权弹窗/授权页允许后重试")
             return
         }
-        // 重装/重启后 Shevery 可能残留旧探针进程（server 已丢 binder 但进程还在），
-        // 新旧两份 AudioPolicy 并存会抢路由 → 副本无数据 / underrun 暴涨。
-        // bind 前清一次（进程名固定为 <pkg>:<suffix>）。
-        runCatching {
-            runCommand("pkill", "-f", "${context.packageName}:$processSuffix")
+        // 复用已在运行的探针（零打断）：不 pkill、不重复 bind。
+        liveProbes[processSuffix]?.let { cached ->
+            if (runCatching { cached.asBinder().isBinderAlive }.getOrDefault(false)) {
+                callback.onConnected(cached)
+                return
+            }
+            liveProbes.remove(processSuffix)
+        }
+        // 孤儿保护：仅当存在同 suffix 残留进程且确认无活跃媒体播放时才清理；
+        // 播放中一律不杀（避免撤掉在用的 AudioPolicy 打断媒体）。
+        val orphanName = "${context.packageName}:$processSuffix"
+        if (OrphanProbeGuard.cleanupOrphanIfSafe(this, orphanName)) {
+            SonicraftLog.i(TAG, "已清理同 suffix 残留探针（无活跃播放）: $orphanName")
         }
         val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, service: IBinder) {
-                callback.onConnected(ILoopbackProbe.Stub.asInterface(service))
+                val probe = ILoopbackProbe.Stub.asInterface(service)
+                liveProbes[processSuffix] = probe
+                callback.onConnected(probe)
             }
 
             override fun onServiceDisconnected(name: ComponentName) {
+                liveProbes.remove(processSuffix)
                 callback.onDisconnected()
             }
         }
@@ -183,6 +197,7 @@ class ShizukuPrivilegedClient @Inject constructor(
     }
 
     override fun unbindLoopbackProbe(processSuffix: String) {
+        liveProbes.remove(processSuffix)
         val conn = connections.remove(processSuffix) ?: return
         runCatching {
             Shizuku.unbindUserService(buildArgs(processSuffix, PrivilegedClient.PROBE_VERSION), conn, true)

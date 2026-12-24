@@ -76,7 +76,6 @@ import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.LayerBackdrop
 import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.layerBackdrop
 import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.jiangjie.Sonicraft.ui.glass.backdrop.drawBackdrop
-import com.jiangjie.Sonicraft.ui.glass.backdrop.highlight.Highlight
 import com.jiangjie.Sonicraft.ui.glass.backdrop.shadow.Shadow
 import com.jiangjie.Sonicraft.ui.glass.scApplyGlassEffects
 import com.jiangjie.Sonicraft.ui.glass.scBackdropScale
@@ -87,8 +86,8 @@ import com.jiangjie.Sonicraft.ui.glass.scOpticalGlassFill
 import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 import com.jiangjie.Sonicraft.ui.theme.GlassStyle
 import com.jiangjie.Sonicraft.ui.theme.LocalLiquidGlassBackdrop
-import com.jiangjie.Sonicraft.ui.theme.ScCardBorder
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
+import com.jiangjie.Sonicraft.ui.theme.ScHighlightBorder
 import com.jiangjie.Sonicraft.ui.theme.ScColors
 import com.jiangjie.Sonicraft.ui.theme.ScRadius
 import com.jiangjie.Sonicraft.ui.theme.ScType
@@ -239,23 +238,11 @@ fun ScTabBar(
                 .drawBackdrop(
                     backdrop = glassBackdrop,
                     shape = { shape },
-                    effects = { scApplyGlassEffects(appearance, dark, ScGlassRole.TabBar) },
-                    highlight = if (appearance.glassStyle == GlassStyle.FROST) {
-                        { Highlight.Default }
-                    } else {
-                        null
+                    effects = {
+                        scApplyGlassEffects(appearance, dark, ScGlassRole.TabBar, edgeLens = false)
                     },
-                    shadow = if (appearance.glassStyle == GlassStyle.FROST) {
-                        {
-                            Shadow(
-                                radius = 18.dp,
-                                offset = DpOffset(0.dp, 6.dp),
-                                color = Color.Black.copy(alpha = if (dark) 0.28f else 0.14f),
-                            )
-                        }
-                    } else {
-                        { scClearShadow(dark) }
-                    },
+                    highlight = null,
+                    shadow = null,
                     exportedBackdrop = barGlassLayer,
                     onDrawSurface = {
                         if (appearance.glassStyle == GlassStyle.FROST) {
@@ -266,6 +253,7 @@ fun ScTabBar(
                                 radiusPx = size.minDimension / 2f,
                                 noise = noise,
                                 enabled = true,
+                                edgeHighlight = false,
                             )
                         } else {
                             drawRect(clearFill)
@@ -286,10 +274,7 @@ fun ScTabBar(
                 .clip(shape)
                 .drawBehind {
                     val r = size.minDimension / 2f
-                    drawRoundRect(
-                        brush = ScCardBrush,
-                        cornerRadius = CornerRadius(r, r),
-                    )
+                    drawRoundRect(brush = ScCardBrush, cornerRadius = CornerRadius(r, r))
                     drawGlassFinish(
                         fallback = Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)),
                         appearance = appearance,
@@ -297,6 +282,7 @@ fun ScTabBar(
                         radiusPx = r,
                         noise = noise,
                         enabled = appearance.glassEnabled,
+                        edgeHighlight = false,
                     )
                 }
         }
@@ -304,9 +290,9 @@ fun ScTabBar(
         // 胶囊本体（同时承载玻璃材质与裁剪后的标签行）
         Box(
             modifier = capsuleModifier
-                .scTabBarShadow(ScRadius.Float)
                 .then(capsuleSurface)
-                .border(1.dp, ScCardBorder, shape)
+                // 与效果卡同款的 1dp 白色高光描边（整圈连续）
+                .border(1.dp, ScHighlightBorder, shape)
                 .pointerInput(folded, cellPx) {
                     if (folded) return@pointerInput
                     var dragPos = selected.toFloat()

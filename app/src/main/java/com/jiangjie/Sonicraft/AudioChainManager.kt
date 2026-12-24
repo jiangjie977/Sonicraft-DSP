@@ -221,10 +221,21 @@ class AudioChainManager @Inject constructor(
             // code=-2（令牌不匹配）：旧 loopback_probe 进程仍持有上一版令牌。
             // 与前台路径同款自愈：清进程后重试一次。
             if (probe == null && lastBindError == -2) {
-                diag("headless restore: 令牌不匹配 → 清理 loopback_probe 后重试一次")
-                runCatching { privileged.runCommand("pkill", "-f", "loopback_probe") }
-                kotlinx.coroutines.delay(1_500)
-                probe = bindProbe()
+                // 零打断/通话优先：任何活跃音频（媒体/微信语音通话/铃声/闹钟/通知）都不 pkill
+                val playing = runCatching {
+                    val r = privileged.runCommand("dumpsys", "audio")
+                    r.exitCode != 0 || r.stdout.isBlank() || r.stdout.lineSequence().any {
+                        it.contains("state:started") && it.contains("usage=USAGE_")
+                    }
+                }.getOrDefault(true)
+                if (playing) {
+                    diag("headless restore: 令牌不匹配但正在播放 → 跳过清理（零打断）")
+                } else {
+                    diag("headless restore: 令牌不匹配 → 清理 loopback_probe 后重试一次")
+                    runCatching { privileged.runCommand("pkill", "-f", "loopback_probe") }
+                    kotlinx.coroutines.delay(1_500)
+                    probe = bindProbe()
+                }
             }
             if (probe == null) {
                 diag("headless restore: 绑定 UserService 超时/失败（err=$lastBindError）")

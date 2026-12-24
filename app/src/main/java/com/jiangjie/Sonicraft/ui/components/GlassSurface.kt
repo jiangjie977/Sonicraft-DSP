@@ -215,6 +215,7 @@ internal fun DrawScope.drawGlassFinish(
     radiusPx: Float,
     noise: ImageBitmap,
     enabled: Boolean,
+    edgeHighlight: Boolean = true,
 ) {
     drawRect(brush = fallback)
 
@@ -250,7 +251,7 @@ internal fun DrawScope.drawGlassFinish(
     }
 
     val clarEdge = appearance.glassClarityBias()
-    drawRoundRect(
+    if (edgeHighlight) drawRoundRect(
         brush = Brush.linearGradient(
             listOf(
                 Color.White.copy(

@@ -37,6 +37,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -144,10 +145,19 @@ fun ScCard(
     val shape = RoundedCornerShape(ScRadius.Card)
     // 毛玻璃开启时跳过 Modifier.shadow：RenderNode 的阴影底填充会透过半透明卡面
     // （浅色主题表现为卡内一圈发灰+内容区方角亮块），改为只靠 1dp 高光描边定界。
-    val glass = CurrentAppearance.snapshot.glassEnabled
+    val appearance = CurrentAppearance.snapshot
+    val glass = appearance.glassEnabled
+    // 卡片内容（槽卡展开/收起、列表显隐）高度变化时用弹簧平滑过渡，
+    // 放在 clip 外层确保动画过程中内容按当前高度裁剪，而不是瞬间撑开/塌缩。
+    val sizeSpec = if (appearance.reduceAnimation) {
+        snap()
+    } else {
+        spring(dampingRatio = 0.86f, stiffness = 380f, visibilityThreshold = androidx.compose.ui.unit.IntSize(1, 1))
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .animateContentSize(animationSpec = sizeSpec)
             .then(
                 if (elevated && !glass) Modifier.shadow(ScElevation.L1, shape, clip = false)
                 else Modifier,

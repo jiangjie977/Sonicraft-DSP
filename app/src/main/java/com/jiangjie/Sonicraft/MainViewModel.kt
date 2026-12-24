@@ -5597,7 +5597,9 @@ class MainViewModel @Inject constructor(
                                                     "路由：port=${takeover.loopbackSubmixPort} · 命中"
                                                 rr.startsWith("skip") ->
                                                     "路由：未判定（无活跃播放）"
-                                                else -> "路由：未命中（走静音兜底）"
+                                                rr.startsWith("wait") ->
+                                                    "路由：已有播放未迁移 · 保持原声，下一首/视频自动生效"
+                                                else -> "路由：未命中（保持原声，等新 track 命中）"
                                             },
                                         )
                                         writeDiag("重路由校验(建链后即触发): $rr")
@@ -5638,62 +5640,27 @@ class MainViewModel @Inject constructor(
                                 // 无条件兜底：只要副本没数据就撤销静音。
                                 // 原先要求"有活跃音源"才撤销，没音源时静音会永久挂着
                                 // —— 这是全无声事故的第二个成因。
+                                // 零打断定案：建链后不再预静音、不再自动重建链路。
+                                // 旧 track 保持原声（不压、不暂停、不切路由），
+                                // 新 track（切歌 / 下一个视频）创建时自动命中我方 mix 生效。
                                 if (lvlAfterStart < 0.01f && lastInputLevel() < 0.01f) {
-                                    // **先取快照**：下面的 releaseLoopbackMutesNow 会把
-                                    // loopbackRerouted 重置为 false（那是给"引擎停止"用的），
-                                    // 若在那之后判断，就永远走不到"跳过重建"分支 ——
-                                    // 这正是"划掉 App 重开要起两轮"的真因（实测：
-                                    // 校验已 ok 重路由，却仍然重建第二条链）。
                                     val wasRerouted = takeover.loopbackRerouted
                                     takeover.releaseLoopbackMutesNow()
-                                    writeDiag(
-                                        "预静音撤销：建链后副本无数据（inputLevel=$lvlAfterStart），" +
-                                            "已恢复原声避免全静音",
-                                    )
-                                    // ★ ：建链 ok 但拿不到数据 = 假成功
-                                    // （record 绑上了但 mix 没收到流）。自动重建一次链路，
-                                    // 60s 内只重试一次，避免死循环；仍失败则保持原声直出。
-                                    val nowMs = System.currentTimeMillis()
-                                    // **重路由已成立时不要重建**（实测：
-                                    // 自动加载后已有音效，几百毫秒后却又停一次再建一次，
-                                    // 电源键闪灰 —— 就是这里误判“无数据”触发的重建）。
-                                    if (wasRerouted || takeover.loopbackRerouted) {
-                                        writeDiag("跳过自动重建：重路由已成立（轮询会确认数据）")
-                                    } else if (hasSource && nowMs - lastChainRetryAt > 60_000L) {
-                                        // 只有"有音源却拿不到数据"才值得重建；
-                                        // 没音源时重建没有意义，还会反复打断接管
-                                        lastChainRetryAt = nowMs
-                                        writeDiag("链路无数据（有音源）→ 自动重建一次（P0-3）")
-                                        runCatching { loopbackProbe?.stop() }
-                                        delay(800)
-                                        startLoopbackCapture()
+                                    if (wasRerouted) {
+                                        writeDiag("零打断：重路由已成立但暂无副本电平（等轮询确认）")
+                                    } else {
+                                        writeDiag(
+                                            "零打断：建链后副本暂无数据（inputLevel=$lvlAfterStart），" +
+                                                "保持原声不重建，等新 track 自然命中",
+                                        )
                                     }
-                                    // **注意**：这里只做「防全静音」的回滚，
-                                    // **绝不能据此判定设备不支持** —— 电平为 0 可能只是没音源、
-                                    // 或 REROUTE 还没生效。能力判定只看通路是否建成（见上方 ok）。
                                 } else {
-                                    // 副本已确认有数据 → 此时才压原声：
-                                    // 既不会"压了原声却没副本"（全无声），也不会双声。
-                                    runCatching {
-                                        val sids = activeMediaSids()
-                                        if (sids.isNotEmpty()) {
-                                            val n = takeover.preMuteLocal(sids)
-                                            writeDiag(
-                                                "建链后静音 sids=${sids.joinToString(",")} " +
-                                                    "成功=$n（副本电平=$lvlAfterStart）",
-                                            )
-                                        } else {
-                                            writeDiag("建链后无活跃媒体会话，暂不静音")
-                                        }
-                                    }.onFailure {
-                                        writeDiag("建链后静音异常: ${it.javaClass.simpleName}")
-                                    }
+                                    // 副本已有数据：原声由重路由搬走或保持原声，不再预静音
                                     writeDiag(
-                                        "预静音保留：建链后副本电平=$lvlAfterStart（进入正常接管）",
+                                        "零打断：建链后不预静音（副本电平=$lvlAfterStart，" +
+                                            "rerouted=${takeover.loopbackRerouted}）",
                                     )
                                     clearLoopbackFailure()
-                                    // 数据确实到了 → 撤掉可能已弹出的「不支持 Loopback」提示
-                                    // （冷启动时数据晚到会先误判，实测）
                                     _loopbackUnsupported.value = null
                                 }
                                 // 重路由校验已在建链后立即执行（见上方），此处不重复，
@@ -5753,12 +5720,26 @@ class MainViewModel @Inject constructor(
                     if (errorCode == -2 &&
                         System.currentTimeMillis() - lastTokenRecoveryAt > 60_000L
                     ) {
-                        lastTokenRecoveryAt = System.currentTimeMillis()
-                        writeDiag("旧服务进程（令牌不匹配）→ 清理 loopback_probe 后重试一次")
+                        // 零打断：播放中不 pkill 旧探针（会撤掉在用的路由/打断媒体），
+                        // 只有确认无活跃媒体播放时才允许清理后重试。
                         viewModelScope.launch {
-                            runCatching { privileged.runCommand("pkill", "-f", "loopback_probe") }
-                            delay(1_500)
-                            startLoopbackCapture()
+                            // 通话/铃声/闹钟/任何活跃音频播放中都不清理、不重绑（通话优先）
+                            val audioGuard = runCatching {
+                                val r = privileged.runCommand("dumpsys", "audio")
+                                if (r.exitCode != 0 || r.stdout.isBlank()) true
+                                else r.stdout.lineSequence().any {
+                                    it.contains("state:started") && it.contains("usage=USAGE_")
+                                }
+                            }.getOrDefault(true)
+                            if (audioGuard || activeMediaSids().isNotEmpty()) {
+                                writeDiag("旧服务进程（令牌不匹配）但存在活跃音频/播放 → 跳过清理重试（零打断）")
+                            } else {
+                                lastTokenRecoveryAt = System.currentTimeMillis()
+                                writeDiag("旧服务进程（令牌不匹配）→ 清理 loopback_probe 后重试一次")
+                                runCatching { privileged.runCommand("pkill", "-f", "loopback_probe") }
+                                delay(1_500)
+                                startLoopbackCapture()
+                            }
                         }
                     }
                 }

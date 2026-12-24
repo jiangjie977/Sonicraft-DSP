@@ -656,18 +656,26 @@ class LoopbackProbeUserService(
     }
 
     override fun attachClient(client: android.os.IBinder) {
+        // 必须保存强引用：只把 client 当局部参数时，BinderProxy 在方法返回后可被 GC，
+        // 引用销毁会连带注销 linkToDeath（实测宿主进程死亡后死亡回调从未触发）。
+        clientRef = client
         runCatching {
             client.linkToDeath({
                 // 客户端进程死亡 → 立即释放全部静音并撤销链路，不留任何残留
                 log("客户端进程死亡 → 释放静音 + 停止链路（防孤儿效果）")
                 runCatching { unmuteAll() }
                 runCatching { stop() }
+                clientRef = null
             }, 0)
             log("已绑定客户端 binder（linkToDeath 就绪）")
         }.onFailure {
             log("attachClient.linkToDeath 失败: ${it.javaClass.simpleName}: ${it.message}")
         }
     }
+
+    /** 客户端 binder 强引用（须长期持有，否则 BinderProxy 被 GC 后 linkToDeath 失效） */
+    @Volatile
+    private var clientRef: android.os.IBinder? = null
 
     // ===== 16k 特权静音器（双路之一）=====
     private var silencerPolicy: Any? = null
@@ -860,6 +868,27 @@ class LoopbackProbeUserService(
         val am = audioManager ?: (ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)
         ?: return "fail 无 AudioManager"
         audioManager = am
+        // 通话/铃声/闹钟优先：系统音频模式非 NORMAL 时一律不扰动路由
+        val curMode = runCatching { am.mode }.getOrDefault(AudioManager.MODE_NORMAL)
+        if (curMode != AudioManager.MODE_NORMAL) {
+            log("nudgeRouting: 音频模式非 NORMAL (mode=$curMode)，跳过（通话优先）")
+            return "skip 非 NORMAL 音频模式（通话优先）"
+        }
+        // 零打断：有活跃音频（媒体/通话/铃声/闹钟）播放时不做任何路由扰动（切 speakerphone 可能影响播放/通话）
+        val dump = runCatching {
+            ProcessBuilder("sh", "-c", "dumpsys audio")
+                .redirectErrorStream(true).start()
+                .inputStream.bufferedReader().use { it.readText() }
+        }.getOrDefault("")
+        // 任何活跃音频（媒体/微信语音通话/来电铃声/闹钟/通知提示音）都跳过，
+        // 避免在通话/铃声/闹钟期间切 speakerphone 改到它们的音频路由。
+        val playing = dump.lineSequence().any {
+            it.contains("state:started") && it.contains("usage=USAGE_")
+        }
+        if (playing) {
+            log("nudgeRouting: 活跃音频播放中（含通话/铃声/闹钟），跳过（零打断）")
+            return "skip 活跃音频播放中（零打断）"
+        }
         val before = runCatching { am.mode }.getOrDefault(-1)
         val out = StringBuilder("before=$before ")
         runCatching {
@@ -939,29 +968,10 @@ class LoopbackProbeUserService(
         }
         if (othersRerouted()) return "ok 已重路由 port=$port"
 
-        // 实测结论：重路由只在 **track 晚于 submix 设备就绪** 时创建才生效。
-        // 我们已保证 mix 先注册，所以「先起引擎、再按播放」必然重路由。
-        // 只有「音乐比引擎先播」这一种情况需要逼 track 重建，而重建只能靠 pause→play；
-        // 该操作必须**确认恢复播放**，否则用户会静音（实测 play 键可能被忽略）。
-        log("ensureRerouted: 已有播放未重路由（port=$foundPort）→ pause/play 重建并确认恢复")
-        fun key(code: Int) {
-            am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
-            am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
-        }
-        runCatching { key(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE) }
-        runCatching { Thread.sleep(600) }
-        for (i in 1..3) {
-            runCatching { key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY) }
-            runCatching { Thread.sleep(900) }
-            if (mediaPlayers().isNotEmpty()) break
-        }
-        // 最终确认：至少还在播（哪怕没重路由），绝不留下 paused
-        val playing = mediaPlayers().isNotEmpty()
-        return when {
-            othersRerouted() -> "ok 重建后已重路由 port=$foundPort"
-            playing -> "fail 仍未重路由但已恢复播放 port=$foundPort（退化为双声）"
-            else -> "fail 播放器未能恢复（请手动播放）port=$foundPort"
-        }
+        // 零打断：已有播放未重路由时，绝不发 PAUSE/PLAY 去逼播放器重建。
+        // 旧 track 保持原声（不压静音），等新 track（切歌/下一个视频）创建时自然命中我方 mix。
+        log("ensureRerouted: 已有播放未重路由（port=$foundPort）→ 零打断：保持原声，等新 track 自然命中")
+        return "wait 已有播放未重路由（零打断：保持原声，等新 track 自然命中）port=$foundPort"
     }
 
     override fun stopSilencer() {
@@ -984,22 +994,29 @@ class LoopbackProbeUserService(
     }
 
     override fun stop() {
-        streamCallback = null
-        running = false
-        // 停链路同时释放托管静音与 16k 静音器（服务被停时也不留残留）
-        runCatching { unmuteAll() }
-        runCatching { stopSilencer() }
-        runCatching { readThread?.join(300) }
-        readThread = null
-        runCatching {
-            record?.stop()
-            record?.release()
+        // 撤销 AudioPolicy 需要 shell 的 MODIFY_AUDIO_ROUTING：linkToDeath 回调线程的
+        // 调用者身份是已死宿主（普通 app uid），不切回 shell 身份 unregister 会被拒。
+        val token = Binder.clearCallingIdentity()
+        try {
+            streamCallback = null
+            running = false
+            // 停链路同时释放托管静音与 16k 静音器（服务被停时也不留残留）
+            runCatching { unmuteAll() }
+            runCatching { stopSilencer() }
+            runCatching { readThread?.join(300) }
+            readThread = null
+            runCatching {
+                record?.stop()
+                record?.release()
+            }
+            record = null
+            level = 0f
+            // 撤销 AudioPolicy（unregisterAudioPolicy）
+            unregisterPolicyQuietly()
+            log("已停止并撤销 policy")
+        } finally {
+            Binder.restoreCallingIdentity(token)
         }
-        record = null
-        level = 0f
-        // 撤销 AudioPolicy（unregisterAudioPolicy）
-        unregisterPolicyQuietly()
-        log("已停止并撤销 policy")
     }
 
     // ---- 内部工具 ----
@@ -1241,7 +1258,10 @@ class LoopbackProbeUserService(
             val am = audioManager ?: return
             findMethod(am.javaClass, "unregisterAudioPolicy", policy.javaClass)?.invoke(am, policy)
             log("已撤销 AudioPolicy（防残留）")
-        }.onFailure { log("撤销 policy 失败: ${it.javaClass.simpleName}") }
+        }.onFailure {
+            val c = (it as? java.lang.reflect.InvocationTargetException)?.cause ?: it
+            log("撤销 policy 失败: ${c.javaClass.simpleName}: ${c.message}")
+        }
         registeredPolicy = null
     }
 

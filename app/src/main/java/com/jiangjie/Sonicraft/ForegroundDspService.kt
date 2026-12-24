@@ -61,6 +61,7 @@ class ForegroundDspService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
+        writeDiag("FDS.onCreate pid=${android.os.Process.myPid()}")
         // 声明"活跃媒体会话"：避免系统把后台音频静音（回环模式必须常驻后台）
         runCatching { AppAudioSession.acquire(this) }
         super.onCreate()
@@ -74,6 +75,22 @@ class ForegroundDspService : Service() {
         // channel 级禁用角标；旧 channel 属性不可变故换 id 重建
         channel.setShowBadge(false)
         nm.createNotificationChannel(channel)
+        // START_STICKY 重启兜底：进程被系统杀掉后重启 FGS 时，系统可能只回调
+        // onCreate、不再回调 onStartCommand（真机实测 onStartCommand 日志完全缺失），
+        // 因此这里延迟检查会话标记：会话在跑但链断 → 直接走 headless 恢复
+        // （restoreLoopbackIfNeeded 内部对前台建链有让路，重复调用幂等）。
+        mainHandler.postDelayed({
+            val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val loopback = prefs.getString("audio_mode", "loopback") == "loopback"
+            val wasRunning = prefs.getBoolean(KEY_SESSION_WAS_RUNNING, false)
+            if (loopback && wasRunning && !audioChain.isChainAlive()) {
+                writeDiag("onCreate 兜底：会话在跑但链断 → headless 恢复")
+                serviceScope.launch {
+                    val ok = runCatching { audioChain.restoreLoopbackIfNeeded() }.getOrDefault(false)
+                    writeDiag("onCreate 兜底 headless restore 结果: $ok")
+                }
+            }
+        }, ON_CREATE_RECOVER_DELAY_MS)
     }
 
     /** 启动来源模式（决定前台服务类型位）：MP 走 mediaProjection，Loopback 走 specialUse/mediaPlayback */
@@ -100,6 +117,12 @@ class ForegroundDspService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        writeDiag(
+            "FDS.onStartCommand startId=$startId intent=" +
+                (intent?.let {
+                    "action=${it.action} cmp=${it.component} extras=${it.extras?.keySet()?.joinToString(",") ?: "null"}"
+                } ?: "null"),
+        )
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         // 类型位必须与「实际用途」一致，否则 Android 14+ 直接抛异常。
         // 未显式传入时按持久化的模式推断（开机/闹钟/STICKY 这些路径没有 extra）。
@@ -114,6 +137,10 @@ class ForegroundDspService : Service() {
         // 仅当上次会话确在运行中才判「被系统终止」（用户主动停过则 WAS_RUNNING=false）。
         val stickyRevive = intent == null && prefs.getBoolean(KEY_SESSION_WAS_RUNNING, false)
         val terminated = fromBoot || fromAlarm || stickyRevive
+        writeDiag(
+            "FDS.kind startKind=$startKind terminated=$terminated stickyRevive=$stickyRevive " +
+                "wasRunning=${prefs.getBoolean(KEY_SESSION_WAS_RUNNING, false)} fromBoot=$fromBoot fromAlarm=$fromAlarm",
+        )
         // alarm 哨兵统一补表（幂等）：所有启动路径（用户/BOOT/STICKY/alarm 自身）都
         // 经过这里——软重启清空 alarm 链后，任何一次 service 启动即重建 15min 触发链
         AlarmSentryReceiver.schedule(this)
@@ -204,7 +231,10 @@ class ForegroundDspService : Service() {
         }.onFailure {
             writeDiag("FGS 启动失败 type=$fgsType: ${it.javaClass.simpleName}: ${it.message}")
         }.isSuccess
-        if (ok) return true
+        if (ok) {
+            writeDiag("FGS 启动成功 type=$fgsType")
+            return true
+        }
 
         // 只有 mediaProjection 有降级价值；其他类型失败说明是别的问题，不盲目重试
         if (fgsType != ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION) return false
@@ -227,6 +257,7 @@ class ForegroundDspService : Service() {
     }
 
     override fun onDestroy() {
+        writeDiag("FDS.onDestroy pid=${android.os.Process.myPid()}")
         runCatching { AppAudioSession.release() }
         // L11：8s 确认回调随服务销毁取消，防对已死服务 startForeground
         mainHandler.removeCallbacksAndMessages(null)
@@ -318,6 +349,8 @@ class ForegroundDspService : Service() {
         private const val AUTO_RESTORE_CONFIRM_MS = 8_000L
         private const val CAPTURE_HEARTBEAT_STALE_MS = 5_000L
         private const val HEARTBEAT_TAIL_BYTES = 4096
+        /** onCreate 兜底恢复延迟：给正常前台建链留起步时间（restore 内部另有让路） */
+        private const val ON_CREATE_RECOVER_DELAY_MS = 2_000L
         const val CHANNEL_ID = "sonicraft_dsp_v2"
         private const val NOTIFICATION_ID = 1
     }

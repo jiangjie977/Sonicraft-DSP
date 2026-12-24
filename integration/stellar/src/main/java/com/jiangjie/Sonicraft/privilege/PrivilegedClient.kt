@@ -138,7 +138,7 @@ interface PrivilegedClient {
         const val PROBE_SUFFIX = "loopback_probe"
 
         /** 探针服务版本：服务端代码变化必须递增，否则 Stellar 复用旧进程（-2）。 */
-        const val PROBE_VERSION = 52L
+        const val PROBE_VERSION = 53L
 
         /** 无后端（Noop）的默认空事件流 */
         private val EMPTY_EVENTS: SharedFlow<BackendEvent> =
@@ -256,6 +256,9 @@ class StellarPrivilegedClient @Inject constructor(
         return consumeProcess(process)
     }
 
+    /** 已连接的探针缓存：重复启动/切模式时直接复用，绝不重建/清理（零打断） */
+    private val liveProbes = java.util.concurrent.ConcurrentHashMap<String, ILoopbackProbe>()
+
     override fun bindLoopbackProbe(
         processSuffix: String,
         version: Long,
@@ -264,6 +267,19 @@ class StellarPrivilegedClient @Inject constructor(
         if (!isAlive()) {
             callback.onFailed(-1, "Stellar 服务未连接")
             return
+        }
+        liveProbes[processSuffix]?.let { cached ->
+            if (runCatching { cached.asBinder().isBinderAlive }.getOrDefault(false)) {
+                callback.onConnected(cached)
+                return
+            }
+            liveProbes.remove(processSuffix)
+        }
+        // 孤儿保护：仅无活跃播放时才清理同 suffix 残留探针；
+        // 播放中不杀旧进程，交给 Stellar 服务端按版本/令牌复用现有 daemon。
+        val orphanName = "${context.packageName}:$processSuffix"
+        if (OrphanProbeGuard.cleanupOrphanIfSafe(this, orphanName)) {
+            SonicraftLog.i(TAG, "已清理同 suffix 残留探针（无活跃播放）: $orphanName")
         }
         val args = UserServiceArgs.Builder(LoopbackProbeUserService::class.java)
             .processNameSuffix(processSuffix)
@@ -275,10 +291,13 @@ class StellarPrivilegedClient @Inject constructor(
                 args,
                 object : StellarUserService.ServiceCallback {
                     override fun onServiceConnected(service: IBinder) {
-                        callback.onConnected(ILoopbackProbe.Stub.asInterface(service))
+                        val probe = ILoopbackProbe.Stub.asInterface(service)
+                        liveProbes[processSuffix] = probe
+                        callback.onConnected(probe)
                     }
 
                     override fun onServiceDisconnected() {
+                        liveProbes.remove(processSuffix)
                         callback.onDisconnected()
                     }
 
@@ -294,6 +313,7 @@ class StellarPrivilegedClient @Inject constructor(
     }
 
     override fun unbindLoopbackProbe(processSuffix: String) {
+        liveProbes.remove(processSuffix)
         runCatching {
             val args = UserServiceArgs.Builder(LoopbackProbeUserService::class.java)
                 .processNameSuffix(processSuffix)

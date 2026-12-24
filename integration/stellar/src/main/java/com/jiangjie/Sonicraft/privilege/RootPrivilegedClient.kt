@@ -46,6 +46,10 @@ class RootPrivilegedClient @Inject constructor(
     override val uid: Int
         get() = _state.value.uid
 
+    /** 已连接的 root 探针（零打断复用；只有启动失败才清理旧进程） */
+    @Volatile
+    private var liveProbe: RootLocalProbe? = null
+
     override fun isAlive(): Boolean = suAvailable()
 
     /** 快速探测：`su -c true` 是否成功。 */
@@ -118,16 +122,31 @@ class RootPrivilegedClient @Inject constructor(
             callback.onFailed(-1, "root 不可用")
             return
         }
-        // 清理旧探针进程（bind 前 pkill，避免新旧两份 AudioPolicy 抢路由）
-        runCatching {
-            ProcessBuilder("su", "-c", "pkill -f ${RootLoopbackMain::class.java.name}").start().waitFor()
+        // 零打断：先复用已连接的探针，不在启动时 pkill 旧进程。
+        liveProbe?.let {
+            callback.onConnected(it)
+            return
         }
         // 异步：App 监听 LocalServerSocket → su 起探针进程（root 连 socket）→
         // 拿 socket 构造本地 ILoopbackProbe 实现（RootLocalProbe，方法走 socket 转发）。
         // socket owner 是 App 自己，绕开 SELinux servicemanager 限制 + Parcel 传 binder 限制。
         streamPool.submit {
             try {
-                val server = LocalServerSocket(RootLoopbackMain.SOCKET_NAME)
+                val server = try {
+                    LocalServerSocket(RootLoopbackMain.SOCKET_NAME)
+                } catch (e: Throwable) {
+                    // 旧 root 探针占住 socket：仅确认无活跃媒体播放才清理后重试一次；
+                    // 播放中宁可本次启动失败，也不撤掉旧 policy 打断播放。
+                    if (OrphanProbeGuard.activeMediaPlaying(this@RootPrivilegedClient) == false) {
+                        runCatching {
+                            ProcessBuilder("su", "-c", "pkill -f ${RootLoopbackMain::class.java.name}")
+                                .start().waitFor()
+                        }
+                        LocalServerSocket(RootLoopbackMain.SOCKET_NAME)
+                    } else {
+                        throw IllegalStateException("旧 root 探针占用 socket 且正在播放，零打断跳过清理")
+                    }
+                }
                 val apk = context.applicationInfo.sourceDir
                 val mainCls = RootLoopbackMain::class.java.name
                 runCatching {
@@ -137,7 +156,9 @@ class RootPrivilegedClient @Inject constructor(
                 val acceptFuture = streamPool.submit(Callable { server.accept() })
                 val socket = acceptFuture.get(POLL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 server.close()
-                callback.onConnected(RootLocalProbe(socket))
+                val probe = RootLocalProbe(socket)
+                liveProbe = probe
+                callback.onConnected(probe)
             } catch (e: Exception) {
                 SonicraftLog.e(TAG, "socket 连接探针失败", e)
                 callback.onFailed(-1, "socket 连接探针失败: ${e.javaClass.simpleName}")
@@ -146,6 +167,7 @@ class RootPrivilegedClient @Inject constructor(
     }
 
     override fun unbindLoopbackProbe(processSuffix: String) {
+        liveProbe = null
         runCatching {
             ProcessBuilder("su", "-c", "pkill -f ${RootLoopbackMain::class.java.name}").start().waitFor()
         }

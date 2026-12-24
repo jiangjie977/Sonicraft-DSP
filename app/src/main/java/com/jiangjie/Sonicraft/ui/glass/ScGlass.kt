@@ -253,6 +253,8 @@ fun BackdropEffectScope.scApplyGlassEffects(
     appearance: AppearanceState,
     dark: Boolean,
     role: ScGlassRole,
+    /** 是否启用边缘折射/高光；关闭后只保留模糊与提饱和，不产生边缘亮弧。 */
+    edgeLens: Boolean = true,
 ) {
     if (!appearance.glassEnabled) return
     val refraction = appearance.glassRefraction.coerceIn(0f, 1.5f)
@@ -264,7 +266,7 @@ fun BackdropEffectScope.scApplyGlassEffects(
         val lensA = 24f.dp.toPx() * scale * refraction
         colorControls(saturation = 1.5f)
         if (blurPx > 0f) blur(blurPx)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && refraction > 0.01f) {
+        if (edgeLens && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && refraction > 0.01f) {
             lens(
                 refractionHeight = lensH,
                 refractionAmount = lensA,
@@ -276,7 +278,7 @@ fun BackdropEffectScope.scApplyGlassEffects(
         val clarity = appearance.glassClarity01()
         val blurPx = clearBlurRadiusDp(clarity).dp.toPx()
         if (blurPx > 0f) blur(blurPx)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && refraction > 0.01f) {
+        if (edgeLens && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && refraction > 0.01f) {
             opticalLens(
                 band = 20f.dp.toPx(),
                 refractionIndex = clearRefractionIndex(20f, role.clearDepth()),
