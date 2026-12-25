@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import com.jiangjie.Sonicraft.ui.glass.backdrop.effects.lens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -728,7 +727,8 @@ internal fun GlassSelectionPill(
     val shape = remember { RoundedCornerShape(percent = 50) }
     val appearance = CurrentAppearance.snapshot
     val clearStyle = appearance.glassStyle == GlassStyle.LIQUID
-    val refractionScale = appearance.glassRefraction
+    // 折射强度仅液态玻璃使用；毛玻璃选中胶囊无边缘折射
+    val refractionScale = appearance.glassRefraction.coerceIn(0f, 1.5f)
     val backdrop = remember(page, barGlass, tabRow, fillColor) {
         SelectionPillBackdrop(page, barGlass, tabRow) {
             fillColor.copy(alpha = fillColor.alpha * (1f - motion.material))
@@ -739,28 +739,21 @@ internal fun GlassSelectionPill(
             backdrop = backdrop,
             shape = { shape },
             effects = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    if (clearStyle) {
-                        // 液态玻璃：无模糊的光学透镜 + 边缘光。
-                        // 抬起态：无模糊透镜，深度 0.18
-                        // 18px 边缘带、细色散与高光。
-                        val p = motion.material
-                        opticalLens(
-                            band = 18.dp.toPx(),
-                            refractionIndex = clearRefractionIndex(18f, 0.18f * p),
-                            travel = 70.dp.toPx() * motion.glassPresence * refractionScale,
-                            dispersion = 1.32.dp.toPx() * p * refractionScale,
-                            dispersionMin = 0.66.dp.toPx() * refractionScale,
-                            specular = clearSpecular(dark = true, density = density, scale = 1f, strength = p),
-                            glow = clearGlow(density = density, scale = 1f, strength = p),
-                        )
-                    } else {
-                        lens(
-                            refractionHeight = LENS_HEIGHT.toPx() * motion.glassPresence,
-                            refractionAmount = LENS_AMOUNT.toPx() * motion.material * refractionScale,
-                            chromaticAberration = true,
-                        )
-                    }
+                // 毛玻璃选中胶囊只保留填充/高光/投影，无边缘折射；液态玻璃走光学透镜
+                if (clearStyle && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    // 液态玻璃：无模糊的光学透镜 + 边缘光。
+                    // 抬起态：无模糊透镜，深度 0.18
+                    // 18px 边缘带、细色散与高光。
+                    val p = motion.material
+                    opticalLens(
+                        band = 18.dp.toPx(),
+                        refractionIndex = clearRefractionIndex(18f, 0.18f * p),
+                        travel = 70.dp.toPx() * motion.glassPresence * refractionScale,
+                        dispersion = 1.32.dp.toPx() * p * refractionScale,
+                        dispersionMin = 0.66.dp.toPx() * refractionScale,
+                        specular = clearSpecular(dark = true, density = density, scale = 1f, strength = p),
+                        glow = clearGlow(density = density, scale = 1f, strength = p),
+                    )
                 }
             },
             highlight = {
@@ -778,9 +771,6 @@ internal fun GlassSelectionPill(
 
 /** The rim and its shadow are gone by the time the hand-off is 55% through. */
 private fun rimOf(presence: Float): Float = ((presence - 0.45f) / 0.55f).coerceIn(0f, 1f)
-
-private val LENS_HEIGHT = 12.dp
-private val LENS_AMOUNT = 14.dp
 
 private val PILL_SHADOW = Shadow(
     radius = 12.dp,

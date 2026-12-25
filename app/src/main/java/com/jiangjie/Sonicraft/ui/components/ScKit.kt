@@ -91,6 +91,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jiangjie.Sonicraft.R
+import com.jiangjie.Sonicraft.ui.theme.AdaptiveTextScope
+import com.jiangjie.Sonicraft.ui.theme.BgMode
+import com.jiangjie.Sonicraft.ui.theme.ScAdaptiveRole
+import com.jiangjie.Sonicraft.ui.theme.adaptiveText
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 import com.jiangjie.Sonicraft.ui.theme.ScColors
@@ -164,8 +168,9 @@ fun ScCard(
             )
             .clip(shape)
             .glassSurface(background, ScRadius.Card)
-            // 描边始终保留，但**颜色分两种**：
-            //   有阴影时用 ScCardBorder（浅色+纯色背景冷灰细线；浅色照片/纹理与深色全用白高光边）——
+            // 描边分三种：
+            //   自定义照片下 ScCardBorder 为透明（高亮白框破坏玻璃通透观感，用户裁定）；
+            //   有阴影时用 ScCardBorder（浅色+纯色背景冷灰细线；内置纹理/深色用白高光边）——
             //     纯色浅底下纯白高光会融进底色，只有该组合需要可见细灰线定界
             //   无阴影时改用 ScColors.Divider（0xFFE4E9EC 浅灰）——
             //     高光边失去阴影衬托后与白底完全融为一体，卡片边界会"消失"；
@@ -286,7 +291,7 @@ fun ScPill(
         ScPillVariant.Warn -> Triple(p.pillWarnBg, if (p.page.red < 0.3f) p.warn else ScDecorative.PillWarnTextLight, null)
         ScPillVariant.Good -> Triple(p.pillGoodBg, ScColors.Ok, null)
         ScPillVariant.Neb -> Triple(Color.Transparent, Color.White, ScStarBrush)
-        ScPillVariant.Neutral -> Triple(p.pillNeutralBg, ScColors.TextSub, null)
+        ScPillVariant.Neutral -> Triple(p.pillNeutralBg, ScColors.OnInset, null)
         // 强提示：深色用亮红字，浅色用深红字
         ScPillVariant.Danger -> Triple(p.pillDangerBg, if (p.page.red < 0.3f) p.danger else ScPalette.RedDeep, null)
     }
@@ -403,6 +408,8 @@ fun ScEffectCard(
     // 浅色保持原主色描边（设计规范：L2 抬升 + 主色描边，不放大）。
     val dark = ScColors.Page.red < 0.3f
     val activeBorder = if (dark) ScColors.Primary.copy(alpha = 0.5f) else ScColors.Primary
+    // 选中态高亮描边只在纯色背景使用；自定义照片/内置纹理靠玻璃折射定界，不再画选中框线
+    val selectionBorderOnSolidOnly = CurrentAppearance.snapshot.bgMode == BgMode.NONE
     val pressed = remember { mutableStateOf(false) }
     // 长按 2 秒计时：按下记下 pressedAt（非 0），抬手归零；LaunchedEffect 负责启动/取消 2 秒计时
     var pressedAt by remember { mutableStateOf(0L) }
@@ -442,7 +449,7 @@ fun ScEffectCard(
             }
         }
     }
-    Box(
+    AdaptiveTextScope(
         contentAlignment = Alignment.CenterStart,
         modifier = modifier
             // 统一卡高（音效库 8 张效果卡一致），矮内容垂直居中
@@ -455,10 +462,13 @@ fun ScEffectCard(
             )
             .clip(shape)
             .glassSurface(ScCardBrush, ScRadius.Card)
-            .border(
-                if (enabled) 1.5.dp else 1.dp,
-                if (enabled) activeBorder else ScCardBorder,
-                shape,
+            .then(
+                if (enabled && !selectionBorderOnSolidOnly) Modifier
+                else Modifier.border(
+                    if (enabled) 1.5.dp else 1.dp,
+                    if (enabled) activeBorder else ScCardBorder,
+                    shape,
+                ),
             )
             .then(clickable)
             .padding(12.dp),
@@ -470,7 +480,7 @@ fun ScEffectCard(
             // 图标位（U6：设计稿线性图标，激活=青绿主色，未激活=次级灰）
             ScEffectIcon(
                 kind = icon,
-                tint = if (enabled) ScColors.Primary else ScColors.TextSub,
+                tint = if (enabled) adaptiveText(ScAdaptiveRole.Primary) else adaptiveText(ScAdaptiveRole.Sub),
                 modifier = Modifier.padding(end = 10.dp),
             )
             // 窄屏两卡并排时（360dp 级），不设 weight 会被右侧开关挤成竖排；
@@ -481,7 +491,7 @@ fun ScEffectCard(
                     fontSize = ScType.S13,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = ScColors.TextMain,
+                    color = adaptiveText(ScAdaptiveRole.Main),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     // 两卡并排的窄屏：标题自动缩字号而不是省略（10~13sp，1sp 步进）
@@ -495,7 +505,7 @@ fun ScEffectCard(
                     text = if (comingSoon) stringResource(R.string.effect_coming_soon) else subtitle,
                     fontSize = ScType.S10,
                     lineHeight = 13.sp,
-                    color = ScColors.TextSub,
+                    color = adaptiveText(ScAdaptiveRole.Sub),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

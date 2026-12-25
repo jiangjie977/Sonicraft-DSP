@@ -28,6 +28,7 @@ import com.jiangjie.Sonicraft.ui.theme.AppearanceManager
 import com.jiangjie.Sonicraft.ui.theme.ScAppBackground
 import com.jiangjie.Sonicraft.ui.theme.ScColors
 import com.jiangjie.Sonicraft.ui.theme.SonicraftTheme
+import com.jiangjie.Sonicraft.ui.theme.StatusBarBrightness
 import com.jiangjie.Sonicraft.ui.theme.ThemeChoice
 import com.jiangjie.Sonicraft.ui.theme.ThemeModeChoice
 import com.jiangjie.Sonicraft.ui.theme.isSonicraftDark
@@ -47,14 +48,16 @@ class MainActivity : ComponentActivity() {
             val choice by ThemeManager.choice.collectAsStateWithLifecycle()
             val mode by ThemeManager.mode.collectAsStateWithLifecycle()
             val appearance by AppearanceManager.state.collectAsStateWithLifecycle()
-            // 系统栏图标深浅跟随 App 自身明暗（enableEdgeToEdge 的默认 auto 只看系统深色模式，
-            // App 内手动切深色时状态栏时间/图标仍是黑色，在深色背景上看不见）。
+            // 系统栏图标深浅：状态栏按背后实际背景亮度（由 ScAppBackground 采样照片顶部），
+            // 导航栏沿用 App 明暗。enableEdgeToEdge 下状态栏透明透出照片，
+            // 只按主题明暗设色会让「浅色主题 + 暗照片」的深色图标消失在深色照片上。
             val dark = isSonicraftDark(mode)
+            val statusLightIcons by StatusBarBrightness.lightIcons
             SideEffect {
                 val controller = WindowCompat.getInsetsController(
                     this@MainActivity.window, this@MainActivity.window.decorView,
                 )
-                controller.isAppearanceLightStatusBars = !dark
+                controller.isAppearanceLightStatusBars = statusLightIcons
                 controller.isAppearanceLightNavigationBars = !dark
             }
             SonicraftTheme(choice = choice, mode = mode, appearance = appearance) {

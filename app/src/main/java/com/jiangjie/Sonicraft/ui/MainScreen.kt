@@ -136,6 +136,9 @@ import com.jiangjie.Sonicraft.ui.components.ScTabBar
 import com.jiangjie.Sonicraft.ui.components.ScEffectCard
 import com.jiangjie.Sonicraft.ui.components.ScEffectIconKind
 import com.jiangjie.Sonicraft.ui.components.ScInset
+import com.jiangjie.Sonicraft.ui.theme.AdaptiveTextScope
+import com.jiangjie.Sonicraft.ui.theme.ScAdaptiveRole
+import com.jiangjie.Sonicraft.ui.theme.adaptiveText
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 import com.jiangjie.Sonicraft.ui.theme.ScColors
@@ -413,23 +416,25 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
     val detailLayerVisible = scriptEditorOpen || cardEditorOpen || eqOpen || bandOpen ||
         widthOpen || reverbOpen || limiterOpen || dynBassOpen || rackOpen || vsOpen || vocalOpen
 
-    // U8k：详情层接系统返回键/边缘滑动返回（此前 BACK 直接 finish Activity 把整个 App 退出）。
-    // 注意 enabled 必须覆盖所有详情层，漏一个（如曾经的 vsOpen）就会让该页返回直接退桌面。
-    BackHandler(
-        enabled = eqOpen || bandOpen || widthOpen || reverbOpen || limiterOpen || dynBassOpen ||
-            rackOpen || vsOpen || scriptEditorOpen || cardEditorOpen || vocalOpen,
-    ) {
-        eqOpen = false
-        bandOpen = false
-        widthOpen = false
-        reverbOpen = false
-        limiterOpen = false
-        dynBassOpen = false
-        rackOpen = false
-        vsOpen = false
-        scriptEditorOpen = false
-        cardEditorOpen = false
-        vocalOpen = false
+    // U8k：详情层与 Tab 层统一接系统返回键/边缘滑动返回（此前 BACK 直接 finish Activity 把整个 App 退出）。
+    // 详情层统一由 detailLayerVisible 判定（新增页面只需补进该变量，不再散落枚举 enabled），
+    // Tab 层（page != 0）返回先回音效库主页 page=0；只有主页才把返回交给系统退出 Activity。
+    BackHandler(enabled = detailLayerVisible || page != 0) {
+        if (detailLayerVisible) {
+            eqOpen = false
+            bandOpen = false
+            widthOpen = false
+            reverbOpen = false
+            limiterOpen = false
+            dynBassOpen = false
+            rackOpen = false
+            vsOpen = false
+            scriptEditorOpen = false
+            cardEditorOpen = false
+            vocalOpen = false
+        } else {
+            page = 0
+        }
     }
 
     CompositionLocalProvider(LocalScGlassDialog provides glassDialogController) {
@@ -638,30 +643,32 @@ fun MainScreen(viewModel: MainViewModel = viewModel()) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
-                    Text(
-                        text = when (page) {
-                            0 -> stringResource(R.string.home_page_effects)
-                            1 -> stringResource(R.string.home_page_presets)
-                            else -> stringResource(R.string.home_page_mine)
-                        },
-                        fontSize = ScType.S22,
-                        fontWeight = FontWeight.Bold,
-                        color = ScColors.TextMain,
-                    )
-                    Text(
-                        // 副标题与实际内容对齐：
-                        // "我的"页原写「设备 · 引擎健康 · 设置」——但那两张卡早已迁到音效库顶部，
-                        // 页面里实际是设置/隐私/Capture/诊断；首页那个用了半角句点，与其它两页
-                        // 的「·」分隔符不一致，一并统一。
-                        text = when (page) {
-                            0 -> stringResource(R.string.home_page_effects_sub)
-                            1 -> stringResource(R.string.home_page_presets_sub)
-                            else -> stringResource(R.string.home_page_mine_sub)
-                        },
-                        fontSize = ScType.S12,
-                        color = ScColors.TextSub,
-                    )
+                AdaptiveTextScope {
+                    Column {
+                        Text(
+                            text = when (page) {
+                                0 -> stringResource(R.string.home_page_effects)
+                                1 -> stringResource(R.string.home_page_presets)
+                                else -> stringResource(R.string.home_page_mine)
+                            },
+                            fontSize = ScType.S22,
+                            fontWeight = FontWeight.Bold,
+                            color = adaptiveText(ScAdaptiveRole.Main),
+                        )
+                        Text(
+                            // 副标题与实际内容对齐：
+                            // "我的"页原写「设备 · 引擎健康 · 设置」——但那两张卡早已迁到音效库顶部，
+                            // 页面里实际是设置/隐私/Capture/诊断；首页那个用了半角句点，与其它两页
+                            // 的「·」分隔符不一致，一并统一。
+                            text = when (page) {
+                                0 -> stringResource(R.string.home_page_effects_sub)
+                                1 -> stringResource(R.string.home_page_presets_sub)
+                                else -> stringResource(R.string.home_page_mine_sub)
+                            },
+                            fontSize = ScType.S12,
+                            color = adaptiveText(ScAdaptiveRole.Sub),
+                        )
+                    }
                 }
                 // 2026-12-16：右上「ROM 深度适配」胶囊已移除（用户裁定无实际意义）
             }
@@ -1050,11 +1057,13 @@ private fun LazyListScope.p1LibraryItems(
 
     item(key = "effectsTitle") {
         // ---- 音效：参量均衡器 ----
-        Text(
-            text = stringResource(R.string.home_section_effects),
-            style = MaterialTheme.typography.titleSmall,
-            color = ScColors.TextMain,
-        )
+        AdaptiveTextScope {
+            Text(
+                text = stringResource(R.string.home_section_effects),
+                style = MaterialTheme.typography.titleSmall,
+                color = adaptiveText(ScAdaptiveRole.Main),
+            )
+        }
     }
 
     // 音效卡网格：按用户偏好（EffectCardPrefs）动态排序 + 隐藏，每 2 张一行；

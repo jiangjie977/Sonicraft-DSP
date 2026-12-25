@@ -37,39 +37,75 @@ enum class BgTexture(val key: String, val labelZh: String, val labelEn: String) 
     }
 }
 
-/**
- * 外观设置快照。
- *
- * @param dim 暗化强度 0..1（背景层叠 ScColors.Page 遮罩；越高纹理/照片越退到主题底色后面）
- * @param blur 背景模糊强度 0..1（毛玻璃开启且 API 31+ 时对背景照片做实时 BlurEffect；半径 = blur × 24dp）
- * @param frost 卡片雾化半径 0..1（毛玻璃开启时卡片自身磨砂的模糊半径 = frost × 32dp，独立于背景模糊）
- * @param glassEnabled 毛玻璃总开关：开 = 卡片半透明 + 背景层模糊；关 = 卡片恢复不透明 + 背景不模糊
- * @param glassClarity 玻璃通透度偏移 -1..1：0=自动（随背景亮度适配）；
- *   正值更透（降卡面底/减奶白层/提高光），负值更实（加奶白层/卡面底）
- * @param photoPath 自定义照片的私有缓存绝对路径（app filesDir/appearance/wallpaper.jpg）
- * @param photoLuma 裁剪后照片的平均感知亮度 0..1（保存时计算；供卡片透明度与遮罩自适应）
- */
 /** 玻璃样式：毛玻璃（磨砂）或液态玻璃（折射 + 小模糊）。 */
 enum class GlassStyle { FROST, LIQUID }
 
+/**
+ * 单种玻璃风格的四项独立滑块参数（各自记忆，互不影响）：
+ * - [dim] 暗角/暗化强度 0..1（背景层叠 ScColors.Page 遮罩）
+ * - [blur] 背景模糊强度 0..1（照片 BlurEffect；半径 = blur × 24dp）
+ * - [frost] 卡片磨砂 0..1（半径 = frost × 24dp）
+ * - [clarity] 玻璃通透度偏移 -1..1（0=自动，正值更透、负值更实）
+ */
+data class StyleSliders(
+    val dim: Float = 0.30f,
+    val blur: Float = 0.35f,
+    val frost: Float = 0.6f,
+    val clarity: Float = 0f,
+)
+
+/**
+ * 外观设置快照。
+ *
+ * 毛玻璃与液态玻璃的暗角/背景模糊/卡片磨砂/玻璃通透度各自一套 [StyleSliders]，
+ * 切换 [glassStyle] 时自动加载对应那套；[dim]/[blur]/[frost]/[glassClarity] 为
+ * 当前风格生效值的只读快捷属性，供既有读取点零改动使用。
+ *
+ * @param glassEnabled 毛玻璃总开关：开 = 卡片半透明 + 背景层模糊；关 = 卡片恢复不透明 + 背景不模糊
+ * @param photoPath 自定义照片的私有缓存绝对路径（app filesDir/appearance/wallpaper.jpg）
+ * @param photoLuma 裁剪后照片的平均感知亮度 0..1（保存时计算；供卡片透明度与遮罩自适应）
+ */
 data class AppearanceState(
     val bgMode: BgMode = BgMode.BUILTIN,
     val texture: BgTexture = BgTexture.PAPER,
     val photoPath: String? = null,
     val photoLuma: Float? = null,
-    val dim: Float = 0.30f,
-    val blur: Float = 0.35f,
-    val frost: Float = 0.6f,
+    /** 毛玻璃专属四项滑块参数 */
+    val frostSliders: StyleSliders = StyleSliders(),
+    /** 液态玻璃专属四项滑块参数 */
+    val liquidSliders: StyleSliders = StyleSliders(),
     val glassEnabled: Boolean = true,
-    val glassClarity: Float = 0f,
     val glassStyle: GlassStyle = GlassStyle.FROST,
-    /** 玻璃折射强度 0..1.5（0 = 关闭边缘折射） */
+    /** 玻璃折射强度 0..1.5（仅液态玻璃生效；0 = 关闭边缘折射，毛玻璃无边缘折射） */
     val glassRefraction: Float = 1f,
     /** 减少动态模糊：停止逐帧录制背景，玻璃退化为半透明实色 */
     val reduceDynamicBlur: Boolean = false,
     /** 减少动画：所有界面动效直接落位 */
     val reduceAnimation: Boolean = false,
 ) {
+    /** 当前玻璃风格生效的四项滑块参数 */
+    val activeSliders: StyleSliders get() = if (glassStyle == GlassStyle.LIQUID) liquidSliders else frostSliders
+
+    /** 当前风格的暗角/暗化强度（只读快捷属性） */
+    val dim: Float get() = activeSliders.dim
+
+    /** 当前风格的背景模糊强度（只读快捷属性） */
+    val blur: Float get() = activeSliders.blur
+
+    /** 当前风格的卡片磨砂强度（只读快捷属性） */
+    val frost: Float get() = activeSliders.frost
+
+    /** 当前风格的玻璃通透度偏移（只读快捷属性） */
+    val glassClarity: Float get() = activeSliders.clarity
+
+    /** 按当前风格更新四项滑块，另一套保持不动 */
+    fun withActiveSliders(transform: (StyleSliders) -> StyleSliders): AppearanceState =
+        if (glassStyle == GlassStyle.LIQUID) {
+            copy(liquidSliders = transform(liquidSliders))
+        } else {
+            copy(frostSliders = transform(frostSliders))
+        }
+
     /**
      * 供「玻璃卡面透明度自动融合」使用的背景亮度代理：
      * 照片用实测亮度，内置纹理/纯色用主题底色的近似亮度（明暗两档）。
@@ -174,11 +210,21 @@ object AppearanceManager {
     const val KEY_BG_TEXTURE = "appearance_bg_texture"
     const val KEY_BG_PHOTO = "appearance_bg_photo"
     const val KEY_BG_LUMA = "appearance_bg_luma"
+    // 旧公共键：仅用于首次升级迁移与当前生效值镜像，不再作为唯一真相源
     const val KEY_BG_DIM = "appearance_bg_dim"
     const val KEY_BG_BLUR = "appearance_bg_blur"
     const val KEY_FROST = "appearance_frost"
-    const val KEY_GLASS = "appearance_glass_enabled"
     const val KEY_GLASS_CLARITY = "appearance_glass_clarity"
+    // 两套风格独立记忆的四项滑块键（暗角/背景模糊/卡片磨砂/玻璃通透度）
+    const val KEY_FROST_DIM = "appearance_frost_dim"
+    const val KEY_FROST_BLUR = "appearance_frost_blur"
+    const val KEY_FROST_FROST = "appearance_frost_frost"
+    const val KEY_FROST_CLARITY = "appearance_frost_clarity"
+    const val KEY_LIQUID_DIM = "appearance_liquid_dim"
+    const val KEY_LIQUID_BLUR = "appearance_liquid_blur"
+    const val KEY_LIQUID_FROST = "appearance_liquid_frost"
+    const val KEY_LIQUID_CLARITY = "appearance_liquid_clarity"
+    const val KEY_GLASS = "appearance_glass_enabled"
     const val KEY_GLASS_STYLE = "appearance_glass_style"
     const val KEY_GLASS_REFRACTION = "appearance_glass_refraction"
     const val KEY_REDUCE_BLUR = "appearance_reduce_dynamic_blur"
@@ -193,8 +239,11 @@ object AppearanceManager {
     }
 
     private val WATCH_KEYS = setOf(
-        KEY_BG_MODE, KEY_BG_TEXTURE, KEY_BG_PHOTO, KEY_BG_LUMA, KEY_BG_DIM, KEY_BG_BLUR, KEY_FROST,
-        KEY_GLASS, KEY_GLASS_CLARITY, KEY_GLASS_STYLE, KEY_GLASS_REFRACTION, KEY_REDUCE_BLUR, KEY_REDUCE_ANIM,
+        KEY_BG_MODE, KEY_BG_TEXTURE, KEY_BG_PHOTO, KEY_BG_LUMA,
+        KEY_BG_DIM, KEY_BG_BLUR, KEY_FROST, KEY_GLASS_CLARITY,
+        KEY_FROST_DIM, KEY_FROST_BLUR, KEY_FROST_FROST, KEY_FROST_CLARITY,
+        KEY_LIQUID_DIM, KEY_LIQUID_BLUR, KEY_LIQUID_FROST, KEY_LIQUID_CLARITY,
+        KEY_GLASS, KEY_GLASS_STYLE, KEY_GLASS_REFRACTION, KEY_REDUCE_BLUR, KEY_REDUCE_ANIM,
     )
 
     /** 在 Activity.onCreate 尽早调用；重复调用幂等 */
@@ -221,6 +270,24 @@ object AppearanceManager {
             it.isNotBlank() && java.io.File(it).isFile
         }
         val rawMode = BgMode.fromIndex(sp.getInt(KEY_BG_MODE, BgMode.BUILTIN.index))
+        // 旧公共键仅作首次升级迁移的默认源：老用户两套风格先沿用同一组值，
+        // 之后各自调整独立写入，互不覆盖。
+        val legacyDim = sp.getFloat(KEY_BG_DIM, 0.30f).coerceIn(0f, 1f)
+        val legacyBlur = sp.getFloat(KEY_BG_BLUR, 0.35f).coerceIn(0f, 1f)
+        val legacyFrost = sp.getFloat(KEY_FROST, 0.6f).coerceIn(0f, 1f)
+        val legacyClarity = sp.getFloat(KEY_GLASS_CLARITY, 0f).coerceIn(-1f, 1f)
+        val frostSliders = StyleSliders(
+            dim = sp.getFloat(KEY_FROST_DIM, legacyDim).coerceIn(0f, 1f),
+            blur = sp.getFloat(KEY_FROST_BLUR, legacyBlur).coerceIn(0f, 1f),
+            frost = sp.getFloat(KEY_FROST_FROST, legacyFrost).coerceIn(0f, 1f),
+            clarity = sp.getFloat(KEY_FROST_CLARITY, legacyClarity).coerceIn(-1f, 1f),
+        )
+        val liquidSliders = StyleSliders(
+            dim = sp.getFloat(KEY_LIQUID_DIM, legacyDim).coerceIn(0f, 1f),
+            blur = sp.getFloat(KEY_LIQUID_BLUR, legacyBlur).coerceIn(0f, 1f),
+            frost = sp.getFloat(KEY_LIQUID_FROST, legacyFrost).coerceIn(0f, 1f),
+            clarity = sp.getFloat(KEY_LIQUID_CLARITY, legacyClarity).coerceIn(-1f, 1f),
+        )
         return AppearanceState(
             bgMode = if (rawMode == BgMode.PHOTO && photo == null) BgMode.BUILTIN else rawMode,
             texture = BgTexture.fromKey(sp.getString(KEY_BG_TEXTURE, BgTexture.PAPER.key)),
@@ -230,11 +297,9 @@ object AppearanceManager {
             } else {
                 null
             },
-            dim = sp.getFloat(KEY_BG_DIM, 0.30f).coerceIn(0f, 1f),
-            blur = sp.getFloat(KEY_BG_BLUR, 0.35f).coerceIn(0f, 1f),
-            frost = sp.getFloat(KEY_FROST, 0.6f).coerceIn(0f, 1f),
+            frostSliders = frostSliders,
+            liquidSliders = liquidSliders,
             glassEnabled = sp.getBoolean(KEY_GLASS, true),
-            glassClarity = sp.getFloat(KEY_GLASS_CLARITY, 0f).coerceIn(-1f, 1f),
             glassStyle = runCatching { GlassStyle.valueOf(sp.getString(KEY_GLASS_STYLE, GlassStyle.FROST.name)!!) }.getOrDefault(GlassStyle.FROST),
             glassRefraction = sp.getFloat(KEY_GLASS_REFRACTION, 1f).coerceIn(0f, 1.5f),
             reduceDynamicBlur = sp.getBoolean(KEY_REDUCE_BLUR, false),
@@ -242,13 +307,18 @@ object AppearanceManager {
         )
     }
 
+    private fun coerceSliders(s: StyleSliders): StyleSliders = StyleSliders(
+        dim = s.dim.coerceIn(0f, 1f),
+        blur = s.blur.coerceIn(0f, 1f),
+        frost = s.frost.coerceIn(0f, 1f),
+        clarity = s.clarity.coerceIn(-1f, 1f),
+    )
+
     private fun apply(transform: (AppearanceState) -> AppearanceState) {
         val next = transform(_state.value).let {
             it.copy(
-                dim = it.dim.coerceIn(0f, 1f),
-                blur = it.blur.coerceIn(0f, 1f),
-                frost = it.frost.coerceIn(0f, 1f),
-                glassClarity = it.glassClarity.coerceIn(-1f, 1f),
+                frostSliders = coerceSliders(it.frostSliders),
+                liquidSliders = coerceSliders(it.liquidSliders),
                 glassRefraction = it.glassRefraction.coerceIn(0f, 1.5f),
             )
         }
@@ -259,11 +329,20 @@ object AppearanceManager {
             putString(KEY_BG_PHOTO, next.photoPath)
             if (next.photoLuma != null) putFloat(KEY_BG_LUMA, next.photoLuma)
             else remove(KEY_BG_LUMA)
+            // 旧键镜像当前生效值，供配置备份/旧版读取；独立性以两套新键为准
             putFloat(KEY_BG_DIM, next.dim)
             putFloat(KEY_BG_BLUR, next.blur)
             putFloat(KEY_FROST, next.frost)
-            putBoolean(KEY_GLASS, next.glassEnabled)
             putFloat(KEY_GLASS_CLARITY, next.glassClarity)
+            putFloat(KEY_FROST_DIM, next.frostSliders.dim)
+            putFloat(KEY_FROST_BLUR, next.frostSliders.blur)
+            putFloat(KEY_FROST_FROST, next.frostSliders.frost)
+            putFloat(KEY_FROST_CLARITY, next.frostSliders.clarity)
+            putFloat(KEY_LIQUID_DIM, next.liquidSliders.dim)
+            putFloat(KEY_LIQUID_BLUR, next.liquidSliders.blur)
+            putFloat(KEY_LIQUID_FROST, next.liquidSliders.frost)
+            putFloat(KEY_LIQUID_CLARITY, next.liquidSliders.clarity)
+            putBoolean(KEY_GLASS, next.glassEnabled)
             putString(KEY_GLASS_STYLE, next.glassStyle.name)
             putFloat(KEY_GLASS_REFRACTION, next.glassRefraction)
             putBoolean(KEY_REDUCE_BLUR, next.reduceDynamicBlur)
@@ -295,15 +374,15 @@ object AppearanceManager {
         )
     }
 
-    fun setDim(v: Float) = apply { it.copy(dim = v) }
+    fun setDim(v: Float) = apply { it.withActiveSliders { s -> s.copy(dim = v) } }
 
-    fun setBlur(v: Float) = apply { it.copy(blur = v) }
+    fun setBlur(v: Float) = apply { it.withActiveSliders { s -> s.copy(blur = v) } }
 
-    fun setFrost(v: Float) = apply { it.copy(frost = v) }
+    fun setFrost(v: Float) = apply { it.withActiveSliders { s -> s.copy(frost = v) } }
 
     fun setGlassEnabled(enabled: Boolean) = apply { it.copy(glassEnabled = enabled) }
 
-    fun setGlassClarity(v: Float) = apply { it.copy(glassClarity = v) }
+    fun setGlassClarity(v: Float) = apply { it.withActiveSliders { s -> s.copy(clarity = v) } }
 
     fun setGlassStyle(v: GlassStyle) = apply { it.copy(glassStyle = v) }
 

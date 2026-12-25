@@ -162,6 +162,9 @@ import com.jiangjie.Sonicraft.ui.components.ScCompactBreakpoint
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.SolidColor
+import com.jiangjie.Sonicraft.ui.theme.AdaptiveTextScope
+import com.jiangjie.Sonicraft.ui.theme.ScAdaptiveRole
+import com.jiangjie.Sonicraft.ui.theme.adaptiveText
 import com.jiangjie.Sonicraft.ui.theme.ScCardBrush
 import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 import com.jiangjie.Sonicraft.ui.theme.ScColors
@@ -234,6 +237,7 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
 
     // ---- 设备/配对卡（U9d：引擎健康四格并入本卡，独立健康卡退役；U9g/U9h 高度收窄对齐下方卡） ----
     ScCard {
+        AdaptiveTextScope {
         Column(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -294,11 +298,11 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                     )
                 } else {
                     ScPowerIcon(
-                        tint = ScColors.TextSub,
+                        tint = adaptiveText(ScAdaptiveRole.Sub),
                         modifier = Modifier.size(44.dp).blur(10.dp).alpha(0.45f),
                     )
                     ScPowerIcon(
-                        tint = ScColors.TextSub,
+                        tint = adaptiveText(ScAdaptiveRole.Sub),
                         modifier = Modifier.size(36.dp),
                     )
                 }
@@ -309,14 +313,14 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                     text = "Sonicraft DSP",
                     fontSize = ScType.S18,
                     fontWeight = FontWeight.ExtraBold,
-                    color = ScColors.TextMain,
+                    color = adaptiveText(ScAdaptiveRole.Main),
                     // 窄屏自动缩字号而不是省略（放得下时仍是 18sp）
                     autoShrink = true,
                 )
                 ScTextOneLine(
                     text = "${Build.MODEL} · ${SysInfo.romName} · Android ${SysInfo.androidVersion}",
                     fontSize = ScType.S11,
-                    color = ScColors.TextSub,
+                    color = adaptiveText(ScAdaptiveRole.Sub),
                 )
                 // U9c：引擎格式描述（真实引擎格式常量：全链路 float32 → 32 位）
                 val engineFmt = AudioFormat.STEREO_48K
@@ -331,14 +335,14 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
                         },
                     ),
                     fontSize = ScType.S11,
-                    color = ScColors.TextSub,
+                    color = adaptiveText(ScAdaptiveRole.Sub),
                 )
                 // ：当前输出设备角标——一眼看到「音效正往哪出」
                 val outLabel = viewModel.currentOutput.collectAsStateWithLifecycle().value.label
                 ScTextOneLine(
                     text = stringResource(R.string.home_output, outLabel),
                     fontSize = ScType.S11,
-                    color = ScColors.TextSub,
+                    color = adaptiveText(ScAdaptiveRole.Sub),
                 )
                 // 路由命中信息对普通用户无意义，不在界面显示；
                 // 排查看 diag 日志（`重路由校验` / `takeover_diag`）。
@@ -498,22 +502,23 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
             ScHealthCell(
                 value = "%.3fms".format(stats.lastProcessMs),
                 label = stringResource(R.string.home_metric_frame),
-                color = ScColors.TextMain,
+                color = adaptiveText(ScAdaptiveRole.Main),
             )
             ScHealthCell(
                 value = "${stats.xrunCount}",
                 label = stringResource(R.string.home_metric_xrun),
-                color = if (stats.xrunCount == 0L) ScColors.Primary else ScColors.Danger,
+                color = if (stats.xrunCount == 0L) adaptiveText(ScAdaptiveRole.Primary) else ScColors.Danger,
             )
-            ScHealthCell(value = "${stats.waterMarkFrames}", label = stringResource(R.string.home_metric_buffer), color = ScColors.TextMain)
+            ScHealthCell(value = "${stats.waterMarkFrames}", label = stringResource(R.string.home_metric_buffer), color = adaptiveText(ScAdaptiveRole.Main))
             ScHealthCell(
                 value = "%.0f%%".format(stats.dspCpuLoadPercent),
                 // 原名「CPU 载荷」歧义大：用户会以为手机 CPU 快跑满。
                 // 实际含义是「单帧 DSP 处理耗时 / 实时预算」＝DAW 里的 DSP load。
                 label = stringResource(R.string.home_metric_dsp_load),
-                    color = ScColors.TextMain,
+                    color = adaptiveText(ScAdaptiveRole.Main),
                 )
             }
+        }
         }
     }
 }
@@ -522,7 +527,7 @@ fun ScDeviceHealthCards(viewModel: MainViewModel, onToggleCapture: () -> Unit) {
 private fun ScHealthCell(value: String, label: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text = value, fontSize = ScType.S14, fontWeight = FontWeight.Bold, color = color)
-        Text(text = label, fontSize = ScType.S10, color = ScColors.TextSub)
+        Text(text = label, fontSize = ScType.S10, color = adaptiveText(ScAdaptiveRole.Sub))
     }
 }
 
@@ -779,7 +784,7 @@ internal fun ScAdvChip(text: String, active: Boolean, onClick: () -> Unit) {
         text = text,
         fontSize = ScType.S11,
         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-        color = if (active) Color.White else ScColors.TextSub,
+        color = if (active) Color.White else ScColors.OnInset,
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
             .background(if (active) ScColors.Primary else ScColors.Inset)
@@ -1096,7 +1101,7 @@ fun ScSettingsSection(viewModel: MainViewModel) {
                             text = label,
                             fontSize = ScType.S12,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                            color = if (active) Color.White else ScColors.TextSub,
+                            color = if (active) Color.White else ScColors.OnInset,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (active) ScColors.Primary else ScColors.Inset)

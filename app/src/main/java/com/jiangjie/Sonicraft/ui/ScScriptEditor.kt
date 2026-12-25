@@ -457,7 +457,7 @@ internal fun ScScriptEditorPage(
                 Text(
                     text = label,
                     fontSize = ScType.S12,
-                    color = ScColors.TextMain,
+                    color = ScColors.OnInset,
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))

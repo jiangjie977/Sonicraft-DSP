@@ -36,11 +36,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.jiangjie.Sonicraft.ui.glass.ScGlassRole
+import com.jiangjie.Sonicraft.ui.glass.clearGlassSolid
 import com.jiangjie.Sonicraft.ui.glass.scApplyGlassEffects
 import com.jiangjie.Sonicraft.ui.glass.scBackdropScale
 import com.jiangjie.Sonicraft.ui.glass.isLowEndGlassDevice
 import com.jiangjie.Sonicraft.ui.glass.scGlassDark
 import com.jiangjie.Sonicraft.ui.glass.scOpticalGlassFill
+import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.LayerBackdrop
 import com.jiangjie.Sonicraft.ui.glass.backdrop.drawBackdrop
 import com.jiangjie.Sonicraft.ui.theme.AppearanceState
 import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
@@ -55,16 +57,18 @@ import kotlin.math.roundToInt
  * 卡片玻璃材质的统一入口。
  *
  * 两套风格：
- * - 毛玻璃（FROST）：降分辨率录制（0.33×）+ 提饱和 + 模糊 + 边缘折射/色散 + Highlight + Shadow。
+ * - 毛玻璃（FROST）：降分辨率录制（0.33×）+ 提饱和 + 模糊 + 1dp 边缘高光（无边缘折射）。
  * - 液态玻璃（LIQUID）：整页分辨率采样 + 量化模糊 + 光学边缘透镜（AGSL）+ 边缘高光/光晕 + 主题底色。
  *
  * 无背景录制层 / 关闭玻璃 / 低端 SoC 时自动回落为静态半透明卡面，
- * 不逐卡采样（低端机用预模糊快照）。
+ * 不逐卡采样（低端机用预模糊快照）。底部 Tab 栏也复用本入口，保证与卡片立体感一致。
  */
 @Composable
 fun Modifier.glassSurface(
     fallback: Brush,
     cornerRadius: Dp,
+    /** 需要把本表面玻璃导出给子层（如 Tab 栏选中胶囊）时传入导出层。 */
+    exportedBackdrop: LayerBackdrop? = null,
 ): Modifier {
     val appearance = CurrentAppearance.snapshot
     val layerBackdrop = LocalLiquidGlassBackdrop.current
@@ -109,7 +113,7 @@ fun Modifier.glassSurface(
                 enabled = true,
             )
         } else {
-            // 光学玻璃：主题底色 + 极淡噪点 + 顶部柔光
+            // 光学玻璃：主题底色 + 极淡噪点 + 顶部柔光（100% 通透时柔光同步退场，避免泛白）
             drawRect(clearFill)
             drawRect(
                 brush = ShaderBrush(ImageShader(noise, TileMode.Repeated, TileMode.Repeated)),
@@ -118,7 +122,10 @@ fun Modifier.glassSurface(
             drawRect(
                 brush = Brush.verticalGradient(
                     listOf(
-                        Color.White.copy(alpha = if (dark) 0.07f else 0.16f),
+                        Color.White.copy(
+                            alpha = (if (dark) 0.07f else 0.16f) *
+                                clearGlassSolid(appearance.glassClarity01()),
+                        ),
                         Color.Transparent,
                     ),
                 ),
@@ -132,6 +139,7 @@ fun Modifier.glassSurface(
         effects = { scApplyGlassEffects(appearance, dark, ScGlassRole.Card) },
         highlight = null,
         shadow = null,
+        exportedBackdrop = exportedBackdrop,
         onDrawSurface = onSurface,
         backdropScale = scBackdropScale(appearance),
     )

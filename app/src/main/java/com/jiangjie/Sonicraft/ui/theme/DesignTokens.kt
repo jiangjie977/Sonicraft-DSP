@@ -41,6 +41,13 @@ object ScColors {
     val Star get() = CurrentPalette.snapshot.star
     val DangerStrong get() = CurrentPalette.snapshot.dangerStrong
     val TextMuted get() = CurrentPalette.snapshot.textMuted
+    /**
+     * 凹面/灰白蒙面（ScColors.Inset）上的固定对比文字色。
+     * 照片模式下全局 textMain/textSub 会随背景明暗切换，浅色主题 + 暗照片会把文字切成白色，
+     * 而 Inset 仍是浅灰白蒙面 → 白字不可读；本令牌按蒙面自身明暗取色，不受全局反色影响。
+     */
+    val OnInset get() = if (CurrentPalette.snapshot.inset.red < 0.3f)
+        Color(0xFFE6F0F0) else Color(0xFF303F43)
     val KnobTeal get() = CurrentPalette.snapshot.knobTeal
     val GlowGreen get() = CurrentPalette.snapshot.glowGreen
     // AI 层固定色：不随配色/明暗变化（设计规范⑥双强调分工）
@@ -72,6 +79,8 @@ val ScHighlightBorder: Color get() = if (CurrentPalette.snapshot.page.red < 0.3f
  * - 深色三种背景：沿用原白受光边，不动。
  */
 val ScCardBorder: Color get() {
+    // 自定义照片下卡片靠玻璃折射与背景色差定界，白色高亮框线会破坏通透观感（用户裁定）
+    if (CurrentAppearance.snapshot.bgMode == BgMode.PHOTO) return Color.Transparent
     if (CurrentPalette.snapshot.page.red < 0.3f) return ScHighlightBorder
     return when (CurrentAppearance.snapshot.bgMode) {
         BgMode.NONE -> ScColors.TextSub.copy(alpha = 0.42f)
@@ -103,7 +112,7 @@ object ScPalette {
     val SurfaceAlt = Color(0xFFF2F4F7)
     val Line = Color(0xFFE4EBED)
     val LineAlt = Color(0xFFDFE5E8)
-    val TextFaint = Color(0xFF8A8A8A)
+    val TextFaint = Color(0xFF6A6A6A)
     val Gray = Color(0xFFB0B0B0)
     val Slate = Color(0xFF566276)
     val SlateBlue = Color(0xFF3B6A8A)
@@ -132,7 +141,7 @@ object ScStatus {
 /** 组件级固定装饰色（本轮从 UI 文件全量收口；值保持不变，集中管理便于后续主题化） */
 object ScDecorative {
     // 胶囊 / 通用边框
-    val PillWarnTextLight = Color(0xFFB07A18)
+    val PillWarnTextLight = Color(0xFF8D6213)
     val BorderWhite08 = Color(0x14FFFFFF)
     // 旋钮
     val KnobHot = Color(0xFFE5453A)
@@ -160,8 +169,14 @@ object ScDecorative {
     val EqBandLime = Color(0xFF9CCC65)
     val EqSpecInFill = Color(0x2E8A8A8A)
     val EqSpecOutFill = Color(0x3D4A4A4A)
+    // 深色模式下频谱提亮：EQ 前 80% 白度（#CCCCCC）、EQ 后 60% 白度（#999999），
+    // 不透明度沿用浅色口径（0x2E≈18% / 0x3D≈24%），仍是半透灰雾而非实白。
+    val EqSpecInFillDark = Color(0x2ECCCCCC)
+    val EqSpecOutFillDark = Color(0x3D999999)
     val EqLegendIn = Color(0x5F9E9E9E)
     val EqLegendOut = Color(0x5F4A4A4A)
+    val EqLegendInDark = Color(0x5FCCCCCC)
+    val EqLegendOutDark = Color(0x5F999999)
     val EqGridFineLight = Color(0xFFE4E4E4)
     val EqGridMajorLight = Color(0xFFBDBDBD)
     val EqGridZeroLight = Color(0xFF6A6A6A)

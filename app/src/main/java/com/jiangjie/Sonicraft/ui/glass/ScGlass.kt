@@ -18,7 +18,6 @@ import com.jiangjie.Sonicraft.ui.glass.backdrop.internal.RuntimeShaderEffect
 import com.jiangjie.Sonicraft.ui.glass.backdrop.isRuntimeShaderSupported
 import com.jiangjie.Sonicraft.ui.glass.backdrop.effects.blur
 import com.jiangjie.Sonicraft.ui.glass.backdrop.effects.colorControls
-import com.jiangjie.Sonicraft.ui.glass.backdrop.effects.lens
 import com.jiangjie.Sonicraft.ui.glass.backdrop.effects.opticalLens
 import com.jiangjie.Sonicraft.ui.glass.backdrop.shadow.Shadow
 import com.jiangjie.Sonicraft.ui.theme.AppearanceState
@@ -69,14 +68,24 @@ fun scGlassDark(): Boolean = ScColors.Page.red < 0.3f
 /* 光学玻璃（CLEAR）参数与着色公式                                      */
 /* ------------------------------------------------------------------ */
 
-/** 量化模糊半径（dp）：清晰度分三档，越通透模糊越小。 */
-fun clearBlurRadiusDp(clarity: Float): Float {
-    val sigma = when {
-        clarity >= 0.9f -> 2f
-        clarity >= 0.6f -> 6f
-        else -> 16f
-    }
-    return ((sigma - 0.5f) / 0.57735f).coerceAtLeast(0f)
+/**
+ * 液态玻璃卡面底色的「实度」系数（1 = 最实，0 = 完全通透）。
+ * 指数 0.55 让底浓度只在 clarity 接近 100% 时快速退场：默认 0.75 → ≈0.47，
+ * 100% → 0（不叠任何卡面底色，仅留背景折射 + 高光 + 1dp 白描边）。
+ * 天花板：完全透明时文字对比度依赖背景本身（用户主动选择 100% 通透，属预期行为）。
+ */
+fun clearGlassSolid(clarity: Float): Float =
+    (1f - clarity.coerceIn(0f, 1f)).pow(0.55f)
+
+/**
+ * 液态玻璃模糊半径（dp）：由「卡片磨砂」frost 驱动，叠加不通透度带来的轻微浑浊。
+ * frost=0 且 clarity=1（100%）时严格为 0，跳过模糊，只保留光学透镜折射。
+ * 上限：frost=100% 且最实时 24 + 4 = 28dp，超出需从滑块上限调整，不在此处暗改。
+ */
+fun clearBlurRadiusDp(clarity: Float, frost: Float): Float {
+    val frostDp = frost.coerceIn(0f, 1f) * 24f
+    val hazeDp = (1f - clarity.coerceIn(0f, 1f)) * 4f
+    return frostDp + hazeDp
 }
 
 /** 由折射带宽度与深度推导折射率（1 = 不弯折）。 */
@@ -86,7 +95,7 @@ fun clearRefractionIndex(refractionWidth: Float, refractionDepth: Float): Float 
     return 1f / sqrt(1f - bend * bend)
 }
 
-/** 光学玻璃的着色底：容器色按通透度叠加底色，暗色叠一层压暗。 */
+/** 光学玻璃的着色底：容器色按通透度叠加底色，暗色叠一层压暗；100% 通透时完全透明。 */
 fun clearGlassFill(
     container: Color,
     dark: Boolean,
@@ -94,12 +103,11 @@ fun clearGlassFill(
     opacity: Float,
     shade: Float,
 ): Color {
+    val solid = clearGlassSolid(clarity)
     val source = if (dark) container else Color.White
-    val density = opacity * (0.7f + 0.3f * shade)
-    var baseTint = source.copy(
-        alpha = if (dark) density * 0.82f else (density * 0.88f).coerceIn(0.5f, 1f),
-    )
-    if (dark) baseTint = baseTint.compositeOver(Color.Black.copy(alpha = 0.35f * shade))
+    val density = opacity * (0.7f + 0.3f * shade) * solid
+    var baseTint = source.copy(alpha = density)
+    if (dark) baseTint = baseTint.compositeOver(Color.Black.copy(alpha = 0.35f * shade * solid))
     val tintStrength = (1f - clarity) * (1f - clarity)
     return container.copy(alpha = tintStrength).compositeOver(baseTint)
 }
@@ -246,37 +254,28 @@ fun scBackdropScale(appearance: AppearanceState): Float =
 
 /**
  * 为当前玻璃风格套用渲染链：
- * - 毛玻璃（FROST）：提饱和 → 模糊 → 边缘折射（含色散）[Android 13+]
+ * - 毛玻璃（FROST）：提饱和 → 模糊（纯磨砂，无边缘折射/色散）
  * - 液态玻璃（LIQUID）：量化模糊 → 光学透镜（折射 + 色散 + 高光/光晕）[Android 13+]
  */
 fun BackdropEffectScope.scApplyGlassEffects(
     appearance: AppearanceState,
     dark: Boolean,
     role: ScGlassRole,
-    /** 是否启用边缘折射/高光；关闭后只保留模糊与提饱和，不产生边缘亮弧。 */
+    /** 是否启用液态玻璃的边缘折射/高光；毛玻璃无边缘折射，此参数只对液态生效。 */
     edgeLens: Boolean = true,
 ) {
     if (!appearance.glassEnabled) return
-    val refraction = appearance.glassRefraction.coerceIn(0f, 1.5f)
     if (appearance.glassStyle == GlassStyle.FROST) {
+        // 毛玻璃只做提饱和 + 模糊，边缘不折射、不色散（用户裁定）
         val scale = FROSTED_BACKDROP_SCALE
         val overlayFactor = if (role == ScGlassRole.Overlay) 1.5f else 1f
         val blurPx = (appearance.frost.coerceIn(0f, 1f) * 24f).dp.toPx() * scale * overlayFactor
-        val lensH = 24f.dp.toPx() * scale
-        val lensA = 24f.dp.toPx() * scale * refraction
         colorControls(saturation = 1.5f)
         if (blurPx > 0f) blur(blurPx)
-        if (edgeLens && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && refraction > 0.01f) {
-            lens(
-                refractionHeight = lensH,
-                refractionAmount = lensA,
-                depthEffect = true,
-                chromaticAberration = true,
-            )
-        }
     } else {
+        val refraction = appearance.glassRefraction.coerceIn(0f, 1.5f)
         val clarity = appearance.glassClarity01()
-        val blurPx = clearBlurRadiusDp(clarity).dp.toPx()
+        val blurPx = clearBlurRadiusDp(clarity, appearance.frost).dp.toPx()
         if (blurPx > 0f) blur(blurPx)
         if (edgeLens && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && refraction > 0.01f) {
             opticalLens(

@@ -647,13 +647,17 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
 
     }
 
-    // ---- 耳机下的风险提示----
+    // ---- 耳机下的风险提示（独立警告框：正文直接呈现，不再套「说明」入口）----
     if (showHeadphoneWarning) {
         ScAlertDialog(
             onDismissRequest = { showHeadphoneWarning = false },   // 点外部 = 取消，不开启
             title = { Text(stringResource(R.string.lows_vbass_warn_title), fontSize = ScType.S16) },
             text = {
-                ScInfoChip(body = stringResource(R.string.lows_vbass_warn_body), title = stringResource(R.string.effect_lowfreq))
+                Text(
+                    text = stringResource(R.string.lows_vbass_warn_body),
+                    fontSize = ScType.S12,
+                    color = ScColors.TextSub,
+                )
             },
             confirmButton = {
                 TextButton(

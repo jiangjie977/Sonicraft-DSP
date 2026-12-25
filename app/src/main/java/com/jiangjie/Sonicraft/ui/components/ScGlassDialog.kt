@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.jiangjie.Sonicraft.ui.glass.ScGlassRole
+import com.jiangjie.Sonicraft.ui.glass.clearGlassSolid
 import com.jiangjie.Sonicraft.ui.glass.backdrop.Backdrop
 import com.jiangjie.Sonicraft.ui.glass.backdrop.drawBackdrop
 import com.jiangjie.Sonicraft.ui.glass.backdrop.highlight.Highlight
@@ -233,7 +234,10 @@ fun ScGlassDialogHost(
                         drawRect(
                             brush = Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = if (dark) 0.07f else 0.16f),
+                                    Color.White.copy(
+                                        alpha = (if (dark) 0.07f else 0.16f) *
+                                            clearGlassSolid(appearance.glassClarity01()),
+                                    ),
                                     Color.Transparent,
                                 ),
                             ),

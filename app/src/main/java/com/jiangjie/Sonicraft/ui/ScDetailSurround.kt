@@ -778,7 +778,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                             Text(
                                 stringResource(R.string.sur_channel_trim),
                                 fontSize = ScType.S12,
-                                color = if (vsTrimOpen) Color.White else ScColors.TextMain,
+                                color = if (vsTrimOpen) Color.White else ScColors.OnInset,
                             )
                         }
                         Box(
@@ -1178,7 +1178,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     Text(
                         text = stringResource(R.string.sur_diff_delay, "%.1f".format(diffSurroundDelayMs)),
                         fontSize = ScType.S11,
-                        color = ScColors.TextSub,
+                        color = ScColors.OnInset,
                     )
                 }
             }

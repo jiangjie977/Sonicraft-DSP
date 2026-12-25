@@ -75,14 +75,11 @@ import com.jiangjie.Sonicraft.ui.glass.backdrop.Backdrop
 import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.LayerBackdrop
 import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.layerBackdrop
 import com.jiangjie.Sonicraft.ui.glass.backdrop.backdrops.rememberLayerBackdrop
-import com.jiangjie.Sonicraft.ui.glass.backdrop.drawBackdrop
 import com.jiangjie.Sonicraft.ui.glass.backdrop.shadow.Shadow
-import com.jiangjie.Sonicraft.ui.glass.scApplyGlassEffects
-import com.jiangjie.Sonicraft.ui.glass.scBackdropScale
 import com.jiangjie.Sonicraft.ui.glass.isLowEndGlassDevice
 import com.jiangjie.Sonicraft.ui.glass.scClearShadow
 import com.jiangjie.Sonicraft.ui.glass.scGlassDark
-import com.jiangjie.Sonicraft.ui.glass.scOpticalGlassFill
+import com.jiangjie.Sonicraft.ui.theme.BgMode
 import com.jiangjie.Sonicraft.ui.theme.CurrentAppearance
 import com.jiangjie.Sonicraft.ui.theme.GlassStyle
 import com.jiangjie.Sonicraft.ui.theme.LocalLiquidGlassBackdrop
@@ -226,49 +223,19 @@ fun ScTabBar(
                 layout(expanded, constraints.maxHeight) { placeable.place((expanded - w) / 2, 0) }
             }
 
-        val capsuleSurface: Modifier = if (useGlass && glassBackdrop != null) {
-            val clearFill = scOpticalGlassFill(appearance, dark, ScGlassRole.TabBar)
-            val fallbackBrush = Brush.verticalGradient(
-                listOf(
-                    ScColors.CardTop.copy(alpha = ScColors.CardTop.alpha * 0.9f),
-                    ScColors.CardBottom.copy(alpha = ScColors.CardBottom.alpha * 0.9f),
+        val capsuleSurface: Modifier = if (useGlass && backgroundBackdrop != null) {
+            // 与上方音效卡片复用同一条玻璃渲染链（液态光学透镜 / 毛玻璃边缘高光），
+            // 保证底部工具栏与卡片立体感一致；barGlassLayer 继续导出给选中胶囊折射
+            Modifier.glassSurface(
+                fallback = Brush.verticalGradient(
+                    listOf(
+                        ScColors.CardTop.copy(alpha = ScColors.CardTop.alpha * 0.9f),
+                        ScColors.CardBottom.copy(alpha = ScColors.CardBottom.alpha * 0.9f),
+                    ),
                 ),
+                cornerRadius = TabBarHeight / 2f,
+                exportedBackdrop = barGlassLayer,
             )
-            Modifier
-                .drawBackdrop(
-                    backdrop = glassBackdrop,
-                    shape = { shape },
-                    effects = {
-                        scApplyGlassEffects(appearance, dark, ScGlassRole.TabBar, edgeLens = false)
-                    },
-                    highlight = null,
-                    shadow = null,
-                    exportedBackdrop = barGlassLayer,
-                    onDrawSurface = {
-                        if (appearance.glassStyle == GlassStyle.FROST) {
-                            drawGlassFinish(
-                                fallback = fallbackBrush,
-                                appearance = appearance,
-                                dark = dark,
-                                radiusPx = size.minDimension / 2f,
-                                noise = noise,
-                                enabled = true,
-                                edgeHighlight = false,
-                            )
-                        } else {
-                            drawRect(clearFill)
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = if (dark) 0.07f else 0.16f),
-                                        Color.Transparent,
-                                    ),
-                                ),
-                            )
-                        }
-                    },
-                    backdropScale = scBackdropScale(appearance),
-                )
         } else {
             Modifier
                 .clip(shape)
@@ -291,8 +258,13 @@ fun ScTabBar(
         Box(
             modifier = capsuleModifier
                 .then(capsuleSurface)
-                // 与效果卡同款的 1dp 白色高光描边（整圈连续）
-                .border(1.dp, ScHighlightBorder, shape)
+                // 1dp 白色高光描边：仅纯色背景保留（与音效卡选中高亮边框同口径）；
+                // 自定义照片/内置纹理靠玻璃折射定界，不画高亮框线
+                .then(
+                    if (appearance.bgMode == BgMode.NONE) {
+                        Modifier.border(1.dp, ScHighlightBorder, shape)
+                    } else Modifier,
+                )
                 .pointerInput(folded, cellPx) {
                     if (folded) return@pointerInput
                     var dragPos = selected.toFloat()

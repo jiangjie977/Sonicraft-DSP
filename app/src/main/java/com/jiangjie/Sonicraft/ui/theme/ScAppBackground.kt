@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -171,11 +172,36 @@ fun ScAppBackground(
         }
         }  // 闭合 layerBackdrop Box（背景+遮罩录制层）
 
+        // 照片亮度网格：供「背景模糊 0% + 液态玻璃」时文字按脚下背景实时反色
+        val lumaSampler = rememberBackdropLumaSampler(viewSize)
+
+        // 状态栏图标按背后实际背景亮度取色：浅色主题 + 暗照片时不能固定深色图标
+        LaunchedEffect(lumaSampler, appearance.bgMode, appearance.blur, appearance.dim, dark, viewSize) {
+            StatusBarBrightness.lightIcons.value = if (
+                appearance.bgMode == BgMode.PHOTO && lumaSampler != null
+            ) {
+                val y = with(density) { 28.dp.toPx() }
+                val w = viewSize.width.toFloat()
+                val l25 = lumaSampler.lumaAt(w * 0.25f, y)
+                val l50 = lumaSampler.lumaAt(w * 0.5f, y)
+                val l75 = lumaSampler.lumaAt(w * 0.75f, y)
+                // 偏暗加权（与卡片反色同口径）：状态栏左右各有时钟/信号图标，
+                // 只要一侧是深色区就用浅色图标，避免深色图标在纯黑区完全消失
+                val raw = minOf(l25, l50, l75) * 0.55f + (l25 + l50 + l75) / 3f * 0.45f
+                val scrim = appearance.scrimAlpha(dark, canBlur)
+                val effective = raw * (1f - scrim) + appearance.pageLuma(dark) * scrim
+                effective >= 0.5f
+            } else {
+                !dark
+            }
+        }
+
         // Dialog 等独立窗口子组合可能继承不到上面的 CompositionLocal，同步一份全局快照
         SideEffect { GlassBackdropHolder.current.value = backdrop }
         CompositionLocalProvider(
             LocalGlassBackdrop provides backdrop,
             LocalLiquidGlassBackdrop provides if (glassOn) layerBackdrop else null,
+            LocalBackdropLuma provides lumaSampler,
         ) {
             content()
         }

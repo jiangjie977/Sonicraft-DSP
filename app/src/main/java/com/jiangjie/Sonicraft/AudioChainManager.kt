@@ -6,6 +6,7 @@
 package com.jiangjie.Sonicraft
 
 import android.content.Context
+import android.media.AudioManager
 import android.os.Binder
 import android.os.IBinder
 import com.jiangjie.Sonicraft.core.audio.AudioFormat
@@ -16,6 +17,7 @@ import com.jiangjie.Sonicraft.core.engine.EngineState
 import com.jiangjie.Sonicraft.core.engine.StopReason
 import com.jiangjie.Sonicraft.privilege.ILoopbackProbe
 import com.jiangjie.Sonicraft.privilege.LoopbackProbeCallback
+import com.jiangjie.Sonicraft.privilege.OrphanProbeGuard
 import com.jiangjie.Sonicraft.privilege.PrivilegedClient
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -221,18 +223,21 @@ class AudioChainManager @Inject constructor(
             // code=-2（令牌不匹配）：旧 loopback_probe 进程仍持有上一版令牌。
             // 与前台路径同款自愈：清进程后重试一次。
             if (probe == null && lastBindError == -2) {
-                // 零打断/通话优先：任何活跃音频（媒体/微信语音通话/铃声/闹钟/通知）都不 pkill
-                val playing = runCatching {
-                    val r = privileged.runCommand("dumpsys", "audio")
-                    r.exitCode != 0 || r.stdout.isBlank() || r.stdout.lineSequence().any {
-                        it.contains("state:started") && it.contains("usage=USAGE_")
-                    }
-                }.getOrDefault(true)
-                if (playing) {
-                    diag("headless restore: 令牌不匹配但正在播放 → 跳过清理（零打断）")
+                // 通话/铃声/闹钟优先：仅这三类保护态阻止清理；普通媒体/第三方音效的
+                // 活跃音轨不再拦住 -2 自愈（0.7.5 卡死修复，与前台路径同口径）。
+                val audioMode = runCatching {
+                    context.getSystemService(AudioManager::class.java)?.mode
+                }.getOrNull() ?: AudioManager.MODE_NORMAL
+                if (OrphanProbeGuard.callOrAlertActive(privileged, audioMode)) {
+                    diag("headless restore: 令牌不匹配但处于通话/铃声/闹钟 → 跳过清理（通话优先）")
                 } else {
                     diag("headless restore: 令牌不匹配 → 清理 loopback_probe 后重试一次")
-                    runCatching { privileged.runCommand("pkill", "-f", "loopback_probe") }
+                    runCatching {
+                        privileged.runCommand(
+                            "pkill", "-f",
+                            "${context.packageName}:${PrivilegedClient.PROBE_SUFFIX}",
+                        )
+                    }
                     kotlinx.coroutines.delay(1_500)
                     probe = bindProbe()
                 }

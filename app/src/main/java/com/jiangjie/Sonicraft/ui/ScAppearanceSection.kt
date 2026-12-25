@@ -159,7 +159,7 @@ fun ScAppearanceSection() {
                             text = label,
                             fontSize = ScType.S12,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) ScColors.Primary else ScColors.TextSub,
+                            color = if (selected) ScColors.Primary else ScColors.OnInset,
                             maxLines = 1,
                         )
                     }
@@ -300,29 +300,7 @@ fun ScAppearanceSection() {
                 }
             }
 
-            // ---- 暗化强度 / 模糊强度（背景） ----
-            SliderRow(
-                label = stringResource(R.string.appearance_dim),
-                value = appearance.dim,
-                valueText = "${(appearance.dim * 100).toInt()}%",
-                onValueChange = { AppearanceManager.setDim(it) },
-            )
-            SliderRow(
-                label = stringResource(R.string.appearance_blur),
-                value = appearance.blur,
-                valueText = "${(appearance.blur * 100).toInt()}%",
-                enabled = appearance.glassEnabled && appearance.bgMode == BgMode.PHOTO && canBlur,
-                onValueChange = { AppearanceManager.setBlur(it) },
-            )
-            SliderRow(
-                label = stringResource(R.string.appearance_frost),
-                value = appearance.frost,
-                valueText = "${(appearance.frost * 100).toInt()}%",
-                enabled = appearance.glassEnabled,
-                onValueChange = { AppearanceManager.setFrost(it) },
-            )
-
-            // ---- 毛玻璃总开关 ----
+            // ---- 玻璃总开关与玻璃样式：置于暗化/模糊/磨砂滑块之上 ----
             ScSettingDivider()
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -375,11 +353,33 @@ fun ScAppearanceSection() {
                             text = label,
                             fontSize = ScType.S12,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) ScColors.Primary else ScColors.TextSub,
+                            color = if (selected) ScColors.Primary else ScColors.OnInset,
                         )
                     }
                 }
             }
+
+            // ---- 暗化强度 / 模糊强度 / 卡片磨砂（背景） ----
+            SliderRow(
+                label = stringResource(R.string.appearance_dim),
+                value = appearance.dim,
+                valueText = "${(appearance.dim * 100).toInt()}%",
+                onValueChange = { AppearanceManager.setDim(it) },
+            )
+            SliderRow(
+                label = stringResource(R.string.appearance_blur),
+                value = appearance.blur,
+                valueText = "${(appearance.blur * 100).toInt()}%",
+                enabled = appearance.glassEnabled && appearance.bgMode == BgMode.PHOTO && canBlur,
+                onValueChange = { AppearanceManager.setBlur(it) },
+            )
+            SliderRow(
+                label = stringResource(R.string.appearance_frost),
+                value = appearance.frost,
+                valueText = "${(appearance.frost * 100).toInt()}%",
+                enabled = appearance.glassEnabled,
+                onValueChange = { AppearanceManager.setFrost(it) },
+            )
 
             // 玻璃通透度：中线=自动（随背景亮度），向右更透、向左更实；毛玻璃关闭时置灰
             val clarity = appearance.glassClarity
@@ -402,14 +402,17 @@ fun ScAppearanceSection() {
                 onValueChange = { AppearanceManager.setGlassClarity(it) },
             )
 
-            SliderRow(
-                label = stringResource(R.string.appearance_glass_refraction),
-                value = appearance.glassRefraction,
-                valueText = "%.2f×".format(appearance.glassRefraction),
-                enabled = appearance.glassEnabled,
-                valueRange = 0f..1.5f,
-                onValueChange = { AppearanceManager.setGlassRefraction(it) },
-            )
+            // 玻璃折射强度仅对液态玻璃生效：毛玻璃已定稿，切到毛玻璃时隐藏该滑块
+            if (appearance.glassStyle == GlassStyle.LIQUID) {
+                SliderRow(
+                    label = stringResource(R.string.appearance_glass_refraction),
+                    value = appearance.glassRefraction,
+                    valueText = "%.2f×".format(appearance.glassRefraction),
+                    enabled = appearance.glassEnabled,
+                    valueRange = 0f..1.5f,
+                    onValueChange = { AppearanceManager.setGlassRefraction(it) },
+                )
+            }
 
             ScSettingDivider()
             AppearanceSwitchRow(

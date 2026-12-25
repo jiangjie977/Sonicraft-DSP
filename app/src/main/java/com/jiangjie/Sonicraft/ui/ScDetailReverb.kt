@@ -431,7 +431,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                             ),
                             fontSize = ScType.S12,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) Color.White else ScColors.TextSub,
+                            color = if (selected) Color.White else ScColors.OnInset,
                             // 四等分 chip：窄屏预设名较长时不折成两行
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -456,7 +456,7 @@ internal fun ScConvolverContent(viewModel: MainViewModel) {
                     text = if (customSelected) stringResource(R.string.rev_custom_ir_sel) else stringResource(R.string.rev_custom_ir),
                     fontSize = ScType.S12,
                     fontWeight = if (customSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (customSelected) Color.White else ScColors.TextSub,
+                    color = if (customSelected) Color.White else ScColors.OnInset,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,

@@ -726,14 +726,22 @@ private fun DrawScope.drawEqEditor(
         val db = EqMath.responseAt(freqs, gs, f, qs = bandQs, types = ts) + preGainDb
         return (h / 2 - (db / rangeF) * (h / 2)).coerceIn(1f, h - 1f)
     }
-    // ---- 频谱双层衬底（Pro-Q 式）：入口灰雾（EQ 前）/ 出口青（EQ 后），
+    // ---- 频谱双层衬底（Pro-Q 式）：入口灰雾（EQ 前）/ 出口灰雾（EQ 后），
     //      两层之差直观呈现 EQ 修正量；衬于网格与曲线之下 ----
-    drawSpectrumArea(spectrumIn, w, h, ScDecorative.EqSpecInFill)
-    drawSpectrumArea(spectrumOut, w, h, ScDecorative.EqSpecOutFill)
+    val dark = ScColors.Page.red < 0.3f
+    // 深色：EQ 前 80% 白度 / EQ 后 60% 白度（沿用原不透明度）；浅色沿用原灰
+    drawSpectrumArea(
+        spectrumIn, w, h,
+        if (dark) ScDecorative.EqSpecInFillDark else ScDecorative.EqSpecInFill,
+    )
+    drawSpectrumArea(
+        spectrumOut, w, h,
+        if (dark) ScDecorative.EqSpecOutFillDark else ScDecorative.EqSpecOutFill,
+    )
     // ---- 双层图例（顶部居中）：指明看哪层——EQ 调整只影响青层（EQ 后）----
     val lgx = w * 0.34f
-    drawRect(ScDecorative.EqLegendIn, Offset(lgx, 4f), Size(14f, 10f))
-    drawRect(ScDecorative.EqLegendOut, Offset(lgx + 84f, 4f), Size(14f, 10f))
+    drawRect(if (dark) ScDecorative.EqLegendInDark else ScDecorative.EqLegendIn, Offset(lgx, 4f), Size(14f, 10f))
+    drawRect(if (dark) ScDecorative.EqLegendOutDark else ScDecorative.EqLegendOut, Offset(lgx + 84f, 4f), Size(14f, 10f))
     drawIntoCanvas { c ->
         val p = android.graphics.Paint().apply {
             color = 0xFF8A8A8A.toInt(); textSize = 18f; isAntiAlias = true
@@ -744,7 +752,6 @@ private fun DrawScope.drawEqEditor(
     // ---- 横向网格：1dB 细格（淡）+ 3dB 主格（较深）+ 左缘 dB 标签 ----
     // 深色主题下原固定浅灰（E4E4E4/BDBDBD）会把频谱与响应曲线淹没，
     // 改用主题语义色低透明度：浅色保持原观感，深色压到近乎不可察觉的细线。
-    val dark = ScColors.Page.red < 0.3f
     val gridFine = if (dark) ScColors.TextMuted.copy(alpha = 0.08f) else ScDecorative.EqGridFineLight
     val gridMajor = if (dark) ScColors.TextMuted.copy(alpha = 0.16f) else ScDecorative.EqGridMajorLight
     val gridZero = if (dark) ScColors.TextMuted.copy(alpha = 0.28f) else ScDecorative.EqGridZeroLight
@@ -1333,13 +1340,13 @@ internal fun ScAutoEqCard(viewModel: MainViewModel, sectionEnabled: Boolean = tr
                             Text(
                                 text = item.name,
                                 fontSize = ScType.S12,
-                                color = ScColors.TextMain,
+                                color = ScColors.OnInset,
                             )
                             Text(
                                 text = stringResource(R.string.eq_item_meta, item.mode, "%+.1f".format(item.preampDb)) +
                                     if (item.name == source) stringResource(R.string.eq_item_active) else "",
                                 fontSize = ScType.S10,
-                                color = ScColors.TextSub,
+                                color = ScColors.OnInset,
                             )
                         }
                         if (!libSelectMode) {

@@ -933,7 +933,7 @@ internal fun ScRackBody(
                     Text(
                         text = if (isPar) stringResource(R.string.ss_parallel_short) else stringResource(R.string.ss_serial),
                         fontSize = ScType.S11,
-                        color = if (isPar) ScColors.Primary else ScColors.TextSub,
+                        color = if (isPar) ScColors.Primary else ScColors.OnInset,
                         modifier = Modifier
                             .padding(start = 8.dp)
                             .clip(RoundedCornerShape(6.dp))
@@ -1041,7 +1041,7 @@ internal fun ScRackBody(
                 value = libQuery,
                 onValueChange = { libQuery = it },
                 singleLine = true,
-                textStyle = TextStyle(fontSize = ScType.S12, color = ScColors.TextMain),
+                textStyle = TextStyle(fontSize = ScType.S12, color = ScColors.OnInset),
                 decorationBox = { inner ->
                     Box(
                         modifier = Modifier
@@ -1052,7 +1052,7 @@ internal fun ScRackBody(
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         if (libQuery.isEmpty()) {
-                            Text(stringResource(R.string.ss_search_placeholder), fontSize = ScType.S12, color = ScColors.TextSub)
+                            Text(stringResource(R.string.ss_search_placeholder), fontSize = ScType.S12, color = ScColors.OnInset)
                         }
                         inner()
                     }

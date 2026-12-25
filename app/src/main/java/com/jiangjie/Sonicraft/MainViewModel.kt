@@ -11,6 +11,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.media.projection.MediaProjection
 import android.net.Uri
 import android.os.Build
@@ -34,6 +35,7 @@ import com.jiangjie.Sonicraft.ui.theme.ThemeModeChoice
 import com.jiangjie.Sonicraft.privilege.BackendKind
 import com.jiangjie.Sonicraft.privilege.ILoopbackProbe
 import com.jiangjie.Sonicraft.privilege.LoopbackProbeCallback
+import com.jiangjie.Sonicraft.privilege.OrphanProbeGuard
 import com.jiangjie.Sonicraft.privilege.PrivilegedClient
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -5720,23 +5722,25 @@ class MainViewModel @Inject constructor(
                     if (errorCode == -2 &&
                         System.currentTimeMillis() - lastTokenRecoveryAt > 60_000L
                     ) {
-                        // 零打断：播放中不 pkill 旧探针（会撤掉在用的路由/打断媒体），
-                        // 只有确认无活跃媒体播放时才允许清理后重试。
+                        // 零打断/通话优先：旧探针令牌与本次连接失配，本进程用它必失败；
+                        // 仅「通话/铃声/闹钟」保护态阻止清理，普通媒体播放不再拦截
+                        // （0.7.5 曾把任意 USAGE_* 活跃音轨都算保护态 → 有播放就永远无法
+                        //  清理自愈，音效开关卡死；修复为仅通话/铃声/闹钟才跳过）。
                         viewModelScope.launch {
-                            // 通话/铃声/闹钟/任何活跃音频播放中都不清理、不重绑（通话优先）
-                            val audioGuard = runCatching {
-                                val r = privileged.runCommand("dumpsys", "audio")
-                                if (r.exitCode != 0 || r.stdout.isBlank()) true
-                                else r.stdout.lineSequence().any {
-                                    it.contains("state:started") && it.contains("usage=USAGE_")
-                                }
-                            }.getOrDefault(true)
-                            if (audioGuard || activeMediaSids().isNotEmpty()) {
-                                writeDiag("旧服务进程（令牌不匹配）但存在活跃音频/播放 → 跳过清理重试（零打断）")
-                            } else {
+                            val audioMode = runCatching {
+                                context.getSystemService(AudioManager::class.java)?.mode
+                            }.getOrNull() ?: AudioManager.MODE_NORMAL
+                            if (OrphanProbeGuard.callOrAlertActive(privileged, audioMode)) {
+                                writeDiag("旧服务进程（令牌不匹配）但处于通话/铃声/闹钟 → 跳过清理重试（通话优先）")
+                            } else if (System.currentTimeMillis() - lastTokenRecoveryAt > 60_000L) {
                                 lastTokenRecoveryAt = System.currentTimeMillis()
                                 writeDiag("旧服务进程（令牌不匹配）→ 清理 loopback_probe 后重试一次")
-                                runCatching { privileged.runCommand("pkill", "-f", "loopback_probe") }
+                                runCatching {
+                                    privileged.runCommand(
+                                        "pkill", "-f",
+                                        "${context.packageName}:${PrivilegedClient.PROBE_SUFFIX}",
+                                    )
+                                }
                                 delay(1_500)
                                 startLoopbackCapture()
                             }

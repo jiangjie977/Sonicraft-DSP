@@ -89,13 +89,18 @@ data class ThemePalette(
 /** 品牌 accent 三色 + 旋钮色：来自 WEcho AppTheme 的 primary 族 */
 private data class Accent(val base: Color, val light: Color, val dark: Color, val knob: Color)
 
+/**
+ * 浅色 accent 三色 + 旋钮色：base 承担按钮/胶囊文字前景，
+ * 统一保证在最暗灰白蒙面 #EAEFF1 上对比度 ≥4.5:1（WCAG AA），
+ * light/dark/knob 保留原渐变层次不动。
+ */
 private val ACCENTS_LIGHT = mapOf(
-    ThemeChoice.DEFAULT to Accent(Color(0xFF448AFF), Color(0xFF79ACFF), Color(0xFF2C5FC4), Color(0xFF5E9BFF)),
+    ThemeChoice.DEFAULT to Accent(Color(0xFF3368BF), Color(0xFF79ACFF), Color(0xFF2C5FC4), Color(0xFF5E9BFF)),
     ThemeChoice.GREEN to Accent(Color(0xFF006D2F), Color(0xFF3D9E63), Color(0xFF004B20), Color(0xFF2E9E5B)),
-    ThemeChoice.AMBER to Accent(Color(0xFFDAA520), Color(0xFFF2C454), Color(0xFF9E7610), Color(0xFFE8B84B)),
+    ThemeChoice.AMBER to Accent(Color(0xFF856514), Color(0xFFF2C454), Color(0xFF9E7610), Color(0xFFE8B84B)),
     ThemeChoice.ROSE to Accent(Color(0xFFB61E40), Color(0xFFE05A78), Color(0xFF8A152F), Color(0xFFD9506F)),
     ThemeChoice.NIGHT to Accent(Color(0xFF2B2B2F), Color(0xFF55555B), Color(0xFF101012), Color(0xFF4A4A50)),
-    ThemeChoice.CORAL to Accent(Color(0xFFD9376E), Color(0xFFF0709C), Color(0xFFA82454), Color(0xFFE85B8C)),
+    ThemeChoice.CORAL to Accent(Color(0xFFC13162), Color(0xFFF0709C), Color(0xFFA82454), Color(0xFFE85B8C)),
     ThemeChoice.LAVENDER to Accent(Color(0xFF6750A4), Color(0xFF9B83D4), Color(0xFF4A3A7A), Color(0xFF8B74C8)),
     ThemeChoice.TEAL to Accent(Color(0xFF006A6A), Color(0xFF2E9A9A), Color(0xFF004848), Color(0xFF168A8A)),
     ThemeChoice.TERRACOTTA to Accent(Color(0xFF8C4A2F), Color(0xFFBC7D5A), Color(0xFF66331E), Color(0xFFA05B3D)),
@@ -114,15 +119,18 @@ private val ACCENTS_DARK = mapOf(
     ThemeChoice.TERRACOTTA to Accent(Color(0xFFFFB596), Color(0xFFFFD3BF), Color(0xFFD18C6B), Color(0xFFFFB596)),
 )
 
-/** 浅色中性面：与现网 ScColors 完全一致（改造前后观感零变化） */
+/**
+ * 浅色中性面：次要文字/语义前景按灰白蒙面 #EAEFF1 上 ≥4.5:1 加深，
+ * 解决浅色下胶囊/凹面块/按钮的灰白底让字发糊的问题；星标保留原亮金色。
+ */
 private val NEUTRAL_LIGHT = ThemePalette(
     primary = Color.Transparent, primaryLight = Color.Transparent,
     primaryDark = Color.Transparent, knobTeal = Color.Transparent,
     page = Color(0xFFF4F7F8), cardTop = Color(0xFFFFFFFF), cardBottom = Color(0xFFFAFCFC),
     inset = Color(0xFFEDF1F3), divider = Color(0xFFE4E9EC),
-    textMain = Color(0xFF1A2B2B), textSub = Color(0xFF7A8A8E), textMuted = Color(0xFF8FA3B2),
-    ok = Color(0xFF2E9E5B), warn = Color(0xFFE0A63A), danger = Color(0xFFD9534F),
-    dangerStrong = Color(0xFFE5484D), star = Color(0xFFE0A63A), glowGreen = Color(0xFF4DFFC8),
+    textMain = Color(0xFF1A2B2B), textSub = Color(0xFF606D70), textMuted = Color(0xFF5E6C75),
+    ok = Color(0xFF237845), warn = Color(0xFF866423), danger = Color(0xFFB44542),
+    dangerStrong = Color(0xFFBE3C40), star = Color(0xFFE0A63A), glowGreen = Color(0xFF4DFFC8),
     pillTealBg = Color(0xFFE2F0F0), pillWarnBg = Color(0xFFFDF3DE),
     pillGoodBg = Color(0xFFE4F4EA), pillNeutralBg = Color(0xFFEAEFF1),
     pillDangerBg = Color(0xFFFCE7E7),
