@@ -51,7 +51,7 @@ fun UpdateCenterDialog() {
         text = {
             Column(
                 modifier = Modifier
-                    .heightIn(max = 360.dp)
+                    .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -61,7 +61,12 @@ fun UpdateCenterDialog() {
                     color = ScColors.TextSub,
                 )
                 if (manifest.note.isNotBlank()) {
-                    Text(text = manifest.note, fontSize = ScType.S13, color = ScColors.TextMain)
+                    Text(
+                        text = manifest.note,
+                        fontSize = ScType.S13,
+                        lineHeight = 19.sp,
+                        color = ScColors.TextMain,
+                    )
                 }
                 when (val d = download) {
                     is DownloadState.Downloading -> {

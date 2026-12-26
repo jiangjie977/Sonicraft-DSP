@@ -59,8 +59,15 @@ object UpdateChecker {
                     if (index > 0) {
                         SonicraftLog.i(TAG, "source ${source.key} succeeded as fallback")
                     }
+                    // 发行说明优先按当前版本从 RELEASE_NOTES.md 动态提取纯文本；
+                    // 拉取失败时保留 update.json 的 note（发版脚本同样生成纯文本）作为兜底。
+                    val notes = fetchReleaseNotes(app, source, result.manifest.versionName)
                     return@withContext UpdateCheckResult.Available(
-                        manifest = result.manifest,
+                        manifest = if (notes.isNullOrBlank()) {
+                            result.manifest
+                        } else {
+                            result.manifest.copy(note = notes)
+                        },
                         source = source,
                         fallbackUsed = index > 0,
                     )
@@ -100,16 +107,55 @@ object UpdateChecker {
         }
     }
 
-    private fun fetchManifest(context: Context, source: UpdateSource, currentName: String): String {
-        val sep = if (source.manifestUrl.contains('?')) '&' else '?'
-        val url = URL(source.manifestUrl + sep + "t=" + System.currentTimeMillis())
+    private fun fetchManifest(context: Context, source: UpdateSource, currentName: String): String =
+        fetchText(
+            context = context,
+            baseUrl = source.manifestUrl,
+            headers = source.extraHeaders,
+            currentName = currentName,
+        )
+
+    /** 按当前源优先、其余源兜底拉取 RELEASE_NOTES.md 的指定版本纯文本。 */
+    private fun fetchReleaseNotes(
+        context: Context,
+        source: UpdateSource,
+        versionName: String,
+    ): String? {
+        val currentName = currentVersionName(context)
+        for (s in source.fallbackOrder()) {
+            val plain = runCatching {
+                val text = fetchText(
+                    context = context,
+                    baseUrl = s.releaseNotesUrl,
+                    headers = mapOf("Cache-Control" to "no-cache"),
+                    currentName = currentName,
+                )
+                UpdateNotes.extractPlain(text, versionName)
+            }.getOrNull()
+            if (!plain.isNullOrBlank()) {
+                SonicraftLog.i(TAG, "release notes loaded from ${s.key} for v$versionName")
+                return plain
+            }
+        }
+        SonicraftLog.w(TAG, "release notes unavailable for v$versionName, using manifest.note")
+        return null
+    }
+
+    private fun fetchText(
+        context: Context,
+        baseUrl: String,
+        headers: Map<String, String>,
+        currentName: String,
+    ): String {
+        val sep = if (baseUrl.contains('?')) '&' else '?'
+        val url = URL(baseUrl + sep + "t=" + System.currentTimeMillis())
         val conn = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             requestMethod = "GET"
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "Sonicraft/${currentName.ifBlank { "unknown" }}")
-            source.extraHeaders.forEach { (k, v) -> setRequestProperty(k, v) }
+            headers.forEach { (k, v) -> setRequestProperty(k, v) }
         }
         try {
             val code = conn.responseCode

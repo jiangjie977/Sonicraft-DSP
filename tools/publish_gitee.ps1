@@ -60,6 +60,54 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Extract the current version section from RELEASE_NOTES.md and convert to plain
+# text for the in-app OTA dialog (no raw Markdown, no mid-sentence truncation).
+# Keep this script pure ASCII: full-width brackets are built from code points.
+function Convert-ReleaseNotesToPlain([string]$md, [string]$ver) {
+    $lb = [char]0x3010
+    $rb = [char]0x3011
+    $lines = ($md -replace "`r`n", "`n").Split("`n")
+    $prefix = "## v$ver"
+    $start = -1
+    for ($i = 0; $i -lt $lines.Length; $i++) {
+        $t = $lines[$i].TrimStart()
+        if ($t.StartsWith($prefix)) {
+            $rest = $t.Substring($prefix.Length)
+            if ($rest.Length -eq 0 -or (-not [char]::IsLetterOrDigit($rest[0]) -and $rest[0] -ne '.')) {
+                $start = $i; break
+            }
+        }
+    }
+    if ($start -lt 0) { return "" }
+    $end = $lines.Length
+    for ($j = $start + 1; $j -lt $lines.Length; $j++) {
+        if ($lines[$j].TrimStart().StartsWith("## v")) { $end = $j; break }
+    }
+    $out = New-Object System.Collections.Generic.List[string]
+    for ($k = $start; $k -lt $end; $k++) {
+        $t = $lines[$k].Trim()
+        if ($t.StartsWith("## v") -and $out.Count -eq 0) {
+            $clean = $t.Substring(3).Trim()
+        } elseif ($t.StartsWith("### ")) {
+            $clean = "$lb" + $t.Substring(4).Trim() + "$rb"
+        } elseif ($t.StartsWith("> ")) {
+            $clean = $t.Substring(2).Trim()
+        } elseif ($t.StartsWith("# ")) {
+            $clean = ""
+        } elseif ($t.StartsWith("- ")) {
+            $clean = "- " + $t.Substring(2).Trim()
+        } elseif ($t.Length -eq 0) {
+            $clean = ""
+        } else {
+            $clean = $t
+        }
+        $clean = $clean -replace '\*\*([^*]+)\*\*', '$1' -replace '`([^`]+)`', '$1' -replace '\[([^\]]+)\]\([^)]+\)', '$1'
+        if ($clean.Length -eq 0 -and $out.Count -gt 0 -and $out[$out.Count - 1].Length -eq 0) { continue }
+        $out.Add($clean)
+    }
+    return ($out -join "`n").Trim()
+}
+
 $src = "D:\OPEN\DSP"
 $dst = "D:\OPEN\DSP-GITEE"
 $gh = "https://github.com/jiangjie977/Sonicraft-DSP"
@@ -120,8 +168,8 @@ if ($ApkPath) {
     if (-not $noteText) {
         $rn = Join-Path $src "RELEASE_NOTES.md"
         if (Test-Path $rn) {
-            $noteText = [IO.File]::ReadAllText($rn, [Text.Encoding]::UTF8).Trim()
-            if ($noteText.Length -gt 700) { $noteText = $noteText.Substring(0, 700) + "..." }
+            $md = [IO.File]::ReadAllText($rn, [Text.Encoding]::UTF8)
+            $noteText = Convert-ReleaseNotesToPlain -md $md -ver $verName
         }
     }
     & (Join-Path $src "tools\update_manifest.ps1") -ApkPath $ApkPath -DownloadUrl $dlUrl -OutFile $manifestSrc -Note $noteText -RepoRoot $src

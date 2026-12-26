@@ -2,8 +2,10 @@ package com.jiangjie.Sonicraft
 
 import com.jiangjie.Sonicraft.update.ApkVerifier
 import com.jiangjie.Sonicraft.update.UpdateChecker
+import com.jiangjie.Sonicraft.update.UpdateNotes
 import com.jiangjie.Sonicraft.update.UpdateSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -83,5 +85,35 @@ class UpdateLogicTest {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
             ApkVerifier.sha256Hex("abc".toByteArray(Charsets.UTF_8)),
         )
+    }
+
+    @Test
+    fun releaseNotesExtractsVersionPlainText() {
+        val md = """
+            # 发行说明
+
+            ## v0.7.6 · 2026-12-25
+
+            > 正式版。玻璃材质通透化。
+
+            ### 一、玻璃材质
+            - **液态玻璃真正通透**：零模糊、零卡面底色。
+            - 底部工具栏与卡片同源。
+
+            ### 升级说明
+            - **同签名覆盖安装**。
+
+            ## v0.7.5 · 2026-12-24
+            > 旧版本内容不应出现。
+        """.trimIndent()
+        val plain = UpdateNotes.extractPlain(md, "0.7.6")
+        assertTrue(plain.startsWith("v0.7.6 · 2026-12-25"))
+        assertTrue(plain.contains("【一、玻璃材质】"))
+        assertTrue(plain.contains("- 液态玻璃真正通透：零模糊、零卡面底色。"))
+        assertTrue(plain.contains("【升级说明】"))
+        assertFalse(plain.contains("#"))
+        assertFalse(plain.contains("**"))
+        assertFalse(plain.contains("0.7.5"))
+        assertFalse(plain.contains("旧版本内容"))
     }
 }

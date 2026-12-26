@@ -21,12 +21,15 @@ enum class UpdateSource(
     val key: String,
     @StringRes val labelRes: Int,
     val manifestUrl: String,
+    /** 发行说明源文件（按版本段提取纯文本，不依赖 update.json 的静态 note）。 */
+    val releaseNotesUrl: String,
     val extraHeaders: Map<String, String> = emptyMap(),
 ) {
     GITEE(
         key = "gitee",
         labelRes = R.string.update_source_gitee,
         manifestUrl = "https://gitee.com/jiangjie977/Sonicraft-DSP/raw/master/update.json",
+        releaseNotesUrl = "https://gitee.com/jiangjie977/Sonicraft-DSP/raw/master/RELEASE_NOTES.md",
         extraHeaders = mapOf(
             "Accept" to "application/json",
             "Cache-Control" to "no-cache",
@@ -36,6 +39,7 @@ enum class UpdateSource(
         key = "github",
         labelRes = R.string.update_source_github,
         manifestUrl = "https://raw.githubusercontent.com/jiangjie977/Sonicraft-DSP/main/update.json",
+        releaseNotesUrl = "https://raw.githubusercontent.com/jiangjie977/Sonicraft-DSP/main/RELEASE_NOTES.md",
         extraHeaders = mapOf(
             "Accept" to "application/json",
             "Cache-Control" to "no-cache",
