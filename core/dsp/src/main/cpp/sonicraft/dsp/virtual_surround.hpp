@@ -5,6 +5,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <vector>
 
@@ -114,14 +115,40 @@ class VirtualSurroundNode final : public DspNode {
     hrtf_model_.Reset();
     post_.Reset();
     room_.Reset();
+    for (int k = 0; k < 4; ++k) up_sq_[k] = 0.0f;
+    for (int j = 0; j < 12; ++j) spk_sq_[j] = 0.0f;
     for (int i = 0; i < kErSize; ++i) { er_l_[i] = 0.0f; er_r_[i] = 0.0f; }
     er_pos_ = 0;
     er_lp_l_ = 0.0f;
     er_lp_r_ = 0.0f;
   }
 
-  void SetBypass(bool bypass) override { bypass_ = bypass; }
+  void SetBypass(bool bypass) override {
+    bypass_ = bypass;
+    state_[kStateBypass].store(bypass ? 1.0f : 0.0f, std::memory_order_relaxed);
+  }
   bool Bypassed() const override { return bypass_; }
+
+  /**
+   * 上混方位只读快照（诊断页 3D 锚点图用；音频线程仅写原子，UI 线程只读，无锁无分配）。
+   * 0=decoder_id(0=经典矩阵 1=HOA 2=VBAP 3=虚拟5.1 -1=未启用)
+   * 1=steer_low(左−右归一，正=左强) 2=steer_high 3=corr(-1~1) 4=front_dom(0~1)
+   * 5..16=12 路能量 RMS，按当前解码器布局：
+   *   经典矩阵：5..11=FL,FR,C,SL,SR,CS,LFE；12..15=上方 4 路(+35°)；16=0
+   *   HOA/VBAP：5..16=12 只虚拟扬声器 B 布局（H0..H315, UFL/UFR/UBL/UBR）
+   * 17=bypass(1=旁路/未工作)。
+   */
+  static constexpr int kStateCount = 18;
+  static constexpr int kStateDecoder = 0;
+  static constexpr int kStateUp0 = 12;
+  static constexpr int kStateBypass = 17;
+  std::array<float, kStateCount> UpmixState() const {
+    std::array<float, kStateCount> s{};
+    for (int i = 0; i < kStateCount; ++i) {
+      s[i] = state_[i].load(std::memory_order_relaxed);
+    }
+    return s;
+  }
 
   void SetParam(int param_id, float value) override {
     if (param_id < 0 || param_id >= vs::kParamCount) return;
@@ -204,7 +231,14 @@ class VirtualSurroundNode final : public DspNode {
     }
 
     const bool want = param_[vs::kParamEnabled] > 0.5f && !bypass_;
-    if (!want && render_gain_ <= 0.0f) return;  // 完全旁路：逐样本透传，零开销
+    if (!want && render_gain_ <= 0.0f) {
+      for (int i = 5; i < 17; ++i) state_[i].store(0.0f, std::memory_order_relaxed);
+      for (int k = 0; k < 4; ++k) up_sq_[k] = 0.0f;
+      for (int j = 0; j < 12; ++j) spk_sq_[j] = 0.0f;
+      state_[kStateDecoder].store(-1.0f, std::memory_order_relaxed);
+      state_[kStateBypass].store(1.0f, std::memory_order_relaxed);
+      return;  // 完全旁路：逐样本透传，零开销
+    }
 
     // HRTF 模型：0 = 参数化（默认，低算力）；1..5 = 实测 IR（557 tap 卷积）
     const int hrtf_model = static_cast<int>(param_[vs::kParamHrtfModel] + 0.5f);
@@ -392,10 +426,47 @@ class VirtualSurroundNode final : public DspNode {
         }
       }
     }
-
+    PublishState(frames);
   }
 
  private:
+  /** 每块末尾按当前解码器导出 12 路能量与 steering 快照（无分配） */
+  void PublishState(int frames) {
+    state_[kStateDecoder].store(static_cast<float>(render_decoder_), std::memory_order_relaxed);
+    state_[1].store(decoder_.steer_low(), std::memory_order_relaxed);
+    state_[2].store(decoder_.steer_high(), std::memory_order_relaxed);
+    state_[3].store(decoder_.corr(), std::memory_order_relaxed);
+    state_[4].store(decoder_.front_dom(), std::memory_order_relaxed);
+    const float inv = frames > 0 ? 1.0f / static_cast<float>(frames) : 0.0f;
+    if (render_decoder_ == 0) {
+      // 经典矩阵：7 声道 + 上方 4 路（+35°）
+      for (int c = 0; c < vs::kChannelCount; ++c) {
+        double sq = 0.0;
+        const float* p = ch_ptr_[static_cast<std::size_t>(c)];
+        for (int i = 0; i < frames; ++i) sq += static_cast<double>(p[i]) * p[i];
+        const float rms = static_cast<float>(std::sqrt(sq * inv));
+        const float prev = state_[5 + c].load(std::memory_order_relaxed);
+        state_[5 + c].store(prev + 0.3f * (rms - prev), std::memory_order_relaxed);
+      }
+      for (int k = 0; k < 4; ++k) {
+        const float rms = static_cast<float>(std::sqrt(up_sq_[k] * inv));
+        const float prev = state_[kStateUp0 + k].load(std::memory_order_relaxed);
+        state_[kStateUp0 + k].store(prev + 0.3f * (rms - prev), std::memory_order_relaxed);
+        up_sq_[k] = 0.0f;
+      }
+      state_[16].store(0.0f, std::memory_order_relaxed);
+    } else {
+      // HOA / VBAP：12 只虚拟扬声器 B 布局（RenderAmbiSample 中累计）
+      for (int j = 0; j < vs::HoaDecoder::kSpeakers; ++j) {
+        const float rms = static_cast<float>(std::sqrt(spk_sq_[j] * inv));
+        const float prev = state_[5 + j].load(std::memory_order_relaxed);
+        state_[5 + j].store(prev + 0.3f * (rms - prev), std::memory_order_relaxed);
+        spk_sq_[j] = 0.0f;
+      }
+    }
+    state_[kStateBypass].store(bypass_ ? 1.0f : 0.0f, std::memory_order_relaxed);
+  }
+
   void DecodeFrames(const float* l, const float* r, int frames) {
     for (int i = 0; i < frames; ++i) {
       float out[vs::kChannelCount];
@@ -474,6 +545,7 @@ class VirtualSurroundNode final : public DspNode {
             const int src = kUpSrc[k];
             const float x = layout_[static_cast<std::size_t>(src) * max_frames_ + i] * gain[src];
             const float hf = hf_hp_[static_cast<std::size_t>(k)].Process(x) * height * 0.5f;
+            up_sq_[k] += hf * hf;  // 上方 4 路真实能量（供 3D 锚点图高度层）
             float ul = 0.0f, ur = 0.0f;
             hrtf_up_[static_cast<std::size_t>(k)].ProcessSample(hf, &ul, &ur);
             wet_l += ul;
@@ -552,6 +624,7 @@ class VirtualSurroundNode final : public DspNode {
     float wl = 0.0f;
     float wr = 0.0f;
     for (int j = 0; j < vs::HoaDecoder::kSpeakers; ++j) {
+      spk_sq_[j] += spk[j] * spk[j];  // 当前解码器虚拟扬声器真实能量
       float hl = 0.0f;
       float hr = 0.0f;
       hrtf_ambi_[static_cast<std::size_t>(j)].ProcessSample(spk[j], &hl, &hr);
@@ -637,6 +710,10 @@ class VirtualSurroundNode final : public DspNode {
   /** 当前已生效的 HRTF 模型（-1 = 未下发） */
   int hrtf_model_applied_ = -1;
   vs::LocalizationSelfTest::Report last_report_{};
+  /** 上混方位原子快照，见 UpmixState() */
+  std::array<std::atomic<float>, kStateCount> state_{};
+  float up_sq_[4]{};      // 经典路径上方 4 路能量平方和，PublishState 后清零
+  float spk_sq_[12]{};    // HOA/VBAP 12 虚拟扬声器能量平方和，PublishState 后清零
 };
 
 }  // namespace sonicraft::dsp

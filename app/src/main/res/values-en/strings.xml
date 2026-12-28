@@ -13,6 +13,7 @@
     <string name="common_delete">Delete</string>
     <string name="common_apply">Apply</string>
     <string name="common_save">Save</string>
+    <string name="common_reset_default">Reset to defaults</string>
     <string name="common_search">Search</string>
 
     <!-- Effect names (effect cards / detail titles) -->
@@ -109,7 +110,9 @@
     <string name="vocal_clarity_mode_natural">Natural</string>
     <string name="vocal_clarity_mode_ozone">OZone+</string>
     <string name="vocal_clarity_mode_hifi">Hi-Fi</string>
-    <string name="vocal_clarity_info">Three linear high-frequency lift modes (no harmonics): Natural = first-order difference sharpening; OZone+ = sharpening + 4.5 kHz high shelf; Hi-Fi = 4.5 kHz high shelf only.</string>
+    <string name="vocal_clarity_mode_treble">Treble boost</string>
+    <string name="vocal_clarity_freq">Treble frequency %1$s Hz</string>
+    <string name="vocal_clarity_info">Four linear high-frequency lift modes (no harmonics): Natural = first-order difference sharpening; OZone+ = sharpening + 4.5 kHz high shelf; Hi-Fi = 4.5 kHz high shelf; Treble boost = adjustable high shelf (8 kHz default, 1:1 gain).</string>
     <string name="home_pick_takeover_title">Select apps to take over (mute original)</string>
     <string name="home_pick_exclude_title">Select apps to exclude (not captured)</string>
     <string name="home_pick_empty">No selectable third-party apps found</string>
@@ -160,6 +163,22 @@
     <string name="dev_diag_lb_level">Loopback level: %1$s</string>
     <string name="dev_diag_lb_level_live"> (capturing)</string>
     <string name="dev_diag_lb_level_silent"> (silent)</string>
+    <string name="dev_upmix_anchor_title">Upmix Direction Anchors</string>
+    <string name="dev_upmix_decoder_classic">Classic Matrix</string>
+    <string name="dev_upmix_decoder_hoa">HOA</string>
+    <string name="dev_upmix_decoder_vbap">VBAP</string>
+    <string name="dev_upmix_decoder_virtual51">Virtual 5.1</string>
+    <string name="dev_upmix_decoder_s71">7.1 Surround</string>
+    <string name="dev_upmix_decoder_none">Inactive</string>
+    <string name="dev_upmix_anchor_hint">Shows the active decoder layout and live channel energy. Drag to orbit, pinch to zoom 4 height layers</string>
+    <string name="dev_upmix_anchor_freeze">Freeze</string>
+    <string name="dev_upmix_anchor_resume">Resume</string>
+    <string name="dev_upmix_anchor_reset_view">Reset view</string>
+    <string name="dev_upmix_anchor_axis">X right · Y height · Z front | Height layers: Top +90° / Upper +30° / Lower −30° / Bottom −90°; blue=front/low, orange=rear/high, purple=upper</string>
+    <string name="dev_upmix_anchor_off">No active upmix decoder (bypassed)</string>
+    <string name="dev_upmix_anchor_virtual51">Virtual 5.1 node: live upmixed 5.1 six-channel energy</string>
+    <string name="dev_upmix_anchor_s71">7.1 Surround: live upmixed 8-channel energy (incl. LFE)</string>
+    <string name="dev_upmix_anchor_stats">Azimuth %1$+.0f° · Coherence %2$.2f · Front dominance %3$.2f</string>
     <string name="dev_cap_policy_title">Capture policy (all apps)</string>
     <string name="dev_cap_scanning">Scanning…</string>
     <string name="dev_cap_scan">Scan</string>
@@ -380,6 +399,15 @@
     <string name="lows_vbass_warn_body">This algorithm uses psychoacoustic modeling to enhance bass and is meant for small speakers. On headphones it tends to sound muddy and distorted; please keep it off in headphone mode.</string>
     <string name="lows_continue">Continue anyway</string>
     <string name="lows_close_warn">Dismiss reminder</string>
+    <string name="lows_section_lowcut">Low Cut (Speaker)</string>
+    <string name="lows_lowcut_freq">Cutoff Hz</string>
+    <string name="lows_lowcut_slope">Slope dB/oct</string>
+    <string name="lows_lowcut_depth">Max Depth dB</string>
+    <string name="lows_lowcut_info">Removes bass below 0–300 Hz to relieve small speakers and reduce distortion or driver overload. Cutoff = where to cut (0 = off); Slope = how steep (6/12/18/24 dB/oct); Max Depth = maximum attenuation in dB (0 = transparent). Recommended for speaker output only: switching to headphones automatically turns it off and asks for confirmation. When Virtual Bass is also on, its generated low-frequency harmonics are cut as well.</string>
+    <string name="lows_lowcut_warn_title">Low Cut is meant for speakers</string>
+    <string name="lows_lowcut_warn_body">Current output is headphones. Low Cut removes content below %1$s Hz (slope %2$s dB/oct, max depth %3$s dB), which makes bass noticeably thin and drums lose punch on headphones (it can reduce driver overload). Enable it anyway in headphone mode?</string>
+    <string name="lows_lowcut_enable_anyway">Enable anyway</string>
+    <string name="lows_lowcut_keep_off">Keep off</string>
     <string name="eq_bands_count">Bands %1$d</string>
     <string name="eq_add_band">+ Band</string>
     <string name="eq_remove_band">- Band</string>
@@ -460,13 +488,17 @@
     <string name="sur_downmix">Downmix encode strength</string>
     <string name="sur_dec_ambisonic">Decoder: Ambisonic</string>
     <string name="sur_decode_type">Decode method</string>
-    <string name="sur_hoa">HOA (spherical harmonics)</string>
-    <string name="sur_vbap">VBAP (panning)</string>
+    <string name="sur_hoa">HOA</string>
+    <string name="sur_vbap">VBAP</string>
+    <string name="sur_virtual51">Virtual 5.1</string>
+    <string name="sur_virtual51_strength">Surround strength</string>
+    <string name="sur_virtual51_width">Sound width</string>
+    <string name="sur_virtual51_center">Center focus</string>
     <string name="sur_vbap_spread">VBAP spread</string>
     <string name="sur_focus">Front focus</string>
     <string name="sur_height_strength">Height strength</string>
     <string name="sur_spread">Surround spread</string>
-    <string name="sur_ambi_info">2nd-order spherical harmonic (9-channel) encoding → 12 virtual speaker decoding, max-rE windowing suppresses sidelobes. Mutually exclusive with 「Classic Surround」: both share one renderer node and differ only in decode method.</string>
+    <string name="sur_ambi_info">Decode methods: HOA (2nd-order spherical harmonics + 12 virtual speakers + HRTF), VBAP (10 sources panned to 12 speakers + HRTF), and Virtual 5.1 (stereo upmix to 5.1 → Ambisonics encode/decode → headphone crosstalk cancellation). Mutually exclusive with 「Classic Surround」 and 「7.1 Surround」.</string>
     <string name="sur_dec_71">Decoder: 7.1 Surround</string>
     <string name="sur_upmix">Upmix strength</string>
     <string name="sur_externalize">Externalization</string>
@@ -523,7 +555,12 @@
     <string name="sur_fb_note"> (deeper 8k notch at rear)</string>
     <string name="sur_speed">Speed</string>
     <string name="sur_3d_info">Standalone effect: stereo → binaural HRTF (SADIE II measured data, 19 elevation layers × 828 IRs, 64-tap minimum phase + separate ITD). Mutually exclusive with Classic Surround / Ambisonic / 7.1 (one of four); when off the whole node is bypassed and other effects are unaffected. Drag the anchor on the azimuth disc, or draw in Fixed position; spin/random modes move automatically by speed.</string>
-    <string name="sur_diff_delay">Right-channel delay: %1$s ms · 0 = as-is; higher shifts image left</string>
+    <string name="sur_diff_delay">Delay: %1$s ms</string>
+    <string name="sur_diff_mode_classic">Classic</string>
+    <string name="sur_diff_mode_center">Dual delay</string>
+    <string name="sur_diff_mode_hint">Classic: stronger difference but shifts center; Dual delay: per-channel 250Hz split + HF delay, no cross-feed</string>
+    <string name="sur_diff_side_right">Delay right</string>
+    <string name="sur_diff_side_left">Delay left</string>
     <string name="sur_deg_front">Front 0°</string>
     <string name="sur_deg_back">Back 180°</string>
     <string name="sur_deg_left">Left -90°</string>
@@ -762,4 +799,9 @@
     <string name="update_verify_sha">Update package SHA-256 mismatch</string>
     <string name="update_verify_exception">Error parsing update package: %1$s</string>
     <string name="update_verify_failed">Update package verification failed</string>
+    <string name="effect_headphone_surround">Headphone Surround</string>
+    <string name="headphone_surround_strength">Strength</string>
+    <string name="headphone_surround_itd_knob">ITD ms</string>
+    <string name="headphone_surround_bright_knob">Brightness dB</string>
+    <string name="headphone_surround_info">HRIR-convolution headphone virtual surround with 5 strength levels (L0–L4 use different convolution kernels), supporting 44.1 kHz and 48 kHz. Stereo shift (±1 ms) delays one ear to steer the image (positive = right); Brightness (±6 dB, 6 kHz high shelf) lifts or cuts treble. Mutually exclusive with Classic, Ambisonic and 7.1 surround.</string>
 </resources>

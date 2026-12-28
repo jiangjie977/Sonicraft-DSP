@@ -512,6 +512,63 @@ internal fun ScVirtualBassDetailContent(viewModel: MainViewModel) {
 }
 
 /**
+ * 低切（扬声器）详情内容。作为「低频管家」组里的**槽卡内容**渲染，自身不包 ScCard。
+ *
+ * 三个旋钮（控制维度互相正交）：
+ *   · 切割频率 0~300 Hz（0 = 不切，逐位透传；默认 150）
+ *   · 斜率 6/12/18/24 dB/oct 四档（steps 旋钮，value = 档位索引 0..3；默认 24）
+ *   · 最大深度 0~60 dB（低频平台的最大衰减量，0 = 透明；默认 30）
+ *
+ * 仅扬声器模式推荐：切入耳机时由 ViewModel 自动旁路并挂起风险确认，
+ * 开关点击走风险弹框。
+ */
+@Composable
+internal fun ScLowCutDetailContent(viewModel: MainViewModel) {
+    val freq by viewModel.lowCutFreqHz.collectAsStateWithLifecycle()
+    val slope by viewModel.lowCutSlope.collectAsStateWithLifecycle()
+    val depth by viewModel.lowCutDepthDb.collectAsStateWithLifecycle()
+
+    Column(
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            ScKnob(
+                label = stringResource(R.string.lows_lowcut_freq),
+                value = freq,
+                min = 0f, max = 300f,
+                signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
+                compact = true, resetValue = 150f,
+                format = { "%.0f".format(it) },
+                onValueChange = { viewModel.setLowCutFreqHz(it) },
+            )
+            ScKnob(
+                label = stringResource(R.string.lows_lowcut_slope),
+                value = slope,
+                min = 0f, max = 3f,
+                signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
+                compact = true, steps = 4, resetValue = 3f,
+                format = { v -> "%.0f".format(6f * (v.roundToInt().coerceIn(0, 3) + 1)) },
+                onValueChange = { viewModel.setLowCutSlope(it) },
+            )
+            ScKnob(
+                label = stringResource(R.string.lows_lowcut_depth),
+                value = depth,
+                min = 0f, max = 60f,
+                signed = false, sizeDp = 83, textScale = 0.5f, labelSize = 14f,
+                compact = true, resetValue = 30f,
+                format = { "%.0f".format(it) },
+                onValueChange = { viewModel.setLowCutDepthDb(it) },
+            )
+        }
+        ScInfoChip(body = stringResource(R.string.lows_lowcut_info), title = stringResource(R.string.effect_lowfreq))
+    }
+}
+
+/**
  * 低频管家详情：动态低音 + 低音增强 + 虚拟低音。
  *
  * 前两个**与输出设备无关**（分频重构 / M/S+EQ+瞬态），第三个**只适合外放**。
@@ -529,15 +586,31 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
     val virtualBassEnabled by viewModel.virtualBassEnabled.collectAsStateWithLifecycle()
     val sectionEnabled by viewModel.lowfreqSectionEnabled.collectAsStateWithLifecycle()
     val bassEnhanceEnabled by viewModel.bassEnhanceEnabled.collectAsStateWithLifecycle()
+    val lowCutEnabled by viewModel.lowCutEnabled.collectAsStateWithLifecycle()
+    val lowCutFreq by viewModel.lowCutFreqHz.collectAsStateWithLifecycle()
+    val lowCutSlope by viewModel.lowCutSlope.collectAsStateWithLifecycle()
+    val lowCutDepth by viewModel.lowCutDepthDb.collectAsStateWithLifecycle()
+    val lowCutRiskPrompt by viewModel.lowCutRiskPrompt.collectAsStateWithLifecycle()
+    val currentOutput by viewModel.currentOutput.collectAsStateWithLifecycle()
+    // 与 OutputDeviceMonitor.isSpeakerOutput() 同口径：只有 key=="speaker" 算扬声器
+    val lowCutHeadphone = currentOutput.key != "speaker"
 
     // 折叠默认跟随各自开关：开 -> 展开，关 -> 收起
     val dynGate = dynamicBassEnabled && sectionEnabled
     val beGate = bassEnhanceEnabled && sectionEnabled
     val vbGate = virtualBassEnabled && sectionEnabled
+    val lcGate = lowCutEnabled && sectionEnabled
     var dynExpanded by rememberExpandedFollowing(dynGate, "dyn")
     var beExpanded by rememberExpandedFollowing(beGate, "be")
     var vbExpanded by rememberExpandedFollowing(vbGate, "vb")
+    var lcExpanded by rememberExpandedFollowing(lcGate, "lc")
     var showHeadphoneWarning by remember { mutableStateOf(false) }
+    var showLowCutWarning by remember { mutableStateOf(false) }
+
+    // 设备切到耳机时 ViewModel 已自动旁路并挂起提示 → 这里消费并弹风险确认
+    LaunchedEffect(lowCutRiskPrompt) {
+        if (lowCutRiskPrompt) showLowCutWarning = true
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // ---- 槽 1：动态低音（耳机）----
@@ -645,6 +718,90 @@ internal fun ScLowfreqGroupDetail(viewModel: MainViewModel) {
             }
         }
 
+        // ---- 槽 4：低切（扬声器）----
+        // 仅扬声器模式推荐：切入耳机时 ViewModel 自动旁路并挂起风险确认；
+        // 耳机下点开关也走同一风险弹框（确认后才真正开启，不做"不再提醒"记忆）。
+        ScCard(
+            padded = false,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (!lcExpanded) Modifier.clickable { lcExpanded = true } else Modifier),
+        ) {
+            Column(
+                modifier = Modifier.padding(
+                    start = 20.dp,
+                    end = 20.dp,
+                    bottom = if (lcExpanded) 20.dp else 0.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                ScSlotHeader(
+                    title = stringResource(R.string.lows_section_lowcut),
+                    checked = lowCutEnabled && sectionEnabled,
+                    onCheckedChange = {
+                        if (lowCutEnabled) {
+                            viewModel.setLowCutEnabled(false)
+                            viewModel.clearLowCutRiskPrompt()
+                            showLowCutWarning = false
+                        } else if (lowCutHeadphone) {
+                            showLowCutWarning = true
+                        } else {
+                            viewModel.setLowCutEnabled(true)
+                        }
+                    },
+                    switchEnabled = sectionEnabled,
+                    expanded = lcExpanded,
+                    onToggleExpand = { lcExpanded = !lcExpanded },
+                )
+                if (lcExpanded) {
+                    ScLowCutDetailContent(viewModel)
+                }
+            }
+        }
+
+    }
+
+    // ---- 耳机下的低切风险确认（切入耳机自动旁路后 / 耳机下点开时）----
+    if (showLowCutWarning) {
+        val warnSlope = 6 * (lowCutSlope.roundToInt().coerceIn(0, 3) + 1)
+        ScAlertDialog(
+            onDismissRequest = {
+                // 点外部 = 保持关闭（并撤销挂起事件）
+                showLowCutWarning = false
+                viewModel.clearLowCutRiskPrompt()
+            },
+            title = { Text(stringResource(R.string.lows_lowcut_warn_title), fontSize = ScType.S16) },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.lows_lowcut_warn_body,
+                        "%.0f".format(lowCutFreq),
+                        warnSlope.toString(),
+                        "%.0f".format(lowCutDepth),
+                    ),
+                    fontSize = ScType.S12,
+                    color = ScColors.TextSub,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.setLowCutEnabled(true)
+                        viewModel.clearLowCutRiskPrompt()
+                        showLowCutWarning = false
+                    },
+                ) { Text(stringResource(R.string.lows_lowcut_enable_anyway)) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        // 「保持关闭」= 维持自动旁路后的关闭状态（不开启）
+                        viewModel.clearLowCutRiskPrompt()
+                        showLowCutWarning = false
+                    },
+                ) { Text(stringResource(R.string.lows_lowcut_keep_off)) }
+            },
+        )
     }
 
     // ---- 耳机下的风险提示（独立警告框：正文直接呈现，不再套「说明」入口）----

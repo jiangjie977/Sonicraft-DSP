@@ -260,9 +260,9 @@ class StereoSpatialDecoder {
     float sl = sur_lp_l_.Process(sur_hp_l_.Process(diff)) * sur_matrix_ * surround_gain_;
     float sr = sur_lp_r_.Process(sur_hp_r_.Process(-diff)) * sur_matrix_ * surround_gain_;
     // steering 仅用于"前置主导时抑制环绕"，不再决定左右分配
-    float front_dom = std::fabs(steer_low);
-    if (front_dom > 1.0f) front_dom = 1.0f;
-    const float surround_damp = 1.0f - 0.35f * front_dom;
+    front_dom_ = std::fabs(steer_low);
+    if (front_dom_ > 1.0f) front_dom_ = 1.0f;
+    const float surround_damp = 1.0f - 0.35f * front_dom_;
     sl *= surround_damp;
     sr *= surround_damp;
 
@@ -410,6 +410,10 @@ class StereoSpatialDecoder {
   /** 最近一次的 steering（正 = 声源偏右），供动态方位角使用 */
   float steer_low() const { return dir_low_; }
   float steer_high() const { return dir_high_; }
+  /** 上混方位探针：相关系数与前置主导度（供诊断页锚点图只读快照） */
+  float corr() const { return corr_; }
+  float corr_low() const { return corr_low_; }
+  float front_dom() const { return front_dom_; }
 
   static constexpr float kCrossoverHz = 2000.0f;
   static constexpr float kLfeHz = 80.0f;
@@ -494,6 +498,7 @@ class StereoSpatialDecoder {
   float e_diff_ = 0.0f;
   float corr_ = 1.0f;
   float corr_low_ = 1.0f;   // 低频段相关性（双频段方向控制）
+  float front_dom_ = 0.0f;  // 前置主导度（0~1）
   float e_sum_low_ = 0.0f;
   float e_diff_low_ = 0.0f;    // 初值取 1（按居中处理）：首帧不混入，避免开头泄漏人声
   float corr_alpha_ = 0.000417f;

@@ -77,6 +77,15 @@ interface AudioEngine {
     /** 空间环绕声像定位自检（非实时；返回多行文本报告）。默认空实现。 */
     fun vsSelfTest(): String = ""
 
+    /** 耳机环绕节点运行状态探针（非实时诊断）。默认空实现。 */
+    fun hsProbe(): String = ""
+
+    /** 虚拟 5.1 节点运行状态探针（非实时诊断）。默认空实现。 */
+    fun ambi51Probe(): String = ""
+
+    /** 矩阵环绕上混方位只读快照（18 项；[0]=解码器 id，[17]=1 旁路，5..16=12 路能量）。默认全旁路。 */
+    fun upmixState(): FloatArray = FloatArray(18) { 0f }.also { it[0] = -1f; it[17] = 1f }
+
     /**
      * 自定义脚本效果器：下发类 C（SCVM）脚本源。非实时线程调用；
      * 旁路状态下即时重载，否则下次引擎重建生效。默认空实现。
@@ -215,45 +224,67 @@ interface AudioEngine {
         const val DYNAMIC_BASS_NODE_INDEX = 5
         const val VIRTUAL_BASS_NODE_INDEX = 6
         const val BASS_ENHANCE_NODE_INDEX = 7
-        const val COMPRESSOR_NODE_INDEX = 8
-        const val MULTIBAND_NODE_INDEX = 9
+
+        /**
+         * 低切（扬声器）：低频管家收尾节点，切掉 0~300 Hz 低频。
+         * 位于低音增强之后、压缩器之前（放前面会被低音增强/虚拟低音补回低频而失效）。
+         * 默认 bypass=true，由 prefs `low_cut_enabled` 控制；参数 id 见 [LOW_CUT_PARAM_*]。
+         */
+        const val LOW_CUT_NODE_INDEX = 8
+
+        const val COMPRESSOR_NODE_INDEX = 9
+        const val MULTIBAND_NODE_INDEX = 10
 
         /** 多段参数个数（[0,20) 为可调参数 id）。单一真相源，Kotlin 侧引用本常量 */
         const val MULTIBAND_PARAM_COUNT = 20
-        const val CONVOLVER_NODE_INDEX = 10
-        const val ALGORITHMIC_REVERB_NODE_INDEX = 11
-        const val STEREO_WIDTH_NODE_INDEX = 12
-        const val OUTPUT_GAIN_NODE_INDEX = 13
+        const val CONVOLVER_NODE_INDEX = 11
+        const val ALGORITHMIC_REVERB_NODE_INDEX = 12
+        const val STEREO_WIDTH_NODE_INDEX = 13
+        const val OUTPUT_GAIN_NODE_INDEX = 14
 
         /**
          * 自定义脚本效果器：位于 OutputGain 之后、Limiter 之前，
          * 保证 Limiter 仍是绝对末级（用户脚本 boost 也会被限幅兜住）。
          * 默认 bypass=true，由 prefs `script_effect_enabled` 控制。
          */
-        const val SCRIPT_EFFECT_NODE_INDEX = 14
+        const val SCRIPT_EFFECT_NODE_INDEX = 15
 
-        /** Limiter 绝对末级（index 15）。 */
         /**
      * Surround71 环绕节点：与矩阵环绕（[VIRTUAL_SURROUND_NODE_INDEX]）
      * **互斥**，开一个要关另一个。参数 id 见 [S71_PARAM_*]，与本节点内部枚举一一对应。
      *
-     * 注意：本节点插在 ScriptEffect(14) 与 Limiter(16) 之间，因此 **Limiter 索引由 15 变 16**。
+     * 注意：低切节点插入低频管家末尾后，本节点由 15 顺延到 16；**Limiter 索引由 21 变 22**。
      */
-    const val S71_NODE_INDEX = 15
+    const val S71_NODE_INDEX = 16
 
-    /** 3D 空间音频（SADIE II 真人 HRTF，独立节点）：16；Limiter 顺延到 17（跨语言契约） */
-    const val SPATIAL3D_NODE_INDEX = 16
+    /** 3D 空间音频（SADIE II 真人 HRTF，独立节点）：17（跨语言契约，必须与 C++ kNodeSpatial3D 一致） */
+    const val SPATIAL3D_NODE_INDEX = 17
 
-    /** 3D 空间音频插入后本索引由 16 → 17（跨语言契约，必须与 C++ kNodeLimiter 一致） */
-    const val DIFFERENCE_SURROUND_NODE_INDEX = 17
+    /** 差分环绕（Difference Surround）：18（跨语言契约，必须与 C++ kNodeDifferenceSurround 一致） */
+    const val DIFFERENCE_SURROUND_NODE_INDEX = 18
 
     /** 人声与清晰度组：齿音控制（De-esser）+ 清晰度激励（Exciter）+ 清晰度（Clarity），插在 Limiter 之前 */
-    const val DEESSER_NODE_INDEX = 18
-    const val EXCITER_NODE_INDEX = 19
-    const val CLARITY_NODE_INDEX = 20
+    const val DEESSER_NODE_INDEX = 19
+    const val EXCITER_NODE_INDEX = 20
+    const val CLARITY_NODE_INDEX = 21
 
-    /** Limiter 绝对末级（index 21，新节点一律插在它之前） */
-    const val LIMITER_NODE_INDEX = 21
+    /** 耳机环绕（5 档 HRIR 卷积）：插在 Clarity 之后、Limiter 之前，参数 id 见 [HEADPHONE_SURROUND_PARAM_*] */
+    const val HEADPHONE_SURROUND_NODE_INDEX = 22
+    const val HEADPHONE_SURROUND_PARAM_ENABLED = 0
+    const val HEADPHONE_SURROUND_PARAM_LEVEL = 1
+    /** 声像偏移（ITD）：−1.0~+1.0 ms，正=延迟左耳→声像偏右 */
+    const val HEADPHONE_SURROUND_PARAM_ITD_MS = 2
+    /** 高频亮度（6 kHz high shelf）：−6~+6 dB */
+    const val HEADPHONE_SURROUND_PARAM_BRIGHTNESS_DB = 3
+
+    /** 虚拟 5.1（Ambisonic 第三种解码方式，独立节点）：插在 Limiter 之前 */
+    const val AMBI51_NODE_INDEX = 23
+    const val AMBI51_PARAM_STRENGTH = 0
+    const val AMBI51_PARAM_WIDTH = 1
+    const val AMBI51_PARAM_CENTER_FOCUS = 2
+
+    /** Limiter 绝对末级（index 24，新节点一律插在它之前） */
+    const val LIMITER_NODE_INDEX = 24
 
         // ---- 虚拟环绕参数 id（与 native `vs::Param` 一一对应，跨语言契约）----
         const val VS_PARAM_ENABLED = 0
@@ -375,6 +406,17 @@ interface AudioEngine {
         const val BASS_ENHANCE_MODE_DYNAMIC = 1
 
         /**
+         * 低切（扬声器）参数 id（与 native `LowCutNode` 常量对齐）。
+         * **跨语言契约**：任一侧改动都要同步。
+         *   · FREQ_HZ：0~300 Hz（0 = 不切，逐位透传）
+         *   · SLOPE：档位索引 0..3 → 6 / 12 / 18 / 24 dB/oct（默认 3 = 24）
+         *   · DEPTH_DB：0~60 dB 最大衰减深度（0 = 透明，默认 30）
+         */
+        const val LOW_CUT_PARAM_FREQ_HZ = 0
+        const val LOW_CUT_PARAM_SLOPE = 1
+        const val LOW_CUT_PARAM_DEPTH_DB = 2
+
+        /**
          * 虚拟低音参数 id（与 native `VirtualBassNode` 常量对齐）。
          * **跨语言契约**：任一侧改动都要同步。
          */
@@ -435,9 +477,13 @@ interface AudioEngine {
         // ---- 清晰度（Clarity：三模式高频提亮）参数 id（与 native ClarityNode 常量一一对应）----
         const val CLARITY_PARAM_MODE = 0
         const val CLARITY_PARAM_GAIN_DB = 1
+        /** 模式 3（高音增强）的高架中心频率 3000~12000 Hz（默认 8000；其它模式固定 4.5 kHz） */
+        const val CLARITY_PARAM_SHELF_HZ = 2
 
-        // 差分环绕（Difference Surround，对齐 WEcho）：右声道高频延迟制造 ITD
-        const val DIFFERENCE_SURROUND_PARAM_DELAY_MS = 0 // 右声道高频延迟 0~30ms
+        // 差分环绕（Difference Surround）：M/S 侧信息高频延迟，中置直通不漂移
+        const val DIFFERENCE_SURROUND_PARAM_DELAY_MS = 0 // 侧信息高频延迟 0~30ms
+        const val DIFFERENCE_SURROUND_PARAM_MODE = 1     // 0=经典差分 1=中置保护(减弱回补)
+        const val DIFFERENCE_SURROUND_PARAM_SIDE = 2     // 0=延迟右声道 1=延迟左声道
 
         /** ConvolverNode 参数 id（与 native ConvolverNode 常量对齐）。 */
         const val CONVOLVER_PARAM_PRESET = 0

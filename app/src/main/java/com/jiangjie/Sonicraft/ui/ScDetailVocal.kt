@@ -190,6 +190,12 @@ private fun ScDeEsserDetailContent(viewModel: MainViewModel) {
         ScInfoChip(
             body = stringResource(R.string.vocal_deesser_info),
             title = stringResource(R.string.vocal_section_deesser),
+            trailing = {
+                ScAdvChip(
+                    text = stringResource(R.string.common_reset_default),
+                    active = false,
+                ) { viewModel.resetDeEsserDefaults() }
+            },
         )
     }
 }
@@ -233,15 +239,22 @@ private fun ScExciterDetailContent(viewModel: MainViewModel) {
         ScInfoChip(
             body = stringResource(R.string.vocal_exciter_info),
             title = stringResource(R.string.vocal_section_exciter),
+            trailing = {
+                ScAdvChip(
+                    text = stringResource(R.string.common_reset_default),
+                    active = false,
+                ) { viewModel.resetExciterDefaults() }
+            },
         )
     }
 }
 
-/** 清晰度（三模式高频提亮）：模式三选一 + 清晰度强度 0~14 dB。 */
+/** 清晰度（四模式高频提亮）：模式四选一 + 强度 0~14 dB；高音增强模式可调高架频率。 */
 @Composable
 private fun ScClarityDetailContent(viewModel: MainViewModel) {
     val mode by viewModel.clarityMode.collectAsStateWithLifecycle()
     val gain by viewModel.clarityGainDb.collectAsStateWithLifecycle()
+    val shelfHz by viewModel.clarityShelfHz.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier.padding(horizontal = 4.dp, vertical = 14.dp),
@@ -261,6 +274,7 @@ private fun ScClarityDetailContent(viewModel: MainViewModel) {
                 0 to R.string.vocal_clarity_mode_natural,
                 1 to R.string.vocal_clarity_mode_ozone,
                 2 to R.string.vocal_clarity_mode_hifi,
+                3 to R.string.vocal_clarity_mode_treble,
             )
             for ((m, res) in modes) {
                 ScAdvChip(
@@ -269,6 +283,19 @@ private fun ScClarityDetailContent(viewModel: MainViewModel) {
                 ) { viewModel.setClarityMode(m) }
                 Spacer(Modifier.width(4.dp))
             }
+        }
+
+        if (mode == 3) {
+            Text(
+                text = stringResource(R.string.vocal_clarity_freq, "%.0f".format(shelfHz)),
+                fontSize = ScType.S12,
+                color = ScColors.TextMain,
+            )
+            Slider(
+                value = shelfHz,
+                onValueChange = viewModel::setClarityShelfHz,
+                valueRange = 3000f..12000f,
+            )
         }
 
         Text(

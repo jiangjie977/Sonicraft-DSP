@@ -13,6 +13,7 @@
     <string name="common_delete">删除</string>
     <string name="common_apply">应用</string>
     <string name="common_save">保存</string>
+    <string name="common_reset_default">恢复默认</string>
     <string name="common_search">查找</string>
 
     <!-- 效果器名称（音效库卡片 / 详情页标题共用） -->
@@ -109,7 +110,9 @@
     <string name="vocal_clarity_mode_natural">自然</string>
     <string name="vocal_clarity_mode_ozone">醇氧+</string>
     <string name="vocal_clarity_mode_hifi">高保真</string>
-    <string name="vocal_clarity_info">三模式线性高频提亮（不生成谐波）：自然=一阶差分锐化；醇氧+=锐化+4.5kHz 高架；高保真=4.5kHz 高架。</string>
+    <string name="vocal_clarity_mode_treble">高音增强</string>
+    <string name="vocal_clarity_freq">高音频率 %1$s Hz</string>
+    <string name="vocal_clarity_info">四模式线性高频提亮（不生成谐波）：自然=一阶差分锐化；醇氧+=锐化+4.5kHz 高架；高保真=4.5kHz 高架；高音增强=频率可调的高架（默认 8kHz，增益 1:1）。</string>
     <string name="home_pick_takeover_title">选择要接管（静音原声）的应用</string>
     <string name="home_pick_exclude_title">选择要排除（不捕获）的应用</string>
     <string name="home_pick_empty">未找到可选择的第三方应用</string>
@@ -160,6 +163,22 @@
     <string name="dev_diag_lb_level">Loopback 电平：%1$s</string>
     <string name="dev_diag_lb_level_live">（抓到流）</string>
     <string name="dev_diag_lb_level_silent">（静音）</string>
+    <string name="dev_upmix_anchor_title">上混方位锚点</string>
+    <string name="dev_upmix_decoder_classic">经典矩阵</string>
+    <string name="dev_upmix_decoder_hoa">HOA</string>
+    <string name="dev_upmix_decoder_vbap">VBAP</string>
+    <string name="dev_upmix_decoder_virtual51">虚拟5.1</string>
+    <string name="dev_upmix_decoder_s71">7.1 环绕</string>
+    <string name="dev_upmix_decoder_none">未启用</string>
+    <string name="dev_upmix_anchor_hint">按当前接入解码器显示其真实声道布局与实时能量；拖动旋转、双指捏合缩放，查看 4 层高度与轨迹</string>
+    <string name="dev_upmix_anchor_freeze">冻结</string>
+    <string name="dev_upmix_anchor_resume">继续</string>
+    <string name="dev_upmix_anchor_reset_view">复位视角</string>
+    <string name="dev_upmix_anchor_axis">X 右 · Y 高度 · Z 前 ｜ 高度层：顶 +90° / 上 +30° / 下 −30° / 底 −90°；蓝=前场/低频，橙=后场/高频，淡紫=上方声源</string>
+    <string name="dev_upmix_anchor_off">当前无生效的上混解码器（旁路）</string>
+    <string name="dev_upmix_anchor_virtual51">虚拟5.1 独立节点：显示上混后 5.1 六声道实时能量</string>
+    <string name="dev_upmix_anchor_s71">7.1 环绕：显示上混后 8 声道（含 LFE）实时能量</string>
+    <string name="dev_upmix_anchor_stats">方位 %1$+.0f° · 相关性 %2$.2f · 前置主导 %3$.2f</string>
     <string name="dev_cap_policy_title">Capture 策略（全机 APP）</string>
     <string name="dev_cap_scanning">扫描中…</string>
     <string name="dev_cap_scan">扫描</string>
@@ -380,6 +399,15 @@
     <string name="lows_vbass_warn_body">该算法通过心理声学模拟增强低频效果，更适合小型扬声器外放。耳机使用时易出现低频浑浊、失真，耳机模式请尽量关闭此功能。</string>
     <string name="lows_continue">继续使用</string>
     <string name="lows_close_warn">关闭提醒</string>
+    <string name="lows_section_lowcut">低切（扬声器）</string>
+    <string name="lows_lowcut_freq">切割频率 Hz</string>
+    <string name="lows_lowcut_slope">斜率 dB/oct</string>
+    <string name="lows_lowcut_depth">最大深度 dB</string>
+    <string name="lows_lowcut_info">切掉 0~300 Hz 的低频，减轻小扬声器放不出的低频负担、减少破音与振膜过载。切割频率 = 切在哪里（0 = 不切）；斜率 = 切得多陡（6/12/18/24 dB/oct）；最大深度 = 最多衰减多少分贝（0 = 透明）。仅扬声器模式推荐：切到耳机时会自动关闭并提示确认；与虚拟低音同开时，虚拟低音生成的低频谐波也会被一并切除。</string>
+    <string name="lows_lowcut_warn_title">低切仅适合扬声器</string>
+    <string name="lows_lowcut_warn_body">当前输出为耳机。低切会切掉 %1$s Hz 以下（斜率 %2$s dB/oct、最大衰减 %3$s dB）的低频，在耳机上会导致低频明显变薄、鼓点失去冲击感（同时可降低单元过载风险）。确认要在耳机模式下仍然启用吗？</string>
+    <string name="lows_lowcut_enable_anyway">仍然启用</string>
+    <string name="lows_lowcut_keep_off">保持关闭</string>
     <string name="eq_bands_count">段数 %1$d</string>
     <string name="eq_add_band">＋段</string>
     <string name="eq_remove_band">－段</string>
@@ -462,11 +490,15 @@
     <string name="sur_decode_type">解码方式</string>
     <string name="sur_hoa">HOA（球谐）</string>
     <string name="sur_vbap">VBAP（摆位）</string>
+    <string name="sur_virtual51">虚拟5.1</string>
+    <string name="sur_virtual51_strength">环绕强度</string>
+    <string name="sur_virtual51_width">声场宽度</string>
+    <string name="sur_virtual51_center">中置聚焦</string>
     <string name="sur_vbap_spread">VBAP 扩散</string>
     <string name="sur_focus">前向聚焦</string>
     <string name="sur_height_strength">高度强度</string>
     <string name="sur_spread">环绕声扩展</string>
-    <string name="sur_ambi_info">二阶球谐（9 通道）编码 → 12 虚拟扬声器解码，最大 rE 加窗压制旁瓣。与「经典环绕」互斥：两者共用同一渲染节点，只是解码方式不同。</string>
+    <string name="sur_ambi_info">解码方式：HOA（二阶球谐 + 12 虚拟扬声器 + HRTF）、VBAP（10 声源摆位到 12 扬声器 + HRTF），以及虚拟5.1（立体声上混 5.1 → Ambisonics 编解码 → 耳机串扰消除）。与「经典环绕」「7.1 环绕」互斥。</string>
     <string name="sur_dec_71">解码器：7.1 环绕</string>
     <string name="sur_upmix">上混强度</string>
     <string name="sur_externalize">外部化</string>
@@ -523,7 +555,12 @@
     <string name="sur_fb_note">（后方 8k 陷波加深）</string>
     <string name="sur_speed">速度</string>
     <string name="sur_3d_info">独立效果器：立体声 → 双耳 HRTF（SADIE II 真人数据，19 仰角层 × 828 IR、64-tap 最小相位 + 独立 ITD）。与经典环绕 / Ambisonic / 7.1 四选一互斥；关闭时整节点旁路，不影响其他音效。方位盘可拖锚点；固定方位下手绘，旋转/随机模式按速度自动运动。</string>
-    <string name="sur_diff_delay">右声道延迟：%1$sms · 0=原样，越大声像越偏左</string>
+    <string name="sur_diff_delay">延迟时间：%1$sms</string>
+    <string name="sur_diff_mode_classic">经典差分</string>
+    <string name="sur_diff_mode_center">双声道延迟</string>
+    <string name="sur_diff_mode_hint">经典差分：差分感强但居中声像会偏；双声道延迟：左右各自 250Hz 分频 + 高频延迟，无交叉、居中不偏</string>
+    <string name="sur_diff_side_right">延迟右声道</string>
+    <string name="sur_diff_side_left">延迟左声道</string>
     <string name="sur_deg_front">前 0°</string>
     <string name="sur_deg_back">后 180°</string>
     <string name="sur_deg_left">左 -90°</string>
@@ -762,4 +799,9 @@
     <string name="update_verify_sha">安装包 SHA-256 校验和不符</string>
     <string name="update_verify_exception">解析安装包异常：%1$s</string>
     <string name="update_verify_failed">安装包校验失败</string>
+    <string name="effect_headphone_surround">耳机环绕</string>
+    <string name="headphone_surround_strength">强度</string>
+    <string name="headphone_surround_itd_knob">声像偏移 ms</string>
+    <string name="headphone_surround_bright_knob">高频亮度 dB</string>
+    <string name="headphone_surround_info">基于 HRIR 卷积的耳机虚拟环绕，5 级强度（L0–L4 对应不同卷积核），支持 44.1 kHz 与 48 kHz。声像偏移（±1 ms）用左右耳时间差把声场推左或推右（正值偏右）；高频亮度（±6 dB，6 kHz 高架）提亮或压暗高频。与经典环绕 / Ambisonic / 7.1 三选一互斥。</string>
 </resources>

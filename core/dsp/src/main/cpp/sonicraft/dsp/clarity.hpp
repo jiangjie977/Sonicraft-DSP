@@ -2,6 +2,7 @@
  * SPDX-FileCopyrightText: 2026 jiangjie
  * SPDX-License-Identifier: GPL-3.0-only
  */
+
 #pragma once
 
 #include <algorithm>
@@ -14,30 +15,41 @@
 namespace sonicraft::dsp {
 
 /**
- * 清晰度（Clarity）：高频提亮，三模式（纯线性滤波：无谐波、无动态包络）。
+ * 清晰度（Clarity）：高频提亮，四模式（纯线性滤波：无谐波、无动态包络）。
  *
  * 增益参数 gain_db（0~14）→ sharp = gain_db * 0.10：
  *   —— 一阶差分锐化：y[n] = x[n] + sharp * (x[n] - x[n-1])
  *      （6 dB/oct 高频倾斜，低频几乎不动、越往高频提升越多）
- *   —— 高架滤波：4.5 kHz RBJ high shelf
+ *   —— 高架滤波：RBJ high shelf
  * 模式：
- *   0 = 自然   ：仅差分锐化
- *   1 = 醇氧+  ：差分锐化 + 4.5 kHz 高架（增益 = 0.5 × gain_db）
- *   2 = 高保真 ：仅 4.5 kHz 高架（增益 = 0.8 × gain_db）
+ *   0 = 自然     ：仅差分锐化
+ *   1 = 醇氧+    ：差分锐化 + 4.5 kHz 高架（增益 = 0.5 × gain_db）
+ *   2 = 高保真   ：仅 4.5 kHz 高架（增益 = 0.8 × gain_db）
+ *   3 = 高音增强 ：仅高架，频率可调（shelf_hz，默认 8 kHz，3000~12000 Hz），增益 = gain_db（1.0×）
+ *      —— 面向「高频提亮/空气感」；不锐化、不生成谐波，避免与激励/齿音控制叠加刺耳。
  *
  * 参数：
- *   param 0 = mode（0/1/2，默认 0）
+ *   param 0 = mode（0/1/2/3，默认 0）
  *   param 1 = gain_db（0~14 dB，默认 6；0 = 逐位透传）
+ *   param 2 = shelf_hz（3000~12000 Hz，默认 8000；仅模式 3 生效，模式 0/1/2 固定 4.5 kHz）
  *
  * 透明性：gain_db=0 时 sharp=0 且高架 0 dB → 提前返回，输出与输入逐位相等。
+ * 0/1/2 模式行为与原实现逐位一致（高架固定 4.5 kHz）。
  */
 class ClarityNode : public DspNode {
  public:
   static constexpr int kParamMode = 0;
   static constexpr int kParamGainDb = 1;
-  static constexpr int kParamCount = 2;
-  static constexpr float kDefault[kParamCount] = {0.0f, 6.0f};
+  static constexpr int kParamShelfHz = 2;
+  static constexpr int kParamCount = 3;
+  static constexpr float kDefault[kParamCount] = {0.0f, 6.0f, 8000.0f};
+  static constexpr int kModeNatural = 0;
+  static constexpr int kModeOzone = 1;
+  static constexpr int kModeHiFi = 2;
+  static constexpr int kModeTreble = 3;
   static constexpr float kShelfHz = 4500.0f;
+  static constexpr float kShelfHzMin = 3000.0f;
+  static constexpr float kShelfHzMax = 12000.0f;
   static constexpr float kSharpScale = 0.10f;
 
   std::string_view id() const override { return "clarity"; }
@@ -51,10 +63,15 @@ class ClarityNode : public DspNode {
     sample_rate_ = sample_rate > 0 ? sample_rate : 48000;
     tgt_mode_ = 0;
     tgt_gain_db_ = kDefault[kParamGainDb];
+    tgt_shelf_hz_param_ = kDefault[kParamShelfHz];
     tgt_sharp_ = TargetSharp(tgt_mode_, tgt_gain_db_);
     tgt_shelf_db_ = TargetShelfDb(tgt_mode_, tgt_gain_db_);
+    tgt_shelf_hz_ = EffectiveShelfHz(tgt_mode_, tgt_shelf_hz_param_);
     cur_sharp_ = tgt_sharp_;
     cur_shelf_db_ = tgt_shelf_db_;
+    cur_shelf_hz_ = tgt_shelf_hz_;
+    configured_shelf_db_ = 0.0f;
+    configured_shelf_hz_ = kShelfHz;
     ConfigureShelf();
     shelf_[0].CommitTarget();
     shelf_[1].CommitTarget();
@@ -72,13 +89,15 @@ class ClarityNode : public DspNode {
     if (bypass_ || frames <= 0) return;
     if (channels == nullptr || channels[0] == nullptr) return;
 
-    // 参数目标（从 mode/gain 推导，块级平滑 30 ms）
+    // 参数目标（从 mode/gain/shelf_hz 推导，块级平滑 30 ms）
     tgt_sharp_ = TargetSharp(tgt_mode_, tgt_gain_db_);
     tgt_shelf_db_ = TargetShelfDb(tgt_mode_, tgt_gain_db_);
+    tgt_shelf_hz_ = EffectiveShelfHz(tgt_mode_, tgt_shelf_hz_param_);
 
     const float block_t = static_cast<float>(frames) / static_cast<float>(sample_rate_);
     Approach(cur_sharp_, tgt_sharp_, block_t);
     Approach(cur_shelf_db_, tgt_shelf_db_, block_t);
+    Approach(cur_shelf_hz_, tgt_shelf_hz_, block_t);
 
     // 全零（gain=0）：锐化 0 且无高架 → 逐位透传
     if (cur_sharp_ <= 1.0e-6f && cur_shelf_db_ <= 1.0e-6f &&
@@ -88,7 +107,8 @@ class ClarityNode : public DspNode {
 
     const bool shelf_on = cur_shelf_db_ > 1.0e-4f || tgt_shelf_db_ > 1.0e-4f;
     if (shelf_on) {
-      if (std::fabs(configured_shelf_db_ - cur_shelf_db_) > 0.005f) {
+      if (std::fabs(configured_shelf_db_ - cur_shelf_db_) > 0.005f ||
+          std::fabs(configured_shelf_hz_ - cur_shelf_hz_) > 0.5f) {
         ConfigureShelf();
       }
       shelf_[0].BeginBlockRamp(frames);
@@ -135,11 +155,14 @@ class ClarityNode : public DspNode {
     switch (param_id) {
       case kParamMode: {
         const int m = static_cast<int>(std::lround(IsNan(value) ? 0.0f : value));
-        tgt_mode_ = m < 0 ? 0 : (m > 2 ? 2 : m);
+        tgt_mode_ = m < 0 ? 0 : (m > kModeTreble ? kModeTreble : m);
         break;
       }
       case kParamGainDb:
         tgt_gain_db_ = Clamp(value, 0.0f, 14.0f);
+        break;
+      case kParamShelfHz:
+        tgt_shelf_hz_param_ = Clamp(value, kShelfHzMin, kShelfHzMax);
         break;
       default:
         break;
@@ -155,14 +178,19 @@ class ClarityNode : public DspNode {
   }
 
   static float TargetSharp(int mode, float gain_db) {
-    if (mode != 0 && mode != 1) return 0.0f;
+    if (mode != kModeNatural && mode != kModeOzone) return 0.0f;
     return gain_db * kSharpScale;
   }
 
   static float TargetShelfDb(int mode, float gain_db) {
-    if (mode == 2) return gain_db * 0.8f;
-    if (mode == 1) return gain_db * 0.5f;
+    if (mode == kModeTreble) return gain_db;
+    if (mode == kModeHiFi) return gain_db * 0.8f;
+    if (mode == kModeOzone) return gain_db * 0.5f;
     return 0.0f;
+  }
+
+  static float EffectiveShelfHz(int mode, float shelf_hz_param) {
+    return mode == kModeTreble ? shelf_hz_param : kShelfHz;
   }
 
   void Approach(float& cur, float tgt, float block_t) {
@@ -173,9 +201,10 @@ class ClarityNode : public DspNode {
 
   void ConfigureShelf() {
     // RBJ high shelf，Q≈0.7071（斜率约 0.9）
-    shelf_[0].ConfigureShelf(kShelfHz, sample_rate_, cur_shelf_db_, 0.70710678f, false);
-    shelf_[1].ConfigureShelf(kShelfHz, sample_rate_, cur_shelf_db_, 0.70710678f, false);
+    shelf_[0].ConfigureShelf(cur_shelf_hz_, sample_rate_, cur_shelf_db_, 0.70710678f, false);
+    shelf_[1].ConfigureShelf(cur_shelf_hz_, sample_rate_, cur_shelf_db_, 0.70710678f, false);
     configured_shelf_db_ = cur_shelf_db_;
+    configured_shelf_hz_ = cur_shelf_hz_;
   }
 
   int sample_rate_ = 48000;
@@ -184,12 +213,16 @@ class ClarityNode : public DspNode {
 
   int tgt_mode_ = 0;
   float tgt_gain_db_ = 6.0f;
+  float tgt_shelf_hz_param_ = kDefault[kParamShelfHz];
   float tgt_sharp_ = 0.6f;
   float tgt_shelf_db_ = 0.0f;
+  float tgt_shelf_hz_ = kShelfHz;
 
   float cur_sharp_ = 0.6f;
   float cur_shelf_db_ = 0.0f;
+  float cur_shelf_hz_ = kShelfHz;
   float configured_shelf_db_ = 0.0f;
+  float configured_shelf_hz_ = kShelfHz;
 
   float prev_[2] = {0.0f, 0.0f};
   Biquad shelf_[2];

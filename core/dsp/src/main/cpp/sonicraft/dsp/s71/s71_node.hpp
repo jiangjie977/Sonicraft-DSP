@@ -15,19 +15,21 @@
 //     → 6 段参数均衡器 → 声道映射 → 输出
 //
 // 批次进度：
-//   S0 ✅ 骨架（本文件）：参数表 + 节点外壳，Process 目前为直通（恒等）
-//   S1 ⬜ 上混（立体声 → 7.1）
-//   S2 ⬜ 双耳化（MIT KEMAR HRIR 卷积 + 归一化 + 低音管理）
-//   S3 ⬜ 每声道增益/延迟 + 电平组
-//   S4 ⬜ 6 段参数均衡器
-//   S5 ⬜ 外部化（早期反射）+ M/S 展宽
-//   S6 ⬜ 频谱采集（仅显示）
-//   S7 ⬜ 自测对齐
+//   S0 ✅ 骨架（本文件）：参数表 + 节点外壳
+//   S1 ✅ 上混（立体声 → 7.1）
+//   S2 ✅ 双耳化（HRIR 卷积 + 归一化 + 低音管理 + HRTF 模型切换）
+//   S3 ✅ 每声道增益/延迟 + 电平组
+//   S4 ✅ 固定频响校正替代六段 EQ（峰值 5kHz −4.5dB + 低搁架 200Hz +4dB）
+//   S5 ✅ 外部化（早期反射）+ M/S 展宽
+//   S6 ⬜ 频谱采集（仅显示）—— 未实现（无对应 UI 需求）
+//   S7 ✅ 自测对齐（RunLocalizationSelfTest）
 
 #ifndef SONICRAFT_DSP_S71_NODE_HPP
 #define SONICRAFT_DSP_S71_NODE_HPP
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cmath>
 #include <string_view>
 
@@ -144,6 +146,10 @@ class Surround71Node : public DspNode {
     room_.set_channel_count(2);
     room_.Prepare(sr_, max_frames_);
     room_.SetBypass(false);
+    // 模型 4/5/6 的逐声道后端（参数化+ / SADIE / 万象），Prepare 后按需在 ApplyHrtfModel 装载
+    for (auto& e : alt_eng_) e.Prepare(static_cast<float>(sr_));
+    alt_hrtf_ = false;
+    hrtf_model_ = -1;
     Reset();
   }
 
@@ -172,6 +178,8 @@ class Surround71Node : public DspNode {
     for (int i = 0; i < kErSize; ++i) { er_l_[i] = 0.0f; er_r_[i] = 0.0f; }
     er_pos_ = 0;
     er_lp_l_ = er_lp_r_ = 0.0f;
+    for (auto& e : alt_eng_) e.Reset();
+    for (float& v : ch_sq_) v = 0.0f;
   }
 
   /**
@@ -292,9 +300,25 @@ class Surround71Node : public DspNode {
 
       // ---- HRTF 双耳化：8 路各按方位做 HRIR 卷积，再累加到双耳 ----
       // LFE 不做 HRTF（低音无方向性），等量送左右耳。
+      for (int c = 0; c < kChannelCount; ++c) ch_sq_[c] += ch8[c] * ch8[c];
       float lo = 0.0f;
       float ro = 0.0f;
       for (int c = 0; c < kChannelCount; ++c) {
+        if (alt_hrtf_) {
+          // 模型 4/5/6（参数化+ / SADIE / 万象）：逐声道独立 HrtfEngine；
+          // LFE 与其它路径一致不做 HRTF，等量送双耳。
+          if (kIsLfe[c]) {
+            lo += ch8[c] * 0.5f;
+            ro += ch8[c] * 0.5f;
+          } else {
+            float el = 0.0f;
+            float er = 0.0f;
+            alt_eng_[c].ProcessSample(ch8[c], &el, &er);
+            lo += el * kAltHrirGain;
+            ro += er * kAltHrirGain;
+          }
+          continue;
+        }
         if (ext_taps_ > 0 && ext_l_[c] != nullptr) {
           // 实测数据集（预算内 tap 数）：与矩阵环绕/Ambisonic 用同一套 HRIR。
           // 左右耳必须用**独立**卷积器：原实现共用一个，pos 每次前进两次，
@@ -335,7 +359,10 @@ class Surround71Node : public DspNode {
     // 60 Hz −22 dB、120 Hz −10.9 dB（低频塌陷）。这两处都是 MIT KEMAR 的固有特性。
     // 因为 HRIR 数据集固定，补偿也是固定的 —— 不需要让用户手调 6 段 EQ。
     // 位置：HRTF 之后、房间之前（房间湿声是额外空间感，不该再被"校正成平"）。
-    if (freq_fix_on_) {
+    // 模型 4/5/6（alt 路径）自带各自的频响与耳道补偿（MeasuredHrtf 的 4kHz 削峰 /
+    // V2 的参数化共振峰），再叠这层「针对内置 KEMAR 139-tap 标定」的固定校正会二次染色，
+    // 因此 alt 路径跳过。
+    if (freq_fix_on_ && !alt_hrtf_) {
       for (int i = 0; i < frames; ++i) {
         pl[i] = fix_low_l_.Process(pl[i]);
         pl[i] = fix_peak_l_.Process(pl[i]);
@@ -404,10 +431,37 @@ class Surround71Node : public DspNode {
       room_.SetParam(dsp::ConvolverNode::kParamDry, 1.0f);
       room_.Process(channels, frames);
     }
+    PublishState(frames);
   }
 
-  void SetBypass(bool bypass) override { bypass_ = bypass; }
+ private:
+  void PublishState(int frames) {
+    state_[0].store(4.0f, std::memory_order_relaxed);
+    const float inv = frames > 0 ? 1.0f / static_cast<float>(frames) : 0.0f;
+    for (int c = 0; c < kChannelCount; ++c) {
+      const float rms = static_cast<float>(std::sqrt(ch_sq_[c] * inv));
+      const float prev = state_[5 + c].load(std::memory_order_relaxed);
+      state_[5 + c].store(prev + 0.3f * (rms - prev), std::memory_order_relaxed);
+      ch_sq_[c] = 0.0f;
+    }
+    state_[17].store(bypass_ ? 1.0f : 0.0f, std::memory_order_relaxed);
+  }
+
+ public:
+  void SetBypass(bool bypass) override {
+    bypass_ = bypass;
+    state_[0].store(bypass ? -1.0f : 4.0f, std::memory_order_relaxed);
+    state_[17].store(bypass ? 1.0f : 0.0f, std::memory_order_relaxed);
+  }
   bool Bypassed() const override { return bypass_; }
+
+  /** 与虚拟环绕统一协议（18 项）：0=4(7.1环绕)，5..12=FL/FR/FC/LFE/BL/BR/SL/SR RMS，17=bypass */
+  static constexpr int kStateCount = 18;
+  std::array<float, kStateCount> UpmixState() const {
+    std::array<float, kStateCount> out{};
+    for (int i = 0; i < kStateCount; ++i) out[i] = state_[i].load(std::memory_order_relaxed);
+    return out;
+  }
 
   void SetParam(int param_id, float value) override {
     if (param_id >= 0 && param_id < kParamCount) param_[param_id] = value;
@@ -565,6 +619,8 @@ class Surround71Node : public DspNode {
   int sr_ = 48000;
   int max_frames_ = 512;
   bool bypass_ = true;   // 默认旁路：与矩阵环绕互斥，由 UI/prefs 控制
+  std::array<std::atomic<float>, kStateCount> state_{};
+  float ch_sq_[kChannelCount]{};  // 8 声道能量平方和，PublishState 后清零
   float param_[kParamCount]{};
 
   // ---- S1 上混状态 ----
@@ -617,31 +673,89 @@ class Surround71Node : public DspNode {
   int hrtf_model_ = -1;
 
   /**
-   * 按模型装载 8 路实测 IR；model 不在 1..5（0 或 6=参数化V2）时卸载，
-   * 回到内置 139-tap KEMAR（本节点只有卷积路径，无参数化模型）。
+   * 按模型装载 HRTF 后端。
+   *
+   * 模型编号与 UI/矩阵环绕一致（右为正，单位度）：
+   *   0       = 内置 139-tap KEMAR（本节点原有卷积路径）
+   *   1 / 2 / 3 = KEMAR / KEMAR-Hannover / CIPIC 实测 HRIR（HrirBank，557 tap → 窗口截 256）
+   *   4 / 5 / 6 = 参数化+（V2）/ SADIE / 万象：本节点无这些表，复用矩阵环绕的
+   *               `vs::HrtfEngine` 三后端（逐声道一个实例，见 alt_eng_）。
+   *
+   * 历史坑：
+   *   · 原先用 `model >= HrirBank::kModelCount(=4)` 做守卫，4/5/6 被直接 return，
+   *     全部静默回退到内置 KEMAR（和模型 0 逐位相同）→ 用户切换「没效果」。
+   *   · KEMAR-Hannover 的数据自带 ~440~490 样本前置延迟（峰值 @465 附近），
+   *     直接把 557 tap 截成前 256 tap 会把主体脉冲整段截掉，只剩低频残差
+   *     → 听感「只有低音」。这里按全模型统一的能量起点平移窗口（各耳共享偏移
+   *     以保留 ITD），无显著前置延迟的数据集 start=0，行为与原实现一致。
+   *   · 旧实现未跳过 LFE，实测路径里 LFE 也被按 0° 做了 HRIR 卷积；
+   *     这里统一跳过（与内置路径一致：LFE 等量送双耳）。
    */
   void ApplyHrtfModel(int model) {
     ext_taps_ = 0;
+    alt_hrtf_ = false;
     for (int c = 0; c < kChannelCount; ++c) {
       ext_l_[c] = nullptr;
       ext_r_[c] = nullptr;
       ext_scale_[c] = 1.0f;
     }
-    if (model < 1 || model >= vs::HrirBank::kModelCount) return;
-    int taps = 0;
-    for (int c = 0; c < kChannelCount; ++c) {
-      const vs::HrirPair ir = vs::HrirBank::Lookup(model, kAzimuthDeg[c]);
-      if (!ir.valid()) continue;
-      // 时域卷积预算：8 声道 × 2 耳 × taps。557 tap 实测每 10s 60~80 次 xRun，
-      // 降到 256（≈5.3ms，覆盖主要耳廓特征）后再配合静音跳过。
-      taps = std::min(ir.taps, kHrtfTapsBudget);
-      float peak = 0.0f;
-      for (int i = 0; i < ir.taps; ++i) {
-        peak = std::fmax(peak, std::fabs(ir.l[i]));
-        peak = std::fmax(peak, std::fabs(ir.r[i]));
+    if (model >= 4 && model <= 6) {
+      alt_hrtf_ = true;
+      for (int c = 0; c < kChannelCount; ++c) {
+        alt_eng_[c].Reset();
+        alt_eng_[c].SetModel(model);
+        alt_eng_[c].Configure(kAzimuthDeg[c], 0.0f);
       }
-      ext_l_[c] = ir.l;
-      ext_r_[c] = ir.r;
+      return;
+    }
+    if (model < 1 || model > 3) return;   // 0 或非法值：内置 139-tap KEMAR
+
+    // 实测数据集窗口对齐：全模型取统一能量起点（首个 ≥5% 全局峰值的样本）
+    vs::HrirPair pairs[kChannelCount];
+    float gpeak = 0.0f;
+    for (int c = 0; c < kChannelCount; ++c) {
+      if (kIsLfe[c]) continue;
+      pairs[c] = vs::HrirBank::Lookup(model, kAzimuthDeg[c]);
+      if (!pairs[c].valid()) continue;
+      for (int i = 0; i < pairs[c].taps; ++i) {
+        gpeak = std::fmax(gpeak, std::fabs(pairs[c].l[i]));
+        gpeak = std::fmax(gpeak, std::fabs(pairs[c].r[i]));
+      }
+    }
+    if (gpeak <= 1e-9f) return;
+    int first_sig = pairs[0].taps > 0 ? pairs[0].taps : 1000000;
+    for (int c = 0; c < kChannelCount; ++c) {
+      if (!pairs[c].valid()) continue;
+      for (int i = 0; i < pairs[c].taps; ++i) {
+        if (std::fabs(pairs[c].l[i]) >= 0.05f * gpeak ||
+            std::fabs(pairs[c].r[i]) >= 0.05f * gpeak) {
+          if (i < first_sig) first_sig = i;
+          break;
+        }
+      }
+    }
+    int start = 0;
+    if (first_sig > 64 && first_sig < 1000000) {
+      start = ((first_sig - 16) / 8) * 8;   // 留 16 样本 pre-roll，向下对齐 8
+      if (start < 0) start = 0;
+    }
+    int taps = kHrtfTapsBudget;
+    for (int c = 0; c < kChannelCount; ++c) {
+      if (kIsLfe[c] || !pairs[c].valid()) continue;
+      taps = std::min(taps, pairs[c].taps - start);
+    }
+    if (taps <= 0) return;
+    for (int c = 0; c < kChannelCount; ++c) {
+      if (kIsLfe[c] || !pairs[c].valid()) continue;
+      const float* l = pairs[c].l + start;
+      const float* r = pairs[c].r + start;
+      float peak = 0.0f;
+      for (int i = 0; i < taps; ++i) {
+        peak = std::fmax(peak, std::fabs(l[i]));
+        peak = std::fmax(peak, std::fabs(r[i]));
+      }
+      ext_l_[c] = l;
+      ext_r_[c] = r;
       ext_scale_[c] = peak > 1e-6f ? 1.0f / peak : 1.0f;
     }
     ext_taps_ = taps;
@@ -659,6 +773,10 @@ class Surround71Node : public DspNode {
   static constexpr float kFoldGain = 0.70f;   // 折叠系数（S1 标定，探针确认）
   /** S71 的 HRIR 卷积预算（tap 数）：8 路 × 2 耳 × N，手机 CPU 撑不住 557 */
   static constexpr int kHrtfTapsBudget = 256;
+  /** 模型 4/5/6 逐声道 HrtfEngine 通道的输出标定（与内置/实测路径响度对齐） */
+  static constexpr float kAltHrirGain = 0.90f;
+  vs::HrtfEngine alt_eng_[kChannelCount];   // 模型 4/5/6（参数化+ / SADIE / 万象）
+  bool alt_hrtf_ = false;
 };
 
 }  // namespace sonicraft::dsp::s71

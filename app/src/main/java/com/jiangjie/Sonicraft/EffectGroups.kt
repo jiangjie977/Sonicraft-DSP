@@ -140,12 +140,14 @@ object EffectGroups {
             EffectSlotSpec("bass_enhance", AudioEngine.BASS_ENHANCE_NODE_INDEX),
             // 虚拟低音：心理声学谐波翻译（**只适合外放**）
             EffectSlotSpec("virtual_bass", AudioEngine.VIRTUAL_BASS_NODE_INDEX),
+            // 低切（扬声器）：切掉 0~300Hz，保护小尺寸扬声器（耳机下开启前由 UI 弹风险确认）
+            EffectSlotSpec("low_cut", AudioEngine.LOW_CUT_NODE_INDEX),
         ),
-        // **取消互斥**：三者可同时开启。
+        // **取消互斥**：四者可同时开启。
         // 之前判定互斥的理由是「虚拟低音丢弃 <120Hz，会让另外两个白做」——
         // 但那是设计者推断，不是用户用法。叠加听感如何应由用户判断，
-        // 工具不该替用户决定。设备相关约束只保留一条：
-        // 耳机输出时虚拟低音**默认关**，且每次开启弹风险提示（见 ScLowfreqGroupDetail）。
+        // 工具不该替用户决定。设备相关约束保留两条：
+        // 耳机输出时虚拟低音/低切**默认关**，且每次开启弹风险提示（见 ScLowfreqGroupDetail）。
         exclusive = false,
     )
 

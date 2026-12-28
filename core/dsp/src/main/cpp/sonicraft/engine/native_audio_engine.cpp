@@ -31,10 +31,13 @@
 #include "sonicraft/dsp/stereo_width.hpp"
 #include "sonicraft/dsp/bass_enhance.hpp"
 #include "sonicraft/dsp/virtual_bass.hpp"
+#include "sonicraft/dsp/low_cut.hpp"
 #include "sonicraft/dsp/script_effect.hpp"
 #include "sonicraft/dsp/s71/s71_node.hpp"
 #include "sonicraft/dsp/spatial3d_node.hpp"
 #include "sonicraft/dsp/virtual_surround.hpp"
+#include "sonicraft/dsp/headphone_surround_node.hpp"
+#include "sonicraft/dsp/ambi51_node.hpp"
 
 namespace sonicraft::engine {
 
@@ -67,29 +70,38 @@ constexpr int kNodeDynamicBass = 5;
 constexpr int kNodeVirtualBass = 6;
 // 低音增强
 constexpr int kNodeBassEnhance = 7;
-constexpr int kNodeCompressor  = 8;
-constexpr int kNodeMultiband   = 9;
-constexpr int kNodeConvolver   = 10;
-constexpr int kNodeReverb      = 11;
-constexpr int kNodeStereoWidth = 12;
-constexpr int kNodeOutputGain  = 13;
+// 低切（扬声器）：低频管家收尾，切掉 0~300Hz 低频。
+// 插在低音增强之后、压缩器之前——放在低频三节点之前会被低音增强/虚拟低音
+// 重新补回低频而失效；也必须先于压缩器，让压缩器看到的是已切除的信号。
+constexpr int kNodeLowCut      = 8;
+constexpr int kNodeCompressor  = 9;
+constexpr int kNodeMultiband   = 10;
+constexpr int kNodeConvolver   = 11;
+constexpr int kNodeReverb      = 12;
+constexpr int kNodeStereoWidth = 13;
+constexpr int kNodeOutputGain  = 14;
 // 自定义脚本效果器：位于 OutputGain 之后、Limiter 之前，
 // 保证 Limiter 仍是绝对末级（用户脚本 boost 也会被限幅兜住）。
-constexpr int kNodeScriptEffect = 14;
+constexpr int kNodeScriptEffect = 15;
 // Surround71 环绕：独立节点，与矩阵环绕互斥。
 // 位置在 ScriptEffect 之后、Limiter 之前 —— Limiter 仍为绝对末级，
 // 新节点的任何增益（LFE +2dB、HRTF 叠加）都会被限幅兜住。
-constexpr int kNodeS71         = 15;
+constexpr int kNodeS71         = 16;
 // 3D 空间音频（SADIE II 真人 HRTF，独立节点）：插在 S71 之后、Limiter 之前，
 // 保证 Limiter 仍是绝对末级。
-constexpr int kNodeSpatial3D   = 16;
-constexpr int kNodeDifferenceSurround = 17;
+constexpr int kNodeSpatial3D   = 17;
+constexpr int kNodeDifferenceSurround = 18;
 // 人声与清晰度：齿音控制 + 清晰度激励 + 清晰度，插在 Limiter 之前、Limiter 仍为绝对末级
-constexpr int kNodeDeEsser     = 18;
-constexpr int kNodeExciter     = 19;
-constexpr int kNodeClarity     = 20;
-constexpr int kNodeLimiter     = 21;
-constexpr int kNodeCount       = 22;
+constexpr int kNodeDeEsser     = 19;
+constexpr int kNodeExciter     = 20;
+constexpr int kNodeClarity     = 21;
+// 耳机环绕（HRIR 卷积，5 档强度）：插在 Clarity 之后、Limiter 之前，
+// 保证 Limiter 仍是绝对末级（环绕卷积能量被限幅兜住）。
+constexpr int kNodeHeadphoneSurround = 22;
+// 虚拟 5.1（Ambisonic 的第三种解码方式）：立体声 → 虚拟 5.1 → Ambisonics 编解码 + 串扰消除
+constexpr int kNodeAmbi51      = 23;
+constexpr int kNodeLimiter     = 24;
+constexpr int kNodeCount       = 25;
 
 /**
  * 索引脱节标志。由 AddNodeAt 置位，装配末尾汇总写诊断文件。
@@ -180,6 +192,11 @@ NativeAudioEngine::NativeAudioEngine(int sample_rate, int channels, int max_fram
   auto bassEnh = std::make_unique<dsp::BassEnhanceNode>();
   bassEnh->set_channel_count(channels);
   AddNodeAt(*graph_, std::move(bassEnh), kNodeBassEnhance);
+  // 低切（扬声器）：低频管家收尾。切掉 0~300Hz 低频以保护小尺寸扬声器；
+  // 放在三节点之后，避免低频增强把切掉的部分又补回来；先于压缩器。
+  auto lowCut = std::make_unique<dsp::LowCutNode>();
+  lowCut->set_channel_count(channels);
+  AddNodeAt(*graph_, std::move(lowCut), kNodeLowCut);
   auto comp = std::make_unique<dsp::CompressorNode>();
   comp->set_channel_count(channels);
   AddNodeAt(*graph_, std::move(comp), kNodeCompressor);
@@ -247,6 +264,15 @@ NativeAudioEngine::NativeAudioEngine(int sample_rate, int channels, int max_fram
   clarity->set_channel_count(channels);
   clarity->SetBypass(true);
   AddNodeAt(*graph_, std::move(clarity), kNodeClarity);
+  // 耳机环绕（5 档 HRIR 卷积）：默认 bypass，由 prefs headphone_surround_enabled 控制。
+  auto headphoneSurround = std::make_unique<dsp::HeadphoneSurroundNode>();
+  headphoneSurround->set_channel_count(channels);
+  headphoneSurround->SetBypass(true);
+  AddNodeAt(*graph_, std::move(headphoneSurround), kNodeHeadphoneSurround);
+  // 虚拟 5.1（Ambisonic 第三种解码方式，独立节点）：默认旁路。
+  auto ambi51 = std::make_unique<dsp::Ambi51Node>();
+  ambi51->SetBypass(true);
+  AddNodeAt(*graph_, std::move(ambi51), kNodeAmbi51);
 
   auto limiter = std::make_unique<dsp::LimiterNode>();
   limiter->set_channel_count(channels);
@@ -486,6 +512,35 @@ void NativeAudioEngine::SetParam(int node_index, int param_id, float value) {
     cmd.is_bypass = false;
     if (!graph_->PushCommand(cmd)) ReportParamDrop(node_index, param_id, false);
   }
+}
+
+std::string NativeAudioEngine::Ambi51Probe() const {
+  if (graph_ == nullptr) return "graph=null";
+  dsp::DspNode* node = graph_->node_at(kNodeAmbi51);
+  auto* a = dynamic_cast<dsp::Ambi51Node*>(node);
+  return (a != nullptr) ? a->Probe() : "node=null";
+}
+
+std::array<float, 18> NativeAudioEngine::UpmixState() const {
+  std::array<float, 18> s{};
+  s[0] = -1.0f;   // 未启用
+  s[17] = 1.0f;   // 旁路默认
+  if (graph_ == nullptr) return s;
+  // 按当前实际生效的解码器选择数据源：虚拟5.1 / 7.1 环绕 / 虚拟环绕（互斥，只一个未旁路）
+  auto* ambi51 = dynamic_cast<dsp::Ambi51Node*>(graph_->node_at(kNodeAmbi51));
+  if (ambi51 != nullptr && !ambi51->Bypassed()) return ambi51->UpmixState();
+  auto* s71 = dynamic_cast<dsp::s71::Surround71Node*>(graph_->node_at(kNodeS71));
+  if (s71 != nullptr && !s71->Bypassed()) return s71->UpmixState();
+  auto* vs = dynamic_cast<dsp::VirtualSurroundNode*>(graph_->node_at(kNodeVirtualSurround));
+  if (vs != nullptr && !vs->Bypassed()) return vs->UpmixState();
+  return s;
+}
+
+std::string NativeAudioEngine::HeadphoneSurroundProbe() const {
+  if (graph_ == nullptr) return "graph=null";
+  dsp::DspNode* node = graph_->node_at(kNodeHeadphoneSurround);
+  auto* hs = dynamic_cast<dsp::HeadphoneSurroundNode*>(node);
+  return (hs != nullptr) ? hs->Probe() : "node=null";
 }
 
 bool NativeAudioEngine::IsNodeBypassed(int node_index) const {

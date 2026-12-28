@@ -404,6 +404,15 @@ class DefaultAudioEngine @Inject constructor() : AudioEngine {
     override fun vsSelfTest(): String =
         withNative { it.runVsSelfTest() } ?: "engine not ready"
 
+    override fun hsProbe(): String =
+        withNative { it.hsProbe() } ?: "native=null"
+
+    override fun ambi51Probe(): String =
+        withNative { it.ambi51Probe() } ?: "native=null"
+
+    override fun upmixState(): FloatArray =
+        withNative { it.upmixState() } ?: FloatArray(18) { 0f }.also { it[0] = -1f; it[17] = 1f }
+
     override fun nodeBypassed(nodeIndex: Int): Boolean = withNative { it.isNodeBypassed(nodeIndex) } ?: true
 
     /** 最后一次下发的期望 bypass（nodeIndex → 期望）。覆盖全部 setBypass 调用点，无需改调用方。 */

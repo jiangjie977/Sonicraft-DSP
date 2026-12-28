@@ -85,16 +85,19 @@ class HrirBank {
    * 与数据集方位一一对应，不需要插值；用插值反而会把两侧 IR 的 ITD 平均掉。
    */
   static HrirPair Lookup(int model, float azimuth_deg) {
-    // ① 数据集用的是「左为正」的方位定义（它的 +45° 在左手边），本项目约定「右为正」，
-    //    所以取 IR 之前必须镜像一次。漏掉这一步 = 左右整体互换：
-    //    自检会报「+45° 的 ITD 为负」（右耳更晚），听起来就是左右反了。
+    // ① 方位约定各数据集不一致，必须按模型换算成「项目方位（右为正）」再查表：
+    //    - KEMAR：数据是「左为正」（az=90° 实测 L 耳更响、峰值更早），查表前取负；
+    //    - KEMAR-Hannover / CIPIC：数据是「右为正」（az=90° 实测 R 耳更响、峰值更早），
+    //      直接查。**不能统一取负** —— 否则这两个模型的左右声像整体翻转
+    //      （真实数据实测，见 harness 的 handedness 断言）。
     //
     // ② 左右对称性由**数据侧**保证：
     //    - 5 套水平数据本身左右差异仅 0.1~0.9 样本，落在自检判据（1.5）之内；
     //    - CIPIC 仰角数据在生成时就强制以右侧为准做镜像（见 hrir_cipic_elev.hpp）。
     //    运行时**不要**再做左右交换：那等于把左侧方向的左右耳对调，
     //    ITD/ILD 符号会整体翻反（实测踩过：handedness 由 OK 变 FAIL）。
-    const int idx = NearestIndex(-azimuth_deg);
+    const float data_az = (model == 1) ? -azimuth_deg : azimuth_deg;
+    const int idx = NearestIndex(data_az);
     return PickByIndex(model, idx);
   }
 

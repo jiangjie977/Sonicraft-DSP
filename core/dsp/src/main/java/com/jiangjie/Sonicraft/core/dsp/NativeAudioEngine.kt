@@ -126,6 +126,19 @@ class NativeAudioEngine private constructor(private var handle: Long) : AutoClos
      */
     fun runVsSelfTest(): String = if (handle != 0L) nativeVsSelfTest(handle) else ""
 
+    /** 耳机环绕节点运行状态探针（enable/level/sr/conv 可加载状态） */
+    fun hsProbe(): String = if (handle != 0L) nativeHsProbe(handle) else "handle=0"
+
+    /** 虚拟 5.1（Ambisonic 第三种解码）节点探针 */
+    fun ambi51Probe(): String = if (handle != 0L) nativeAmbi51Probe(handle) else "handle=0"
+
+    /** 矩阵环绕上混方位只读快照（18 项；[0]=解码器 id，[17]=1 旁路，5..16=12 路能量） */
+    fun upmixState(): FloatArray = if (handle != 0L) {
+        nativeUpmixState(handle) ?: FloatArray(18) { 0f }.also { it[0] = -1f; it[17] = 1f }
+    } else {
+        FloatArray(17) { 0f }.also { it[16] = 1f }
+    }
+
     /** 自定义脚本效果器：各 slider 默认值（out[0..7]=值,[8..15]=是否声明） */
     fun getScriptSliderDefaults(out: FloatArray, instance: Int = 0): Boolean =
         handle != 0L && nativeGetScriptSliderDefaultsI(handle, instance, out)
@@ -259,6 +272,9 @@ class NativeAudioEngine private constructor(private var handle: Long) : AutoClos
     private external fun nativeSetParam(handle: Long, nodeIndex: Int, paramId: Int, value: Float)
     private external fun nativeSetBypass(handle: Long, nodeIndex: Int, bypass: Boolean)
     private external fun nativeIsNodeBypassed(handle: Long, nodeIndex: Int): Boolean
+    private external fun nativeHsProbe(handle: Long): String
+    private external fun nativeAmbi51Probe(handle: Long): String
+    private external fun nativeUpmixState(handle: Long): FloatArray?
     private external fun nativeSetScript(handle: Long, source: String)
     private external fun nativeGetScriptSliderMask(handle: Long): Int
     private external fun nativeGetScriptSliderRanges(handle: Long, out: FloatArray): Boolean

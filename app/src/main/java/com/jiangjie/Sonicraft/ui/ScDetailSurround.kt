@@ -17,6 +17,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -29,6 +30,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -93,6 +95,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
@@ -130,7 +133,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.roundToInt
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.rememberCoroutineScope
@@ -190,6 +200,11 @@ import com.jiangjie.Sonicraft.ui.components.ScAlertDialog
 @Composable
 internal fun ScVsDetailContent(viewModel: MainViewModel) {
     val vsCtx = LocalContext.current
+    var vsReport by remember { mutableStateOf<String?>(null) }
+    var vsTesting by remember { mutableStateOf(false) }
+    var vsTrimOpen by remember { mutableStateOf(false) }
+    // 总闸：关时详情页内所有子引擎开关一并置灰（显示关）；开时按记忆恢复
+    val surroundMaster by viewModel.surroundMaster.collectAsStateWithLifecycle()
     val vsEnabled by viewModel.vsEnabled.collectAsStateWithLifecycle()
     val vsMode by viewModel.vsMode.collectAsStateWithLifecycle()
     val s71Enabled by viewModel.s71Enabled.collectAsStateWithLifecycle()
@@ -226,347 +241,28 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
     val vsVbapSpread by viewModel.vsVbapSpread.collectAsStateWithLifecycle()
     val vsHrtfModel by viewModel.vsHrtfModel.collectAsStateWithLifecycle()
     val vsHrtfDensity by viewModel.vsHrtfDensity.collectAsStateWithLifecycle()
+    // 虚拟 5.1（Ambisonic 解码方式 3）三参数
+    val ambi51Strength by viewModel.ambi51Strength.collectAsStateWithLifecycle()
+    val ambi51Width by viewModel.ambi51Width.collectAsStateWithLifecycle()
+    val ambi51CenterFocus by viewModel.ambi51CenterFocus.collectAsStateWithLifecycle()
     // 三个空间化器任一开启 → 下方三张「公共接口」卡才显示
     // 公共接口只服务三个解码器：3D 空间音频不算在内（它有自己的卡片）
     val surroundActive = vsEnabled || s71Enabled || vsAmbisonic
-    // 自检在后台线程跑（会分配内存、算 7 个方位 × 2 轮），结果写回 State 再弹窗
-    var vsReport by remember { mutableStateOf<String?>(null) }
-    var vsTesting by remember { mutableStateOf(false) }
-    var vsTrimOpen by remember { mutableStateOf(false) }
-
-    // 自检报告弹窗：放函数顶层（不受任何折叠/条件影响；后台线程已完成 State 回写）
-    vsReport?.let { report ->
-        ScAlertDialog(
-            onDismissRequest = { vsReport = null },
-            title = { Text(stringResource(R.string.sur_selftest_title), fontSize = ScType.S14) },
-            text = {
-                Text(
-                    text = report,
-                    fontSize = ScType.S10,
-                    lineHeight = 13.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    softWrap = false,
-                    color = ScColors.TextMain,
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { vsReport = null }) { Text(stringResource(R.string.common_ok)) }
-            },
-        )
+    // 公共接口全部发给虚拟环绕节点；Ambisonic 选「虚拟5.1」时由独立 Ambi51 节点接管、
+    // 虚拟环绕节点被旁路，公共接口全都不生效 → 整体隐藏，避免假状态。
+    val publicInterfaceVisible = surroundActive && !(vsAmbisonic && vsAmbiDecoder == 3)
+    // 3D 方位锚点跟随当前生效的解码器卡片：0=经典 1=Ambisonic 2=7.1 -1=隐藏
+    val anchorAfter = when {
+        vsEnabled -> 0
+        vsAmbisonic -> 1
+        s71Enabled -> 2
+        else -> -1
     }
 
-    ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-            ScSlotHeader(
-                title = stringResource(R.string.sur_dec_classic),
-                checked = vsEnabled,
-                onCheckedChange = { viewModel.setVsEnabled(!vsEnabled) },
-                switchEnabled = true,
-                expanded = vsExpanded.value,
-                onToggleExpand = { vsExpanded.value = !vsExpanded.value },
-            )
-            if (vsExpanded.value) {
-                Column(
-                    modifier = Modifier.padding(bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    // 三个开关并排（按下=启用，弹起=禁用）
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        VsButtonToggle(
-                            label = stringResource(R.string.sur_bs775),
-                            checked = vsBs775,
-                            enabled = vsEnabled,
-                            modifier = Modifier.weight(1f),
-                            onCheckedChange = { viewModel.setVsBs775(it) },
-                        )
-                        VsButtonToggle(
-                            label = stringResource(R.string.sur_transient),
-                            checked = vsTransProtect,
-                            enabled = vsEnabled,
-                            modifier = Modifier.weight(1f),
-                            onCheckedChange = { viewModel.setVsTransProtect(it) },
-                        )
-                        VsButtonToggle(
-                            label = stringResource(R.string.sur_second_decode),
-                            checked = vsEncodeStrength > 0.01f,
-                            enabled = vsEnabled,
-                            modifier = Modifier.weight(1f),
-                            onCheckedChange = { viewModel.setVsSecondDecodeEnabled(it) },
-                        )
-                    }
-
-                    Text(
-                        text = stringResource(R.string.sur_sound_mode),
-                        fontSize = ScType.S12,
-                        color = ScColors.TextMain,
-                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                    )
-                    VsChoiceRow(
-                        options = listOf(stringResource(R.string.sur_mode_atmos), "LCRS", stringResource(R.string.sur_mode_stereo), stringResource(R.string.sur_mode_mono)),
-                        selected = vsMode,
-                        enabled = vsEnabled,
-                        onSelect = viewModel::setVsMode,
-                    )
-
-
-
-
-                    // 三个连续量用旋钮：竖直拖动调值 / 双击复位 / 长按精调
-                    // 与上方「声场模式」按钮留出间距，避免旋钮顶部贴住按钮底边
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        ScKnob(
-                            label = stringResource(R.string.sur_distance),
-                            value = vsDistance,
-                            min = 0f,
-                            max = 1f,
-                            sizeDp = 94,
-                            textScale = 0.60f,
-                            format = { "%.2f".format(it) },
-                            resetValue = 0.5f,
-                            onValueChange = viewModel::setVsDistance,
-                        )
-                        ScKnob(
-                            label = stringResource(R.string.sur_height),
-                            value = vsHeight,
-                            min = 0f,
-                            max = 1f,
-                            sizeDp = 94,
-                            textScale = 0.60f,
-                            format = { "%.2f".format(it) },
-                            resetValue = 0.5f,
-                            onValueChange = viewModel::setVsHeight,
-                        )
-                        ScKnob(
-                            label = stringResource(R.string.sur_space),
-                            value = vsRearSpace,
-                            min = 0f,
-                            max = 1f,
-                            sizeDp = 94,
-                            textScale = 0.60f,
-                            format = { "%.2f".format(it) },
-                            resetValue = 0.5f,
-                            onValueChange = viewModel::setVsRearSpace,
-                        )
-                    }
-
-                    // （二级解码开关已并入顶部按钮排）
-                    if (vsEncodeStrength > 0.01f) {
-                        VsGainRow(
-                            label = stringResource(R.string.sur_downmix),
-                            value = vsEncodeStrength,
-                            range = 0f..1f,
-                            suffix = "",
-                            enabled = vsEnabled,
-                            onChange = viewModel::setVsEncodeStrength,
-                        )
-                    }
-
-
-                }
-            }
-        }
-    }
-
-    // 空间环绕 · 公共接口：以下参数对**所有**环绕模式生效（房间 / 中置 / 对话 /
-    // 低音 / 后中置），新增环绕模式时直接复用，不必重复实现。
-    // ==================== 解码器：Ambisonic（与经典环绕 / 7.1 环绕 互斥）====================
-    // 二阶 HOA：10 声源 → 9 通道球谐 → 12 虚拟扬声器（8 水平 45° 等距 + 4 上方 35°）→ HRTF。
-    // 与经典环绕共用同一个 native 节点，只切换解码方式，因此两者不能同时开。
-    val ambiExpanded = rememberExpandedFollowing(vsAmbisonic, "ambi_card")
-    ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-            ScSlotHeader(
-                title = stringResource(R.string.sur_dec_ambisonic),
-                checked = vsAmbisonic,
-                onCheckedChange = { viewModel.setAmbisonicEnabled(it) },
-                switchEnabled = true,
-                expanded = ambiExpanded.value,
-                onToggleExpand = { ambiExpanded.value = !ambiExpanded.value },
-            )
-            if (ambiExpanded.value) {
-                Column(
-                    modifier = Modifier.padding(bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    // 解码方式：同一组 12 只虚拟扬声器，两种算法
-                    Text(
-                        text = stringResource(R.string.sur_decode_type),
-                        fontSize = ScType.S12,
-                        color = ScColors.TextSub,
-                    )
-                    VsChoiceRow(
-                        options = listOf(stringResource(R.string.sur_hoa), stringResource(R.string.sur_vbap)),
-                        selected = if (vsAmbiDecoder == 2) 1 else 0,
-                        enabled = vsAmbisonic,
-                        onSelect = { viewModel.setVsAmbiDecoder(if (it == 1) 2 else 1) },
-                    )
-                    // 旋钮自带外发光，紧贴上方按钮会显得"顶住"——额外留 10dp
-                    Spacer(modifier = Modifier.height(10.dp))
-                    // HOA 只有三个客观参数 → 一行放下；VBAP 多一个扩散 → 两两成行
-                    if (vsAmbiDecoder == 2) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                        ) {
-                            // VBAP 只点亮 2 只扬声器，加一点扩散能减轻"硬点"
-                            AmbiKnob(
-                                label = stringResource(R.string.sur_vbap_spread),
-                                value = vsVbapSpread,
-                                max = 1f,
-                                modifier = Modifier.weight(1f),
-                                sizeDp = 84,
-                                onChange = { viewModel.setVsVbapSpread(it) },
-                            )
-                            AmbiKnob(
-                                label = stringResource(R.string.sur_focus),
-                                value = vsAmbiFocus,
-                                max = 1f,
-                                modifier = Modifier.weight(1f),
-                                sizeDp = 84,
-                                onChange = { viewModel.setAmbiFocus(it) },
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                        ) {
-                            AmbiKnob(
-                                label = stringResource(R.string.sur_height_strength),
-                                value = vsHeight,
-                                max = 1f,
-                                modifier = Modifier.weight(1f),
-                                sizeDp = 84,
-                                onChange = { viewModel.setVsHeight(it) },
-                            )
-                            AmbiKnob(
-                                label = stringResource(R.string.sur_spread),
-                                value = vsRearSpace,
-                                max = 2f,
-                                modifier = Modifier.weight(1f),
-                                sizeDp = 84,
-                                onChange = { viewModel.setVsRearSpace(it) },
-                            )
-                        }
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                        ) {
-                            AmbiKnob(
-                                label = stringResource(R.string.sur_focus),
-                                value = vsAmbiFocus,
-                                max = 1f,
-                                modifier = Modifier.weight(1f),
-                                onChange = { viewModel.setAmbiFocus(it) },
-                            )
-                            AmbiKnob(
-                                label = stringResource(R.string.sur_height_strength),
-                                value = vsHeight,
-                                max = 1f,
-                                modifier = Modifier.weight(1f),
-                                onChange = { viewModel.setVsHeight(it) },
-                            )
-                            AmbiKnob(
-                                label = stringResource(R.string.sur_spread),
-                                value = vsRearSpace,
-                                max = 2f,
-                                modifier = Modifier.weight(1f),
-                                onChange = { viewModel.setVsRearSpace(it) },
-                            )
-                        }
-                    }
-                    ScInfoChip(body = stringResource(R.string.sur_ambi_info), title = stringResource(R.string.effect_surround))
-                    // 同上：说明按钮与卡片下边框之间留出呼吸
-                    Spacer(modifier = Modifier.height(6.dp))
-                }
-            }
-        }
-    }
-
-    // ==================== 解码器：7.1 环绕（与经典环绕互斥）====================
-    // 独立效果器：7.1 上混 + HRTF 双耳化（算法参考开源项目 Surround71）。
-    // 与经典环绕互斥——两个空间化器同时开启会叠加成乱声，VM 层已做自动关闭。
-    val s71Expanded = rememberExpandedFollowing(s71Enabled, "s71_card")
-    ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-            ScSlotHeader(
-                title = stringResource(R.string.sur_dec_71),
-                checked = s71Enabled,
-                onCheckedChange = { viewModel.setS71Enabled(it) },
-                switchEnabled = true,
-                expanded = s71Expanded.value,
-                onToggleExpand = { s71Expanded.value = !s71Expanded.value },
-            )
-            if (s71Expanded.value) {
-                Column(
-                    modifier = Modifier.padding(bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    // 旋钮自带外发光，紧贴卡头会显得顶住
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        ScKnob(
-                            label = stringResource(R.string.sur_upmix),
-                            value = s71Upmix,
-                            min = 0f,
-                            max = 1f,
-                            sizeDp = 94,
-                            textScale = 0.60f,
-                            format = { "%.2f".format(it) },
-                            resetValue = 0.85f,
-                            onValueChange = viewModel::setS71Upmix,
-                        )
-                        ScKnob(
-                            label = stringResource(R.string.sur_externalize),
-                            value = s71Externalize,
-                            min = 0f,
-                            max = 1f,
-                            sizeDp = 94,
-                            textScale = 0.60f,
-                            format = { "%.2f".format(it) },
-                            resetValue = 0.35f,
-                            onValueChange = viewModel::setS71Externalize,
-                        )
-                        ScKnob(
-                            label = stringResource(R.string.sur_rear_delay),
-                            value = s71RearDelay,
-                            min = 0f,
-                            max = 20f,
-                            sizeDp = 94,
-                            textScale = 0.55f,
-                            format = { "%.1f".format(it) },
-                            resetValue = 0f,
-                            onValueChange = viewModel::setS71RearDelay,
-                        )
-                    }
-                    Text(
-                        text = if (s71Enabled) {
-                            stringResource(R.string.sur_71_active)
-                        } else {
-                            stringResource(R.string.sur_not_enabled)
-                        },
-                        fontSize = ScType.S11,
-                        color = if (s71Enabled) ScColors.Primary else ScColors.TextSub,
-                    )
-                    ScInfoChip(body = stringResource(R.string.sur_71_info), title = stringResource(R.string.effect_surround))
-                }
-            }
-        }
-    }
-
-    // 三个空间化器全关时，公共接口整体隐藏（它们只对"正在跑的环绕"有意义）
-    if (surroundActive) {
+    // 公共接口卡片：跟随生效解码器与上混方位锚点卡下方（只定义一次，三处调用）
+    val publicInterfaceCard: @Composable () -> Unit = {
+    // 三个空间化器全关时、或 Ambisonic 选中「虚拟5.1」时，公共接口整体隐藏
+    if (publicInterfaceVisible) {
     val publicExpanded = rememberExpandedFollowing(false, "vs_public_card")
     ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
@@ -1033,6 +729,414 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
     // 公共接口 · 声像定位自检：验证 7 声道布局的 ITD/ILD，与模式无关，故同属公共能力
     val testExpanded = rememberExpandedFollowing(false, "vs_selftest_card")
     }   // ← 结束 if (surroundActive)：3D 卡片必须在它之外，独立于解码器开关
+    }
+    // 自检在后台线程跑（会分配内存、算 7 个方位 × 2 轮），结果写回 State 再弹窗
+
+    // 自检报告弹窗：放函数顶层（不受任何折叠/条件影响；后台线程已完成 State 回写）
+    vsReport?.let { report ->
+        ScAlertDialog(
+            onDismissRequest = { vsReport = null },
+            title = { Text(stringResource(R.string.sur_selftest_title), fontSize = ScType.S14) },
+            text = {
+                Text(
+                    text = report,
+                    fontSize = ScType.S10,
+                    lineHeight = 13.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    softWrap = false,
+                    color = ScColors.TextMain,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vsReport = null }) { Text(stringResource(R.string.common_ok)) }
+            },
+        )
+    }
+
+    ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            ScSlotHeader(
+                title = stringResource(R.string.sur_dec_classic),
+                checked = vsEnabled,
+                onCheckedChange = { viewModel.setVsEnabled(!vsEnabled) },
+                switchEnabled = surroundMaster,
+                expanded = vsExpanded.value,
+                onToggleExpand = { vsExpanded.value = !vsExpanded.value },
+            )
+            if (vsExpanded.value) {
+                Column(
+                    modifier = Modifier.padding(bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // 三个开关并排（按下=启用，弹起=禁用）
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        VsButtonToggle(
+                            label = stringResource(R.string.sur_bs775),
+                            checked = vsBs775,
+                            enabled = vsEnabled,
+                            modifier = Modifier.weight(1f),
+                            onCheckedChange = { viewModel.setVsBs775(it) },
+                        )
+                        VsButtonToggle(
+                            label = stringResource(R.string.sur_transient),
+                            checked = vsTransProtect,
+                            enabled = vsEnabled,
+                            modifier = Modifier.weight(1f),
+                            onCheckedChange = { viewModel.setVsTransProtect(it) },
+                        )
+                        VsButtonToggle(
+                            label = stringResource(R.string.sur_second_decode),
+                            checked = vsEncodeStrength > 0.01f,
+                            enabled = vsEnabled,
+                            modifier = Modifier.weight(1f),
+                            onCheckedChange = { viewModel.setVsSecondDecodeEnabled(it) },
+                        )
+                    }
+
+                    Text(
+                        text = stringResource(R.string.sur_sound_mode),
+                        fontSize = ScType.S12,
+                        color = ScColors.TextMain,
+                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                    )
+                    VsChoiceRow(
+                        options = listOf(stringResource(R.string.sur_mode_atmos), "LCRS", stringResource(R.string.sur_mode_stereo), stringResource(R.string.sur_mode_mono)),
+                        selected = vsMode,
+                        enabled = vsEnabled,
+                        onSelect = viewModel::setVsMode,
+                    )
+
+
+
+
+                    // 三个连续量用旋钮：竖直拖动调值 / 双击复位 / 长按精调
+                    // 与上方「声场模式」按钮留出间距，避免旋钮顶部贴住按钮底边
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        ScKnob(
+                            label = stringResource(R.string.sur_distance),
+                            value = vsDistance,
+                            min = 0f,
+                            max = 1f,
+                            sizeDp = 94,
+                            textScale = 0.60f,
+                            format = { "%.2f".format(it) },
+                            resetValue = 0.5f,
+                            onValueChange = viewModel::setVsDistance,
+                        )
+                        ScKnob(
+                            label = stringResource(R.string.sur_height),
+                            value = vsHeight,
+                            min = 0f,
+                            max = 1f,
+                            sizeDp = 94,
+                            textScale = 0.60f,
+                            format = { "%.2f".format(it) },
+                            resetValue = 0.5f,
+                            onValueChange = viewModel::setVsHeight,
+                        )
+                        ScKnob(
+                            label = stringResource(R.string.sur_space),
+                            value = vsRearSpace,
+                            min = 0f,
+                            max = 1f,
+                            sizeDp = 94,
+                            textScale = 0.60f,
+                            format = { "%.2f".format(it) },
+                            resetValue = 0.5f,
+                            onValueChange = viewModel::setVsRearSpace,
+                        )
+                    }
+
+                    // （二级解码开关已并入顶部按钮排）
+                    if (vsEncodeStrength > 0.01f) {
+                        VsGainRow(
+                            label = stringResource(R.string.sur_downmix),
+                            value = vsEncodeStrength,
+                            range = 0f..1f,
+                            suffix = "",
+                            enabled = vsEnabled,
+                            onChange = viewModel::setVsEncodeStrength,
+                        )
+                    }
+
+
+                }
+            }
+        }
+    }
+    if (anchorAfter == 0) {
+        ScUpmixAnchorCard(viewModel)
+        publicInterfaceCard()
+    }
+
+    // 空间环绕 · 公共接口：以下参数对**所有**环绕模式生效（房间 / 中置 / 对话 /
+    // 低音 / 后中置），新增环绕模式时直接复用，不必重复实现。
+    // ==================== 解码器：Ambisonic（与经典环绕 / 7.1 环绕 互斥）====================
+    // 二阶 HOA：10 声源 → 9 通道球谐 → 12 虚拟扬声器（8 水平 45° 等距 + 4 上方 35°）→ HRTF。
+    // 与经典环绕共用同一个 native 节点，只切换解码方式，因此两者不能同时开。
+    val ambiExpanded = rememberExpandedFollowing(vsAmbisonic, "ambi_card")
+    ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            ScSlotHeader(
+                title = stringResource(R.string.sur_dec_ambisonic),
+                checked = vsAmbisonic,
+                onCheckedChange = { viewModel.setAmbisonicEnabled(it) },
+                switchEnabled = surroundMaster,
+                expanded = ambiExpanded.value,
+                onToggleExpand = { ambiExpanded.value = !ambiExpanded.value },
+            )
+            if (ambiExpanded.value) {
+                Column(
+                    modifier = Modifier.padding(bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // 解码方式：HOA / VBAP 共用 12 只虚拟扬声器；虚拟 5.1 走独立节点
+                    Text(
+                        text = stringResource(R.string.sur_decode_type),
+                        fontSize = ScType.S12,
+                        color = ScColors.TextSub,
+                    )
+                    VsChoiceRow(
+                        options = listOf(
+                            stringResource(R.string.sur_hoa),
+                            stringResource(R.string.sur_vbap),
+                            stringResource(R.string.sur_virtual51),
+                        ),
+                        selected = when (vsAmbiDecoder) {
+                            3 -> 2
+                            2 -> 1
+                            else -> 0
+                        },
+                        enabled = vsAmbisonic,
+                        onSelect = {
+                            viewModel.setVsAmbiDecoder(
+                                when (it) {
+                                    0 -> 1
+                                    1 -> 2
+                                    else -> 3
+                                },
+                            )
+                        },
+                    )
+                    // 旋钮自带外发光，紧贴上方按钮会显得"顶住"——额外留 10dp
+                    Spacer(modifier = Modifier.height(10.dp))
+                    // 三种解码方式的参数行：
+                    //  · HOA：三个客观参数一行放下
+                    //  · VBAP：多一个扩散 → 两两成行
+                    //  · 虚拟 5.1：环绕强度 / 声场宽度 / 中置聚焦，三旋钮并排
+                    if (vsAmbiDecoder == 3) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            AmbiKnob(
+                                label = stringResource(R.string.sur_virtual51_strength),
+                                value = ambi51Strength,
+                                max = 3f,
+                                modifier = Modifier.weight(1f),
+                                sizeDp = 84,
+                                resetValue = 0.8f,
+                                onChange = { viewModel.setAmbi51Strength(it) },
+                            )
+                            AmbiKnob(
+                                label = stringResource(R.string.sur_virtual51_width),
+                                value = ambi51Width,
+                                min = 0.5f,
+                                max = 3f,
+                                modifier = Modifier.weight(1f),
+                                sizeDp = 84,
+                                resetValue = 1.0f,
+                                onChange = { viewModel.setAmbi51Width(it) },
+                            )
+                            AmbiKnob(
+                                label = stringResource(R.string.sur_virtual51_center),
+                                value = ambi51CenterFocus,
+                                min = 0.5f,
+                                max = 1.5f,
+                                modifier = Modifier.weight(1f),
+                                sizeDp = 84,
+                                resetValue = 1.0f,
+                                onChange = { viewModel.setAmbi51CenterFocus(it) },
+                            )
+                        }
+                    } else if (vsAmbiDecoder == 2) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            // VBAP 只点亮 2 只扬声器，加一点扩散能减轻"硬点"
+                            AmbiKnob(
+                                label = stringResource(R.string.sur_vbap_spread),
+                                value = vsVbapSpread,
+                                max = 1f,
+                                modifier = Modifier.weight(1f),
+                                sizeDp = 84,
+                                resetValue = 0.25f,
+                                onChange = { viewModel.setVsVbapSpread(it) },
+                            )
+                            AmbiKnob(
+                                label = stringResource(R.string.sur_focus),
+                                value = vsAmbiFocus,
+                                max = 1f,
+                                modifier = Modifier.weight(1f),
+                                sizeDp = 84,
+                                resetValue = 1f,
+                                onChange = { viewModel.setAmbiFocus(it) },
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            AmbiKnob(
+                                label = stringResource(R.string.sur_height_strength),
+                                value = vsHeight,
+                                max = 1f,
+                                modifier = Modifier.weight(1f),
+                                sizeDp = 84,
+                                resetValue = 0.5f,
+                                onChange = { viewModel.setVsHeight(it) },
+                            )
+                            AmbiKnob(
+                                label = stringResource(R.string.sur_spread),
+                                value = vsRearSpace,
+                                max = 2f,
+                                modifier = Modifier.weight(1f),
+                                sizeDp = 84,
+                                resetValue = 0.5f,
+                                onChange = { viewModel.setVsRearSpace(it) },
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            AmbiKnob(
+                                label = stringResource(R.string.sur_focus),
+                                value = vsAmbiFocus,
+                                max = 1f,
+                                modifier = Modifier.weight(1f),
+                                resetValue = 1f,
+                                onChange = { viewModel.setAmbiFocus(it) },
+                            )
+                            AmbiKnob(
+                                label = stringResource(R.string.sur_height_strength),
+                                value = vsHeight,
+                                max = 1f,
+                                modifier = Modifier.weight(1f),
+                                resetValue = 0.5f,
+                                onChange = { viewModel.setVsHeight(it) },
+                            )
+                            AmbiKnob(
+                                label = stringResource(R.string.sur_spread),
+                                value = vsRearSpace,
+                                max = 2f,
+                                modifier = Modifier.weight(1f),
+                                resetValue = 0.5f,
+                                onChange = { viewModel.setVsRearSpace(it) },
+                            )
+                        }
+                    }
+                    ScInfoChip(body = stringResource(R.string.sur_ambi_info), title = stringResource(R.string.effect_surround))
+                    // 同上：说明按钮与卡片下边框之间留出呼吸
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+            }
+        }
+    }
+    if (anchorAfter == 1) {
+        ScUpmixAnchorCard(viewModel)
+        publicInterfaceCard()
+    }
+
+    // ==================== 解码器：7.1 环绕（与经典环绕互斥）====================
+    // 独立效果器：7.1 上混 + HRTF 双耳化（算法参考开源项目 Surround71）。
+    // 与经典环绕互斥——两个空间化器同时开启会叠加成乱声，VM 层已做自动关闭。
+    val s71Expanded = rememberExpandedFollowing(s71Enabled, "s71_card")
+    ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            ScSlotHeader(
+                title = stringResource(R.string.sur_dec_71),
+                checked = s71Enabled,
+                onCheckedChange = { viewModel.setS71Enabled(it) },
+                switchEnabled = surroundMaster,
+                expanded = s71Expanded.value,
+                onToggleExpand = { s71Expanded.value = !s71Expanded.value },
+            )
+            if (s71Expanded.value) {
+                Column(
+                    modifier = Modifier.padding(bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // 旋钮自带外发光，紧贴卡头会显得顶住
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        ScKnob(
+                            label = stringResource(R.string.sur_upmix),
+                            value = s71Upmix,
+                            min = 0f,
+                            max = 1f,
+                            sizeDp = 94,
+                            textScale = 0.60f,
+                            format = { "%.2f".format(it) },
+                            resetValue = 0.85f,
+                            onValueChange = viewModel::setS71Upmix,
+                        )
+                        ScKnob(
+                            label = stringResource(R.string.sur_externalize),
+                            value = s71Externalize,
+                            min = 0f,
+                            max = 1f,
+                            sizeDp = 94,
+                            textScale = 0.60f,
+                            format = { "%.2f".format(it) },
+                            resetValue = 0.35f,
+                            onValueChange = viewModel::setS71Externalize,
+                        )
+                        ScKnob(
+                            label = stringResource(R.string.sur_rear_delay),
+                            value = s71RearDelay,
+                            min = 0f,
+                            max = 20f,
+                            sizeDp = 94,
+                            textScale = 0.55f,
+                            format = { "%.1f".format(it) },
+                            resetValue = 0f,
+                            onValueChange = viewModel::setS71RearDelay,
+                        )
+                    }
+                    Text(
+                        text = if (s71Enabled) {
+                            stringResource(R.string.sur_71_active)
+                        } else {
+                            stringResource(R.string.sur_not_enabled)
+                        },
+                        fontSize = ScType.S11,
+                        color = if (s71Enabled) ScColors.Primary else ScColors.TextSub,
+                    )
+                    ScInfoChip(body = stringResource(R.string.sur_71_info), title = stringResource(R.string.effect_surround))
+                }
+            }
+        }
+    }
+
+    if (anchorAfter == 2) {
+        ScUpmixAnchorCard(viewModel)
+        publicInterfaceCard()
+    }
+
 
     // 3D 空间音频（独立效果器）：SADIE II 真人 HRTF，与三种解码器四选一互斥。
     // **显示独立**：不随上方解码器开关隐藏；仅自己的开关控制节点旁路。
@@ -1051,7 +1155,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                 title = stringResource(R.string.effect_spatial3d),
                 checked = spatial3DEnabled,
                 onCheckedChange = { viewModel.setSpatial3DEnabled(it) },
-                switchEnabled = true,
+                switchEnabled = surroundMaster,
                 expanded = spatial3DExpand.value,
                 onToggleExpand = { spatial3DExpand.value = !spatial3DExpand.value },
             )
@@ -1148,10 +1252,12 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
 }
         }
     }
-    // 差分环绕（独立效果器）：右声道 250Hz 分频 + 高频延迟制造左右耳时间差。
+    // 差分环绕（独立效果器）：经典差分 / 中置保护双模式，便于 A/B 对比。
     // 受空间环绕总闸控制；开关独立，可与上方任一解码器/3D 同时生效，不互斥。
     val diffSurroundEnabled by viewModel.diffSurroundEnabled.collectAsStateWithLifecycle()
     val diffSurroundDelayMs by viewModel.diffSurroundDelayMs.collectAsStateWithLifecycle()
+    val diffSurroundMode by viewModel.diffSurroundMode.collectAsStateWithLifecycle()
+    val diffSurroundSide by viewModel.diffSurroundSide.collectAsStateWithLifecycle()
     // 同上：自动跟随开关展开/收起，标题行任意状态可手动折叠/展开。
     val diffSurroundExpand = rememberExpandedFollowing(diffSurroundEnabled, "diff_surround_card")
     ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
@@ -1160,7 +1266,7 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                 title = stringResource(R.string.effect_diff_surround),
                 checked = diffSurroundEnabled,
                 onCheckedChange = { viewModel.setDiffSurroundEnabled(!diffSurroundEnabled) },
-                switchEnabled = true,
+                switchEnabled = surroundMaster,
                 expanded = diffSurroundExpand.value,
                 onToggleExpand = { diffSurroundExpand.value = !diffSurroundExpand.value },
             )
@@ -1169,16 +1275,115 @@ internal fun ScVsDetailContent(viewModel: MainViewModel) {
                     modifier = Modifier.padding(top = 4.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    VsChoiceRow(
+                        options = listOf(
+                            stringResource(R.string.sur_diff_mode_classic),
+                            stringResource(R.string.sur_diff_mode_center),
+                        ),
+                        selected = diffSurroundMode,
+                        enabled = diffSurroundEnabled,
+                        onSelect = viewModel::setDiffSurroundMode,
+                    )
+                    // 左右声道方向仅经典差分生效，双声道延迟模式隐藏避免疑惑
+                    if (diffSurroundMode == 0) {
+                        VsChoiceRow(
+                            options = listOf(
+                                stringResource(R.string.sur_diff_side_right),
+                                stringResource(R.string.sur_diff_side_left),
+                            ),
+                            selected = diffSurroundSide,
+                            enabled = diffSurroundEnabled,
+                            onSelect = viewModel::setDiffSurroundSide,
+                        )
+                    }
                     Slider(
                         value = diffSurroundDelayMs,
-                        onValueChange = { viewModel.setDiffSurroundDelayMs(it) },
-                        valueRange = 0f..30f,
+                        onValueChange = { viewModel.previewDiffSurroundDelayMs(it) },
+                        onValueChangeFinished = { viewModel.setDiffSurroundDelayMs(diffSurroundDelayMs) },
+                        valueRange = 0f..(if (diffSurroundMode == 1) 50f else 30f),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
                         text = stringResource(R.string.sur_diff_delay, "%.1f".format(diffSurroundDelayMs)),
                         fontSize = ScType.S11,
                         color = ScColors.OnInset,
+                    )
+                }
+            }
+        }
+    }
+
+    // 耳机环绕（5 档 HRIR 卷积）：与详情页其余环绕效果互斥；受空间环绕总闸控制。
+    val headphoneSurroundEnabled by viewModel.headphoneSurroundEnabled.collectAsStateWithLifecycle()
+    val headphoneSurroundLevel by viewModel.headphoneSurroundLevel.collectAsStateWithLifecycle()
+    val headphoneSurroundItdMs by viewModel.headphoneSurroundItdMs.collectAsStateWithLifecycle()
+    val headphoneSurroundBrightnessDb by viewModel.headphoneSurroundBrightnessDb.collectAsStateWithLifecycle()
+    val hsExpand = rememberExpandedFollowing(headphoneSurroundEnabled, "headphone_surround_card")
+    ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+            ScSlotHeader(
+                title = stringResource(R.string.effect_headphone_surround),
+                checked = headphoneSurroundEnabled,
+                onCheckedChange = { viewModel.setHeadphoneSurroundEnabled(it) },
+                switchEnabled = surroundMaster,
+                expanded = hsExpand.value,
+                onToggleExpand = { hsExpand.value = !hsExpand.value },
+            )
+            if (hsExpand.value) {
+                Column(
+                    modifier = Modifier.padding(top = 4.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    // 三个旋钮并排（与主页输入增益同规格 101dp / 粗弧 / 0.6 字号）：
+                    // 强度（L0–L4 五档点环）、声像偏移（ITD ±1 ms）、高频亮度（6 kHz shelf ±6 dB）
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        ScKnob(
+                            label = stringResource(R.string.headphone_surround_strength),
+                            value = headphoneSurroundLevel.toFloat(),
+                            min = 0f,
+                            max = 4f,
+                            signed = false,
+                            steps = 5,
+                            // 与主页输入增益旋钮同尺寸（主页 BoxWithConstraints 公式在 440dp 屏宽下为 101dp）
+                            sizeDp = 101,
+                            textScale = 0.6f,
+                            resetValue = 2f,
+                            format = { v -> "L%d".format(v.roundToInt().coerceIn(0, 4)) },
+                            onValueChange = { viewModel.setHeadphoneSurroundLevel(it.roundToInt()) },
+                        )
+                        ScKnob(
+                            label = stringResource(R.string.headphone_surround_itd_knob),
+                            value = headphoneSurroundItdMs,
+                            min = -1f,
+                            max = 1f,
+                            bipolar = true,
+                            signed = false,
+                            sizeDp = 101,
+                            textScale = 0.6f,
+                            resetValue = 0f,
+                            format = { "%+.2f".format(it) },
+                            onValueChange = { viewModel.setHeadphoneSurroundItdMs(it) },
+                        )
+                        ScKnob(
+                            label = stringResource(R.string.headphone_surround_bright_knob),
+                            value = headphoneSurroundBrightnessDb,
+                            min = -6f,
+                            max = 6f,
+                            bipolar = true,
+                            signed = false,
+                            sizeDp = 101,
+                            textScale = 0.6f,
+                            resetValue = 0f,
+                            format = { "%+.1f".format(it) },
+                            onValueChange = { viewModel.setHeadphoneSurroundBrightnessDb(it) },
+                        )
+                    }
+                    ScInfoChip(
+                        body = stringResource(R.string.headphone_surround_info),
+                        title = stringResource(R.string.effect_headphone_surround),
                     )
                 }
             }
@@ -1309,14 +1514,15 @@ private fun Spatial3DStage(
                 lineStrong, R, Offset(cx, cy),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6f),
             )
-            // 纬线（水平椭圆，3 条）
+            // 纬线（水平椭圆）：半轴按球面该高度的实际半径 R·√(1−k²)，两端贴合球轮廓
             for (k in listOf(-0.55f, 0f, 0.55f)) {
-                val ry = R * 0.16f * (1.0f - kotlin.math.abs(k) * 0.3f)
+                val halfW = R * kotlin.math.sqrt(1.0f - k * k)
+                val ry = halfW * 0.19f
                 val yy = cy + k * R
                 drawOval(
                     lineSoft,
-                    topLeft = Offset(cx - R, yy - ry),
-                    size = androidx.compose.ui.geometry.Size(R * 2, ry * 2),
+                    topLeft = Offset(cx - halfW, yy - ry),
+                    size = androidx.compose.ui.geometry.Size(halfW * 2, ry * 2),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1f),
                 )
             }
@@ -1371,19 +1577,22 @@ private fun AmbiKnob(
     value: Float,
     max: Float,
     modifier: Modifier = Modifier,
+    min: Float = 0f,
     sizeDp: Int = 88,
+    resetValue: Float? = null,
     onChange: (Float) -> Unit,
 ) {
-    // 百分比参数（前向聚焦 / 高度强度 / 扩散 / 环绕扩展）统一用旋钮
+    // 百分比/倍率参数（前向聚焦 / 高度强度 / 扩散 / 环绕扩展 / 虚拟 5.1 三参）统一用旋钮
     ScKnob(
         label = label,
         value = value,
-        min = 0f,
+        min = min,
         max = max,
         modifier = modifier,
         sizeDp = sizeDp,
         textScale = 0.6f,
         format = { "%.2f".format(it) },
+        resetValue = resetValue,
         onValueChange = onChange,
     )
 }
@@ -1571,4 +1780,378 @@ internal fun VsButtonToggle(
     }
 }
 
+/** 3D 空间锚点向量：+X 右、+Y 高度、+Z 前 */
+private data class AnchorVec3(val x: Float, val y: Float, val z: Float)
+
+/**
+ * 球坐标 → 3D 单位向量（az=0 正前、正=右；el=0 水平面、正=上）。
+ * +Z（正前）取负指向屏幕内侧，使听者背对观察者、朝屏幕里看：
+ * 前方在远处、后方在近处，FL 在左、FR 在右，不再「面对面」造成左右镜像。
+ */
+private fun anchorSpherical(azDeg: Float, elDeg: Float, radius: Float = 1f): AnchorVec3 {
+    val a = Math.toRadians(azDeg.toDouble())
+    val e = Math.toRadians(elDeg.toDouble())
+    val ce = cos(e).toFloat()
+    return AnchorVec3(
+        ce * sin(a).toFloat() * radius,
+        sin(e).toFloat() * radius,
+        -ce * cos(a).toFloat() * radius,
+    )
+}
+
+/**
+ * 视角旋转：先绕竖直 Y 轴 yaw，再绕水平 X 轴 pitch。
+ * 顶/底始终在屏幕竖直轴上（不会因为偏航歪到左右）；
+ * 与 anchorSpherical 的「前在里、后在外」配合，形成面向屏幕的听者视角。
+ */
+private fun anchorRotate(v: AnchorVec3, yawDeg: Float, pitchDeg: Float): AnchorVec3 {
+    val y = Math.toRadians(yawDeg.toDouble())
+    val p = Math.toRadians(pitchDeg.toDouble())
+    val x1 = (v.x * cos(y) - v.z * sin(y)).toFloat()
+    val z1 = (v.x * sin(y) + v.z * cos(y)).toFloat()
+    val y2 = (v.y * cos(p) - z1 * sin(p)).toFloat()
+    val z2 = (v.y * sin(p) + z1 * cos(p)).toFloat()
+    return AnchorVec3(x1, y2, z2)
+}
+
+/** 透视投影：返回屏幕坐标与深度 z（越大越靠近观察者） */
+private fun anchorProject(v: AnchorVec3, cx: Float, cy: Float, r: Float): Pair<Offset, Float> {
+    val f = 2.8f / (2.8f - v.z * 0.85f)
+    return Offset(cx + v.x * r * f, cy - v.y * r * f) to v.z
+}
+
+/**
+ * 上混 3D 方位锚点（诊断页）：按当前接入解码器显示真实声道布局与实时能量。
+ * 数据源为 18 项原子快照：0=decoder_id(0经典/1HOA/2VBAP/3虚拟5.1/4=7.1环绕/-1未启用)，
+ * 1..4=steer/corr/front_dom，5..16=12 路能量，17=bypass。
+ * 拖动旋转、双指捏合缩放，spring 平滑跟随；支持冻结对照与复位视角。
+ */
+@Composable
+private fun ScUpmixAnchorCard(viewModel: MainViewModel) {
+    var state by remember { mutableStateOf(FloatArray(18) { 0f }.also { it[0] = -1f; it[17] = 1f }) }
+    var frozen by remember { mutableStateOf(false) }
+    var targetYaw by remember { mutableStateOf(0f) }
+    var targetPitch by remember { mutableStateOf(38f) }
+    var targetZoom by remember { mutableStateOf(1f) }
+    val yaw by animateFloatAsState(
+        targetYaw,
+        androidx.compose.animation.core.spring(dampingRatio = 0.88f, stiffness = 320f),
+        label = "upmixYaw",
+    )
+    val pitch by animateFloatAsState(
+        targetPitch,
+        androidx.compose.animation.core.spring(dampingRatio = 0.88f, stiffness = 320f),
+        label = "upmixPitch",
+    )
+    val zoom by animateFloatAsState(
+        targetZoom,
+        androidx.compose.animation.core.spring(dampingRatio = 0.88f, stiffness = 320f),
+        label = "upmixZoom",
+    )
+    val trail = remember { mutableStateListOf<FloatArray>() }
+    val measurer = rememberTextMeasurer()
+    LaunchedEffect(frozen) {
+        if (frozen) return@LaunchedEffect
+        while (true) {
+            val s = viewModel.upmixState()
+            state = s
+            // steer_low/high 由 UpdateSteering 按 (左−右)归一，正=左强；极坐标正=右，故取负
+            val az = (kotlin.math.asin((-s[1] / 1.2f).coerceIn(-1f, 1f)) * 180f / kotlin.math.PI).toFloat()
+            if (s[0] in 0f..2f && s[17] < 0.5f) {
+                trail.add(floatArrayOf(az, 0f))
+                while (trail.size > 48) trail.removeAt(0)
+            } else {
+                trail.clear()
+            }
+            delay(100)
+        }
+    }
+    val decoderId = state[0].toInt()
+    val bypassed = state[17] > 0.5f || decoderId < 0
+    val decoderName = stringResource(
+        when (decoderId) {
+            0 -> R.string.dev_upmix_decoder_classic
+            1 -> R.string.dev_upmix_decoder_hoa
+            2 -> R.string.dev_upmix_decoder_vbap
+            3 -> R.string.dev_upmix_decoder_virtual51
+            4 -> R.string.dev_upmix_decoder_s71
+            else -> R.string.dev_upmix_decoder_none
+        },
+    )
+    val steerLow = state[1]
+    val steerHigh = state[2]
+    val corr = state[3].coerceIn(-1f, 1f)
+    val frontDom = state[4]
+    val azDeg = (kotlin.math.asin((-steerLow / 1.2f).coerceIn(-1f, 1f)) * 180f / kotlin.math.PI).toFloat()
+    val anchorDesc = stringResource(R.string.dev_upmix_anchor_hint)
+    val upPurple = Color(0xFFA78BFA)
+
+    ScCard(modifier = Modifier.fillMaxWidth(), padded = false) {
+    Column(
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.dev_upmix_anchor_title) + " · " + decoderName,
+                fontSize = ScType.S12,
+                color = ScColors.TextMain,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = {
+                targetYaw = 0f
+                targetPitch = 38f
+                targetZoom = 1f
+            }) {
+                Text(stringResource(R.string.dev_upmix_anchor_reset_view), fontSize = ScType.S11)
+            }
+            TextButton(onClick = { frozen = !frozen }) {
+                Text(
+                    stringResource(if (frozen) R.string.dev_upmix_anchor_resume else R.string.dev_upmix_anchor_freeze),
+                    fontSize = ScType.S11,
+                )
+            }
+        }
+        // 仅保留方位 / 相关性 / 前置主导三项，以胶囊标签一排并排居中
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val pills = listOf(
+                "方位 %+.0f°".format(azDeg),
+                "相关性 %.2f".format(corr),
+                "前置主导 %.2f".format(frontDom),
+            )
+            pills.forEachIndexed { idx, text ->
+                if (idx > 0) Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ScColors.Inset)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(text = text, fontSize = ScType.S11, color = ScColors.TextMain)
+                }
+            }
+        }
+        Canvas(
+            modifier = Modifier.fillMaxWidth().height(280.dp)
+                .clip(RoundedCornerShape(10.dp)).background(ScColors.Inset)
+                .semantics { contentDescription = anchorDesc }
+                .pointerInput(Unit) {
+                    detectTransformGestures(panZoomLock = true) { _, pan, scale, _ ->
+                        if (scale != 1f) {
+                            targetZoom = (targetZoom * scale).coerceIn(0.55f, 2.4f)
+                        } else {
+                            // 手势与模型同向：向左拖前场左移、向下拖前场下移
+                            targetYaw += pan.x * 0.30f
+                            targetPitch = (targetPitch - pan.y * 0.30f).coerceIn(-80f, 80f)
+                        }
+                    }
+                },
+        ) {
+            val cx = size.width * 0.5f
+            val cy = size.height * 0.52f
+            val r = min(size.width, size.height) * 0.34f * zoom
+            fun proj(az: Float, el: Float, rad: Float = 1f): Pair<Offset, Float> =
+                anchorProject(anchorRotate(anchorSpherical(az, el, rad), yaw, pitch), cx, cy, r)
+
+            fun line3(a: FloatArray, b: FloatArray, color: Color, width: Float, alphaScale: Float = 1f) {
+                val (p1, z1) = proj(a[0], a[1], a[2])
+                val (p2, z2) = proj(b[0], b[1], b[2])
+                val depth = ((z1 + z2) * 0.5f + 1f) * 0.5f
+                drawLine(color.copy(alpha = (0.14f + 0.50f * depth) * alphaScale), p1, p2, strokeWidth = width)
+            }
+
+            // 球面经纬线（赤道加粗）
+            for (el in floatArrayOf(60f, 30f, 0f, -30f, -60f)) {
+                for (az in 0 until 360 step 12) {
+                    line3(floatArrayOf(az.toFloat(), el, 1f), floatArrayOf((az + 12).toFloat(), el, 1f),
+                        ScColors.Divider, if (el == 0f) 1.3.dp.toPx() else 0.8.dp.toPx(),
+                        if (el == 0f) 1.25f else 0.75f)
+                }
+            }
+            for (az in 0 until 360 step 45) {
+                for (el in -90 until 90 step 12) {
+                    line3(floatArrayOf(az.toFloat(), el.toFloat(), 1f), floatArrayOf(az.toFloat(), (el + 12).toFloat(), 1f),
+                        ScColors.Divider, 0.8.dp.toPx(), 0.65f)
+                }
+            }
+            // 高度轴（Y 轴）
+            for (el in -90 until 90 step 10) {
+                line3(floatArrayOf(0f, el.toFloat(), 1f), floatArrayOf(0f, (el + 10).toFloat(), 1f),
+                    ScColors.TextSub, 1.dp.toPx(), 0.85f)
+            }
+            val axes = arrayOf(
+                "X 右" to anchorSpherical(90f, 0f, 1.06f),
+                "Z 前" to anchorSpherical(0f, 0f, 1.06f),
+            )
+            axes.forEach { (label, v) ->
+                val (p, z) = anchorProject(anchorRotate(v, yaw, pitch), cx, cy, r)
+                drawText(
+                    textMeasurer = measurer, text = label,
+                    topLeft = Offset(p.x + 2.dp.toPx(), p.y - 6.dp.toPx()),
+                    style = TextStyle(fontSize = ScType.S10, color = ScColors.TextSub.copy(alpha = 0.5f + 0.5f * ((z + 1f) * 0.5f))),
+                )
+            }
+            // 4 层高度参考：上 +30° / 下 −30° 纬度环 + 环上定位十字，顶 +90° / 底 −90° 极点
+            // 纬线沿用球面网格的 Divider 颜色，避免两圈蓝线在深底上显得突兀
+            for (el in floatArrayOf(30f, -30f)) {
+                for (az in 0 until 360 step 10) {
+                    line3(floatArrayOf(az.toFloat(), el, 1f), floatArrayOf((az + 10).toFloat(), el, 1f),
+                        ScColors.Divider, 0.8.dp.toPx(), 0.75f)
+                }
+                for (az in floatArrayOf(0f, 90f, 180f, 270f)) {
+                    val (p, z) = proj(az, el, 1f)
+                    val alpha = 0.35f + 0.45f * ((z + 1f) * 0.5f)
+                    val d = 3.dp.toPx()
+                    drawLine(ScColors.Primary.copy(alpha = alpha), Offset(p.x - d, p.y), Offset(p.x + d, p.y), strokeWidth = 1.4.dp.toPx())
+                    drawLine(ScColors.Primary.copy(alpha = alpha), Offset(p.x, p.y - d), Offset(p.x, p.y + d), strokeWidth = 1.4.dp.toPx())
+                }
+            }
+            val heightMarks = arrayOf("顶 +90°" to 90f, "上 +30°" to 30f, "下 −30°" to -30f, "底 −90°" to -90f)
+            heightMarks.forEachIndexed { idx, (label, el) ->
+                val (p, z) = proj(0f, el, 1.06f)
+                val alpha = 0.5f + 0.5f * ((z + 1f) * 0.5f)
+                val d = 4.dp.toPx()
+                drawLine(ScColors.Primary.copy(alpha = alpha), Offset(p.x - d, p.y), Offset(p.x + d, p.y), strokeWidth = 1.6.dp.toPx())
+                drawLine(ScColors.Primary.copy(alpha = alpha), Offset(p.x, p.y - d), Offset(p.x, p.y + d), strokeWidth = 1.6.dp.toPx())
+                val tx = if (idx % 2 == 0) p.x + 8.dp.toPx() else p.x - 48.dp.toPx()
+                drawText(textMeasurer = measurer, text = label,
+                    topLeft = Offset(tx, p.y - 7.dp.toPx()),
+                    style = TextStyle(fontSize = ScType.S10, color = ScColors.TextMain.copy(alpha = alpha)))
+            }
+
+            data class AnchorDot(val z: Float, val pos: Offset, val radius: Float, val color: Color, val label: String)
+            val dots = mutableListOf<AnchorDot>()
+            val cap = 10.dp.toPx()
+            var centroidX = 0f; var centroidY = 0f; var centroidZ = 0f; var centroidW = 0f
+
+            fun addDot(az: Float, el: Float, rms: Float, color: Color, label: String, radial: Boolean = true) {
+                val norm = (rms * 7f).coerceIn(0f, 1f)
+                val rad = 0.74f + 0.20f * norm
+                val (p, z) = proj(az, el, rad)
+                val v = anchorSpherical(az, el, 1f)
+                centroidX += rms * v.x; centroidY += rms * v.y; centroidZ += rms * v.z; centroidW += rms
+                if (radial) {
+                    drawLine(color.copy(alpha = 0.12f + 0.22f * ((z + 1f) * 0.5f)), Offset(cx, cy), p, strokeWidth = 1.dp.toPx())
+                }
+                dots.add(AnchorDot(z, p, 4.dp.toPx() + cap * norm, color, label))
+            }
+
+            when (decoderId) {
+                0 -> {
+                    // 经典矩阵：7 声道 + 上方 4 路（+35° 高频重定向）
+                    val chAz = floatArrayOf(-30f, 30f, 0f, -110f, 110f, 180f)
+                    val chNames = arrayOf("FL", "FR", "C", "SL", "SR", "CS")
+                    for (c in 0 until 6) {
+                        addDot(chAz[c], 0f, state[5 + c].coerceAtLeast(0f),
+                            if (c < 3) ScColors.Primary else ScColors.Warn, chNames[c])
+                    }
+                    val lfe = state[11].coerceAtLeast(0f)
+                    val (pLfe, zLfe) = proj(0f, -40f, 0.55f)  // 避开底部 −90° 极点十字
+                    dots.add(AnchorDot(zLfe, pLfe, 4.dp.toPx() + cap * 0.6f * (lfe * 7f).coerceIn(0f, 1f),
+                        Color(0xFF8B5CF6), "LFE"))
+                    val upAz = floatArrayOf(-30f, 30f, -110f, 110f)
+                    for (k in 0 until 4) {
+                        addDot(upAz[k], 35f, state[12 + k].coerceAtLeast(0f), upPurple, "")
+                        centroidY += state[12 + k].coerceAtLeast(0f) * 1.8f
+                    }
+                }
+                1, 2 -> {
+                    // HOA / VBAP：12 只虚拟扬声器 B 布局（8 水平 + 4 上方 35°）
+                    val spkAz = floatArrayOf(0f, 45f, 90f, 135f, 180f, 225f, 270f, 315f, -45f, 45f, -135f, 135f)
+                    val spkEl = floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 35f, 35f, 35f, 35f)
+                    val spkNames = arrayOf("H0", "H45", "H90", "H135", "H180", "H225", "H270", "H315",
+                        "UFL", "UFR", "UBL", "UBR")
+                    for (j in 0 until 12) {
+                        val col = when {
+                            j >= 8 -> upPurple
+                            j < 4 -> ScColors.Primary
+                            else -> ScColors.Warn
+                        }
+                        addDot(spkAz[j], spkEl[j], state[5 + j].coerceAtLeast(0f), col, spkNames[j])
+                    }
+                }
+                3 -> {
+                    // 虚拟5.1（Ambi51）：上混后的 5.1 六声道
+                    val az51 = floatArrayOf(-30f, 30f, 0f, 0f, -110f, 110f)
+                    val el51 = floatArrayOf(0f, 0f, 0f, -55f, 0f, 0f)
+                    val names51 = arrayOf("FL", "FR", "C", "LFE", "SL", "SR")
+                    for (c in 0 until 6) {
+                        val col = when (c) {
+                            3 -> Color(0xFF8B5CF6)
+                            4, 5 -> ScColors.Warn
+                            else -> ScColors.Primary
+                        }
+                        addDot(az51[c], el51[c], state[5 + c].coerceAtLeast(0f), col, names51[c])
+                    }
+                }
+                4 -> {
+                    // 7.1 环绕（Surround71Node）：8 声道方位与 s71::kAzimuthDeg 一致
+                    val az71 = floatArrayOf(-30f, 30f, 0f, 0f, -110f, 110f, -90f, 90f)
+                    val el71 = floatArrayOf(0f, 0f, 0f, -40f, 0f, 0f, 0f, 0f)
+                    val names71 = arrayOf("FL", "FR", "FC", "LFE", "BL", "BR", "SL", "SR")
+                    for (c in 0 until 8) {
+                        val col = when (c) {
+                            3 -> Color(0xFF8B5CF6)
+                            4, 5, 6, 7 -> ScColors.Warn
+                            else -> ScColors.Primary
+                        }
+                        addDot(az71[c], el71[c], state[5 + c].coerceAtLeast(0f), col, names71[c])
+                    }
+                }
+            }
+            dots.sortedBy { it.z }.forEach { d ->
+                drawCircle(d.color.copy(alpha = 0.22f), radius = d.radius * 1.7f, center = d.pos)
+                drawCircle(d.color, radius = d.radius, center = d.pos)
+                if (d.label.isNotEmpty()) {
+                    drawText(textMeasurer = measurer, text = d.label,
+                        topLeft = Offset(d.pos.x + d.radius + 3.dp.toPx(), d.pos.y - 7.dp.toPx()),
+                        style = TextStyle(fontSize = ScType.S10, color = ScColors.TextMain))
+                }
+            }
+            // 三维能量重心（按当前解码器所有声道加权的空间向量）
+            if (!bypassed) {
+                val mag = sqrt(centroidX * centroidX + centroidY * centroidY + centroidZ * centroidZ)
+                if (mag > 1e-5f && centroidW > 1e-5f) {
+                    val end = anchorProject(
+                        anchorRotate(AnchorVec3(centroidX / mag, centroidY / mag, centroidZ / mag), yaw, pitch),
+                        cx, cy, r * 0.78f,
+                    ).first
+                    drawLine(ScColors.Primary.copy(alpha = 0.75f), Offset(cx, cy), end,
+                        strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(ScColors.Primary, radius = 4.dp.toPx(), center = end)
+                }
+            }
+            // steering 轨迹与蓝/橙双锚点（仅经典 / HOA / VBAP 有 steering 数据）
+            if (trail.size > 1 && !bypassed && decoderId in 0..2) {
+                for (i in 1 until trail.size) {
+                    val a = trail[i - 1]; val b = trail[i]
+                    val (p1, _) = proj(a[0], a[1], 0.86f)
+                    val (p2, _) = proj(b[0], b[1], 0.86f)
+                    drawLine(ScColors.Primary.copy(alpha = 0.10f + 0.65f * (i.toFloat() / trail.size)),
+                        p1, p2, strokeWidth = 2.dp.toPx())
+                }
+            }
+            if (!bypassed && decoderId in 0..2) {
+                val steerR = 0.45f + 0.30f * ((1f - corr) / 0.45f).coerceIn(0f, 1f)
+                val azLow = (kotlin.math.asin((-steerLow / 1.2f).coerceIn(-1f, 1f)) * 180f / kotlin.math.PI).toFloat()
+                val azHigh = (kotlin.math.asin((-steerHigh / 1.2f).coerceIn(-1f, 1f)) * 180f / kotlin.math.PI).toFloat()
+                val (pLow, _) = proj(azLow, 0f, steerR)
+                val (pHigh, _) = proj(azHigh, 0f, steerR)
+                drawLine(ScColors.Primary.copy(alpha = 0.55f), pLow, pHigh, strokeWidth = 1.6.dp.toPx())
+                drawCircle(Color(0xFF2563EB), radius = 6.dp.toPx(), center = pLow)
+                drawCircle(Color(0xFFF59E0B), radius = 6.dp.toPx(), center = pHigh)
+            }
+            // 听者头 + 朝前指示
+            val (pHead, _) = proj(0f, 0f, 0f)
+            val (pFront, _) = proj(0f, 0f, 0.28f)
+            drawCircle(ScColors.TextSub.copy(alpha = 0.80f), radius = 9.dp.toPx(), center = pHead)
+            drawLine(ScColors.TextSub, pHead, pFront, strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+        }
+    }
+    }
+}
 

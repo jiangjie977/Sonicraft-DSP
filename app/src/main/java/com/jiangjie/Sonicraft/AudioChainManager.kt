@@ -333,9 +333,14 @@ class AudioChainManager @Inject constructor(
                 .onFailure { diag("重放失败 applyS71: ${it.javaClass.simpleName}: ${it.message}") }
             runCatching { ParamReplay.applySpatial3D(engine, prefs) }
                 .onFailure { diag("重放失败 applySpatial3D: ${it.javaClass.simpleName}: ${it.message}") }
+            runCatching { ParamReplay.applyHeadphoneSurround(engine, prefs) }
+                .onFailure { diag("重放失败 applyHeadphoneSurround: ${it.javaClass.simpleName}: ${it.message}") }
             // 虚拟环绕：旁路 + 全量参数统一走表（含 Ambisonic/HRTF/Trim/Mute，headless 此前全缺）
             runCatching { ParamReplay.applyVs(engine, prefs) }
                 .onFailure { diag("重放失败 applyVs: ${it.javaClass.simpleName}: ${it.message}") }
+            // 虚拟 5.1（Ambisonic 解码方式 3）：独立节点，旁路 + 三参数
+            runCatching { ParamReplay.applyAmbi51(engine, prefs) }
+                .onFailure { diag("重放失败 applyAmbi51: ${it.javaClass.simpleName}: ${it.message}") }
             engine.setBypass(AudioEngine.STEREO_WIDTH_NODE_INDEX, !b("stereo_width_enabled", true))
             // 三个 Gain/Balance 节点的旁路：
             // 前台 applyEqSettings 有 setBypass，headless 此前只发 setParam ——

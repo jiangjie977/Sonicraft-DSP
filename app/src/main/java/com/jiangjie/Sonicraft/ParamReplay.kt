@@ -107,8 +107,16 @@ object ParamReplay {
      * （只认 `vs_enabled` 会把「只开 Ambisonic」整节点旁路，实测踩过）。
      */
     fun applyVs(engine: AudioEngine, prefs: SharedPreferences) {
+        val masterOn = prefs.getBoolean("surround_master_enabled", false)
         val ambiOn = prefs.getBoolean("vs_ambisonic_enabled", false)
-        val surroundOn = prefs.getBoolean("vs_enabled", false) || ambiOn
+        // 解码方式 3 = 虚拟 5.1：由独立节点 Ambi51 接管，虚拟环绕节点此时旁路，
+        // 避免「VS 也按 decoder=3 走 VBAP 解码」造成双重空间化。
+        val ambiDecoder = prefs.getInt("vs_ambi_decoder", 1)
+        val virtual51 = ambiOn && ambiDecoder == 3
+        // 必须与 MainViewModel.syncVsNodeEnabled 同口径：总闸 && (矩阵 || Ambisonic 非虚拟5.1)。
+        // 漏掉总闸会导致「总闸显示关闭、子引擎记忆开着」时引擎重建/重装后被误解除旁路，
+        // 空间环绕实际在跑并与低频管家叠加（用户实测「双倍低音」的根因）。
+        val surroundOn = masterOn && (prefs.getBoolean("vs_enabled", false) || (ambiOn && !virtual51))
 
         engine.setBypass(AudioEngine.VIRTUAL_SURROUND_NODE_INDEX, !surroundOn)
         engine.setParam(VS, AudioEngine.VS_PARAM_ENABLED, if (surroundOn) 1f else 0f)
@@ -121,7 +129,7 @@ object ParamReplay {
         engine.setParam(
             VS,
             AudioEngine.VS_PARAM_AMBISONIC,
-            if (ambiOn) prefs.getInt("vs_ambi_decoder", 1).toFloat() else 0f,
+            if (ambiOn && !virtual51) ambiDecoder.toFloat() else 0f,
         )
 
         val trims = loadFloats(prefs, "vs_trims", 7, 0f, -12f, 12f)
@@ -202,16 +210,32 @@ object ParamReplay {
         )
     }
 
-    /** 差分环绕：旁路 + mix + decorr。 */
+    /** 差分环绕：旁路 + 模式 + 各模式独立延迟记忆（先发模式再发延迟，确保 native 上限正确）。 */
     fun applyDifferenceSurround(engine: AudioEngine, prefs: SharedPreferences) {
+        val mode = prefs.getInt("diff_surround_mode", 1).coerceIn(0, 1)
+        engine.setParam(
+            AudioEngine.DIFFERENCE_SURROUND_NODE_INDEX,
+            AudioEngine.DIFFERENCE_SURROUND_PARAM_MODE,
+            mode.toFloat(),
+        )
+        val delayKey = if (mode == 1) "diff_surround_delay_ms" else "diff_surround_classic_delay_ms"
+        val maxDelay = if (mode == 1) 50f else 30f
         engine.setParam(
             AudioEngine.DIFFERENCE_SURROUND_NODE_INDEX,
             AudioEngine.DIFFERENCE_SURROUND_PARAM_DELAY_MS,
-            prefs.getFloat("diff_surround_delay_ms", 0f),
+            prefs.getFloat(delayKey, 0f).coerceIn(0f, maxDelay),
         )
+        engine.setParam(
+            AudioEngine.DIFFERENCE_SURROUND_NODE_INDEX,
+            AudioEngine.DIFFERENCE_SURROUND_PARAM_SIDE,
+            prefs.getInt("diff_surround_side", 0).coerceIn(0, 1).toFloat(),
+        )
+        // 旁路含总闸（与 setDiffSurroundEnabled 同口径）
+        val on = prefs.getBoolean("surround_master_enabled", false) &&
+            prefs.getBoolean("diff_surround_enabled", false)
         engine.setBypass(
             AudioEngine.DIFFERENCE_SURROUND_NODE_INDEX,
-            !prefs.getBoolean("diff_surround_enabled", false),
+            !on,
         )
     }
 
@@ -289,7 +313,7 @@ object ParamReplay {
         val tables = listOf(
             VS_FLOATS, LIMITER_FLOATS, COMPRESSOR_PARAMS, CONVOLVER_PARAMS,
             FDN_PARAMS, DYNAMIC_BASS_PARAMS, BASS_ENHANCE_PARAMS, VIRTUAL_BASS_PARAMS,
-            DEESSER_PARAMS, EXCITER_PARAMS, CLARITY_PARAMS,
+            LOW_CUT_PARAMS, DEESSER_PARAMS, EXCITER_PARAMS, CLARITY_PARAMS, AMBI51_PARAMS,
         )
         val out = LinkedHashMap<String, Float>()
         for (t in tables) for (p in t) out[p.key] = p.def
@@ -298,7 +322,7 @@ object ParamReplay {
 
     /** 测试用：所有「float 直读」表，用于检查键名唯一性。 */
     internal fun allFloatKeyListsForTest(): List<List<String>> =
-        listOf(VS_FLOATS, CONVOLVER_PARAMS, FDN_PARAMS).map { list -> list.map { it.key } }
+        listOf(VS_FLOATS, CONVOLVER_PARAMS, FDN_PARAMS, LOW_CUT_PARAMS, AMBI51_PARAMS).map { list -> list.map { it.key } }
 
 
     /**
@@ -379,10 +403,31 @@ object ParamReplay {
     )
 
     /**
-     * 低频管家三个节点的参数。
+     * 低切（扬声器）参数表。
+     * `low_cut_slope` 存档位索引 0..3（0=6、1=12、2=18、3=24 dB/oct），与节点参数语义一致。
+     */
+    private val LOW_CUT_PARAMS = listOf(
+        P(
+            AudioEngine.LOW_CUT_PARAM_FREQ_HZ, "low_cut_freq_hz", 150f,
+            AudioEngine.LOW_CUT_NODE_INDEX,
+        ),
+        P(
+            AudioEngine.LOW_CUT_PARAM_SLOPE, "low_cut_slope", 3f,
+            AudioEngine.LOW_CUT_NODE_INDEX,
+        ),
+        P(
+            AudioEngine.LOW_CUT_PARAM_DEPTH_DB, "low_cut_depth_db", 30f,
+            AudioEngine.LOW_CUT_NODE_INDEX,
+        ),
+    )
+
+    /**
+     * 低频管家四个节点的参数。
      *
      * 两个模式键是 int：`bass_enhance_mode` 曾被 `getFloat` 读而抛 ClassCastException，
      * 把整段重放静默中断（历史事故），这里统一 `getInt`。旁路由 [EffectGroups.LOWFREQ] 处理。
+     * 低切的开关在 prefs 里是 `low_cut_enabled`（耳机下确认开启后才为 true），
+     * 切入耳机时 ViewModel 会自动写 false，因此 headless 重放与 UI 状态天然一致。
      */
     fun applyLowfreq(engine: AudioEngine, prefs: SharedPreferences) {
         for (p in DYNAMIC_BASS_PARAMS) engine.setParam(p.node, p.id, prefs.getFloat(p.key, p.def))
@@ -393,6 +438,7 @@ object ParamReplay {
             prefs.getInt("bass_enhance_mode", 1).toFloat(),
         )
         for (p in VIRTUAL_BASS_PARAMS) engine.setParam(p.node, p.id, prefs.getFloat(p.key, p.def))
+        for (p in LOW_CUT_PARAMS) engine.setParam(p.node, p.id, prefs.getFloat(p.key, p.def))
     }
 
     // ================= 人声与清晰度（齿音控制 + 清晰度激励） =================
@@ -415,6 +461,10 @@ object ParamReplay {
 
     private val CLARITY_PARAMS = listOf(
         P(AudioEngine.CLARITY_PARAM_GAIN_DB, "clarity_gain_db", 6f, AudioEngine.CLARITY_NODE_INDEX),
+        P(
+            AudioEngine.CLARITY_PARAM_SHELF_HZ, "clarity_shelf_hz", 8000f,
+            AudioEngine.CLARITY_NODE_INDEX,
+        ),
     )
 
     /** 人声与清晰度组参数（旁路由 [EffectGroups.VOCAL] 统一处理）。 */
@@ -442,8 +492,10 @@ object ParamReplay {
     /** 3D 空间音频（独立节点）：开关 + 方位。与 VS/S71 无任何依赖。 */
     fun applySpatial3D(engine: AudioEngine, prefs: SharedPreferences) {
         val en = prefBool(prefs, "spatial3d_enabled", false)
+        // 旁路必须含总闸（与 setSpatial3DEnabled 同口径）；ENABLED 参数沿用子开关语义
+        val on = prefs.getBoolean("surround_master_enabled", false) && en
         val az = runCatching { prefs.getFloat("spatial3d_azimuth", 0f) }.getOrDefault(0f)
-        engine.setBypass(AudioEngine.SPATIAL3D_NODE_INDEX, !en)
+        engine.setBypass(AudioEngine.SPATIAL3D_NODE_INDEX, !on)
         engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_ENABLED,
             if (en) 1f else 0f)
         engine.setParam(AudioEngine.SPATIAL3D_NODE_INDEX, AudioEngine.SPATIAL3D_PARAM_AZIMUTH, az)
@@ -454,12 +506,65 @@ object ParamReplay {
             if (fb) 1f else 0f)
     }
 
+    private val AMBI51_PARAMS = listOf(
+        P(AudioEngine.AMBI51_PARAM_STRENGTH, "ambi51_strength", 0.8f, AudioEngine.AMBI51_NODE_INDEX),
+        P(AudioEngine.AMBI51_PARAM_WIDTH, "ambi51_width", 1.0f, AudioEngine.AMBI51_NODE_INDEX),
+        P(
+            AudioEngine.AMBI51_PARAM_CENTER_FOCUS, "ambi51_center_focus", 1.0f,
+            AudioEngine.AMBI51_NODE_INDEX,
+        ),
+    )
+
+    /**
+     * 虚拟 5.1（Ambisonic 第三种解码方式）全量重放。
+     *
+     * 旁路判据：总闸 && Ambisonic 开关 && 解码方式 == 3（与 MainViewModel.syncAmbi51Node 同口径）。
+     * 三参数无独立开关，始终下发，保证重建后 UI 值与引擎一致。
+     */
+    fun applyAmbi51(engine: AudioEngine, prefs: SharedPreferences) {
+        val on = prefs.getBoolean("surround_master_enabled", false) &&
+            prefs.getBoolean("vs_ambisonic_enabled", false) &&
+            prefs.getInt("vs_ambi_decoder", 1) == 3
+        engine.setBypass(AudioEngine.AMBI51_NODE_INDEX, !on)
+        for (p in AMBI51_PARAMS) engine.setParam(p.node, p.id, prefs.getFloat(p.key, p.def))
+    }
+
+    /** 耳机环绕：旁路 + 开关 + 5 档强度 + 声像偏移/高频亮度（旁路含总闸，与 setHeadphoneSurroundEnabled 同口径）。 */
+    fun applyHeadphoneSurround(engine: AudioEngine, prefs: SharedPreferences) {
+        val en = prefBool(prefs, "headphone_surround_enabled", false)
+        val on = prefs.getBoolean("surround_master_enabled", false) && en
+        val level = when (val v = prefs.all["headphone_surround_level"]) {
+            is Int -> v
+            is Number -> v.toInt()
+            else -> 0
+        }.coerceIn(0, 4)
+        val itdMs = when (val v = prefs.all["headphone_surround_itd_ms"]) {
+            is Number -> v.toFloat()
+            else -> 0f
+        }.coerceIn(-1f, 1f)
+        val brightDb = when (val v = prefs.all["headphone_surround_brightness_db"]) {
+            is Number -> v.toFloat()
+            else -> 0f
+        }.coerceIn(-6f, 6f)
+        engine.setBypass(AudioEngine.HEADPHONE_SURROUND_NODE_INDEX, !on)
+        engine.setParam(AudioEngine.HEADPHONE_SURROUND_NODE_INDEX,
+            AudioEngine.HEADPHONE_SURROUND_PARAM_ENABLED, if (en) 1f else 0f)
+        engine.setParam(AudioEngine.HEADPHONE_SURROUND_NODE_INDEX,
+            AudioEngine.HEADPHONE_SURROUND_PARAM_LEVEL, level.toFloat())
+        engine.setParam(AudioEngine.HEADPHONE_SURROUND_NODE_INDEX,
+            AudioEngine.HEADPHONE_SURROUND_PARAM_ITD_MS, itdMs)
+        engine.setParam(AudioEngine.HEADPHONE_SURROUND_NODE_INDEX,
+            AudioEngine.HEADPHONE_SURROUND_PARAM_BRIGHTNESS_DB, brightDb)
+    }
+
     fun applyS71(engine: AudioEngine, prefs: SharedPreferences) {
         val node = AudioEngine.S71_NODE_INDEX
-        val on = prefs.getBoolean("s71_enabled", false)
+        val enabled = prefs.getBoolean("s71_enabled", false)
+        // 旁路含总闸（与 setS71Enabled 同口径）；ENABLED 参数沿用子开关语义
+        val on = prefs.getBoolean("surround_master_enabled", false) && enabled
 
         engine.setBypass(AudioEngine.S71_NODE_INDEX, !on)
-        engine.setParam(node, AudioEngine.S71_PARAM_ENABLED, if (on) 1f else 0f)
+        engine.setParam(node, AudioEngine.S71_PARAM_ENABLED, if (enabled) 1f else 0f)
         engine.setParam(node, AudioEngine.S71_PARAM_UPMIX, prefs.getFloat("s71_upmix", 0.85f))
         engine.setParam(node, AudioEngine.S71_PARAM_EXTERNALIZE, prefs.getFloat("s71_externalize", 0.35f))
         engine.setParam(node, AudioEngine.S71_PARAM_BASS_BOOST_DB, prefs.getFloat("s71_bass_boost", 2.0f))

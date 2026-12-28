@@ -861,13 +861,23 @@ internal fun ScInfoChip(
     body: String,
     title: String? = null,
     label: String? = null,
+    /** 可选：与「ⓘ 说明」同一行、贴右端的附加操作（如「恢复默认」）。 */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val resolvedTitle = title ?: stringResource(R.string.info_title)
     val resolvedLabel = label ?: stringResource(R.string.info_title)
     var open by rememberSaveable { mutableStateOf(false) }
-    // 整行左对齐：放在卡片内容区的最后一行时，始终贴左下角
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+    // 说明按钮贴左；有 trailing 时把它推到同一行右端（右下角与说明对齐）
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         ScAdvChip(text = "ⓘ $resolvedLabel", active = false) { open = true }
+        if (trailing != null) {
+            Spacer(Modifier.weight(1f))
+            trailing()
+        }
     }
     if (open) {
         ScAlertDialog(

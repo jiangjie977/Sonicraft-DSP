@@ -4,6 +4,7 @@
  */
 #include <jni.h>
 
+#include <array>
 #include <memory>
 #include <string>
 
@@ -305,6 +306,36 @@ Java_com_jiangjie_Sonicraft_core_dsp_NativeAudioEngine_nativeIsNodeBypassed(
     JNIEnv* /*env*/, jclass /*clazz*/, jlong handle, jint node_index) {
   auto* engine = reinterpret_cast<sonicraft::engine::NativeAudioEngine*>(handle);
   return engine != nullptr && engine->IsNodeBypassed(static_cast<int>(node_index)) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jfloatArray JNICALL
+Java_com_jiangjie_Sonicraft_core_dsp_NativeAudioEngine_nativeUpmixState(
+    JNIEnv* env, jclass /*clazz*/, jlong handle) {
+  auto* engine = reinterpret_cast<sonicraft::engine::NativeAudioEngine*>(handle);
+  const auto s = (engine != nullptr) ? engine->UpmixState() : std::array<float, 18>{};
+  jfloatArray out = env->NewFloatArray(18);
+  if (out != nullptr) {
+    std::array<float, 18> v = s;
+    if (engine == nullptr) { v[0] = -1.0f; v[17] = 1.0f; }
+    env->SetFloatArrayRegion(out, 0, 18, v.data());
+  }
+  return out;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_jiangjie_Sonicraft_core_dsp_NativeAudioEngine_nativeAmbi51Probe(
+    JNIEnv* env, jclass /*clazz*/, jlong handle) {
+  auto* engine = reinterpret_cast<sonicraft::engine::NativeAudioEngine*>(handle);
+  const std::string s = (engine != nullptr) ? engine->Ambi51Probe() : "handle=null";
+  return env->NewStringUTF(s.c_str());
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_jiangjie_Sonicraft_core_dsp_NativeAudioEngine_nativeHsProbe(
+    JNIEnv* env, jclass /*clazz*/, jlong handle) {
+  auto* engine = reinterpret_cast<sonicraft::engine::NativeAudioEngine*>(handle);
+  const std::string s = (engine != nullptr) ? engine->HeadphoneSurroundProbe() : "handle=null";
+  return env->NewStringUTF(s.c_str());
 }
 
 JNIEXPORT void JNICALL

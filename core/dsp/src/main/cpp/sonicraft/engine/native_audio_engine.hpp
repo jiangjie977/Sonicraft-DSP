@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
@@ -89,6 +90,12 @@ class NativeAudioEngine {
   /** 运行时切换节点旁路（A/B 标尺）：bypass=true 时节点透传。 */
   void SetBypass(int node_index, bool bypass);
   bool IsNodeBypassed(int node_index) const;
+  /** 耳机环绕节点读回探针（非实时诊断）。 */
+  std::string HeadphoneSurroundProbe() const;
+  /** 虚拟 5.1 节点读回探针（非实时诊断）。 */
+  std::string Ambi51Probe() const;
+  /** 矩阵环绕上混方位只读快照（18 项 float，按当前生效解码器取自 VS 或 Ambi51）。 */
+  std::array<float, 18> UpmixState() const;
 
   /** 自定义脚本效果器：下发脚本源（非实时；旁路状态下即时重载，否则下次 Prepare 生效）。 */
   void SetScriptSource(const std::string& source, int instance = 0);

@@ -39,6 +39,12 @@ class DeviceProfileCoverageTest {
         // applyParam 里对这两个键的分支就是 Unit（明确不跟随）。
         "vs_enabled",
         "s71_enabled",
+        // 低切（扬声器）开关：设备类别相关，耳机下必须经风险确认才允许开启；
+        // 若进设备快照，切到耳机设备时快照回放会绕过确认直接带出 true。
+        // 三个参数（freq/slope/depth）仍随设备快照跟随。
+        "low_cut_enabled",
+        // 耳机环绕是空间环绕详情页互斥组的选择开关（同 vs_enabled/s71_enabled），不进设备快照。
+        "headphone_surround_enabled",
         // 机架脚本文本已随字符串段跟随设备（script_src_N），总闸也已登记，
         // 所以这里不再需要 script_effect_enabled 的例外。
     )

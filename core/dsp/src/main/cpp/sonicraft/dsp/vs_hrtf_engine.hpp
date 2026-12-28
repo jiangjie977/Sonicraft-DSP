@@ -31,9 +31,10 @@ class HrtfEngine {
     param_.Prepare(sample_rate);
     v2_.Prepare(sample_rate);
     measured_.Prepare(sample_rate);
-    measured_.SetModel(model_);
-    use_measured_ = (model_ >= 1 && model_ <= 5);
-    use_v2_ = (model_ == 6);
+    // 后端选择必须与 SetModel 同口径：曾经这里写成「1..5=实测 / 6=V2」，
+    // 与 SetModel（4=V2 / 5=SADIE / 6=万象）不一致 —— 重建后模型 4 会被按
+    // 实测后端（且 measured 的模型被映射成 0）处理，输出静音。
+    SelectBackend();
     Configure(az_deg_, el_deg_);
   }
 
@@ -46,19 +47,18 @@ class HrtfEngine {
   /** 0 = 参数化(原)；1..3 = 实测数据集；4 = 参数化V2；5 = SADIE；6 = 万象 */
   void SetModel(int model) {
     const int m = (model >= 0 && model < kModelCount) ? model : 0;
-    if (m == model_) return;
+    const bool changed = (m != model_);
     model_ = m;
-    measured_.SetModel((m >= 1 && m <= 3) ? m : ((m == 5 || m == 6) ? m : 0));
-    use_measured_ = (m >= 1 && m <= 3) || m == 5 || m == 6;
-    use_v2_ = (m == 4);
-    Configure(az_deg_, el_deg_);   // 换后端后按当前方位重新装载
+    SelectBackend();
+    // 即使 m == model_ 也重算后端标志：Prepare 之后可能已重排状态，early-return 会留脏。
+    if (changed) Configure(az_deg_, el_deg_);   // 换后端后按当前方位重新装载
   }
 
   int Model() const { return model_; }
   bool UsingMeasured() const { return use_measured_; }
   bool UsingV2() const { return use_v2_; }
   const char* ModelName() const {
-    if (model_ == 6) return "ParametricV2";
+    if (model_ == 4) return "ParametricV2";
     if (model_ == 5) return "SADIE";
     if (model_ == 6) return "万象HRTF";
     return HrirBank::ModelName(model_);
@@ -87,6 +87,10 @@ class HrtfEngine {
     } else {
       param_.ProcessSample(x, out_l, out_r);
     }
+    if (out_gain_ != 1.0f) {
+      *out_l *= out_gain_;
+      *out_r *= out_gain_;
+    }
   }
 
   float ItdSamples() const {
@@ -114,12 +118,35 @@ class HrtfEngine {
   int TapsActual() const { return use_measured_ ? measured_.Taps() : 0; }
 
  private:
+  /** HrtfEngine 模型编号 → MeasuredHrtf 的模型编号（只有实测类才传给 measured_） */
+  static int MeasuredModelFor(int m) {
+    return (m >= 1 && m <= 3) || m == 5 || m == 6 ? m : 0;
+  }
+  /**
+   * 按 model_ 统一重算三个后端的启用标志与 measured_ 的模型（Prepare/SetModel 共用），
+   * 并按模型对齐输出响度（基准：KEMAR 实测路径；数值由 s71 harness 1kHz 探针标定）。
+   *   · 4 参数化+（V2）内部量级比实测高 ~6.9 dB → ×0.45
+   *   · 5 SADIE 的 64-tap 最小相位数据未做峰值归一（峰值仅 ~0.35）→ ×4.2
+   *   · 其余模型自带峰值归一，保持 1.0
+   */
+  void SelectBackend() {
+    measured_.SetModel(MeasuredModelFor(model_));
+    use_measured_ = (model_ >= 1 && model_ <= 3) || model_ == 5 || model_ == 6;
+    use_v2_ = (model_ == 4);
+    switch (model_) {
+      case 4: out_gain_ = 0.45f; break;
+      case 5: out_gain_ = 4.2f; break;
+      default: out_gain_ = 1.0f; break;
+    }
+  }
+
   float sr_ = 48000.0f;
   float az_deg_ = 0.0f;
   float el_deg_ = 0.0f;
   int model_ = 0;
   bool use_measured_ = false;
   bool use_v2_ = false;
+  float out_gain_ = 1.0f;
 
   ParametricHrtf param_;
   ParametricHrtfV2 v2_;
